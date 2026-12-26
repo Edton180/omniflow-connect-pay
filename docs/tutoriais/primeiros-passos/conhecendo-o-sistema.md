@@ -19,7 +19,7 @@ Logo depois de entrar você chega ao **Painel** (menu **Dashboard**). Ele resume
 
 ## O menu lateral
 
-À esquerda fica o menu, separado em grupos: **Atendimento**, **Vendas e CRM**, **Ferramentas**, **Administração** e **Integrações**. Cada pessoa vê só as telas liberadas para ela.
+À esquerda fica o menu, separado em grupos por assunto: **Atendimento**, **Campanhas**, **Automação e IA**, **Vendas e CRM**, **Relatórios**, **Administração**, **Integrações** e **Ajuda** (e os módulos contratados, como Restaurante e delivery e Segurança do Trabalho). Cada pessoa vê só as telas liberadas para ela.
 
 ![Menu lateral](midia/primeiros-passos/conhecendo-o-sistema-2.jpg)
 

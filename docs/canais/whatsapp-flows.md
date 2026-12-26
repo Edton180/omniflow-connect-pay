@@ -1,6 +1,6 @@
 # WhatsApp Flows (formulários no WhatsApp oficial)
 
-Menu **Ferramentas › WhatsApp Flows** (administradores da empresa e super admin).
+Menu **Campanhas › WhatsApp Flows** (administradores da empresa e super admin).
 
 Um WhatsApp Flow é um formulário que abre dentro do próprio WhatsApp: o cliente toca no botão da mensagem,
 preenche as telas e envia. Serve para agendamento, cadastro, orçamento, pesquisa de satisfação, pedido,

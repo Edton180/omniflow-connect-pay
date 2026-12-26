@@ -37,152 +37,188 @@ interface NavItem {
   icon: any;
   roles?: string[];
   badge?: string;
-  section?: string;
+  /** Tela só da empresa cliente: o super admin tem a versão da plataforma em outro grupo. */
+  tenantOnly?: boolean;
+  /** Nome no menu do super admin, quando o comum confunde com uma tela da plataforma. */
+  superAdminTitleKey?: string;
 }
 
-const navItems: NavItem[] = [
-  { titleKey: "navigation.dashboard", href: "/dashboard", icon: Home },
-  { titleKey: "navigation.tickets", href: "/view-tickets", icon: MessageSquare, section: "atendimento" },
-  { titleKey: "navigation.calls", href: "/calls", icon: PhoneCall, section: "atendimento" },
-  { titleKey: "navigation.contacts", href: "/contacts", icon: Users, section: "atendimento" },
-  { titleKey: "navigation.queues", href: "/queues", icon: Workflow, section: "atendimento", roles: ["super_admin", "tenant_admin", "supervisor"] },
-  { titleKey: "navigation.channels", href: "/channels", icon: Globe, section: "atendimento", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.flows", href: "/flows", icon: GitFork, section: "atendimento", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle, section: "atendimento" },
-  { titleKey: "navigation.crm", href: "/crm", icon: Target, section: "vendas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.products", href: "/products", icon: Package, section: "vendas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, section: "vendas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.restaurantTabs", href: "/pdv/mesas", icon: UtensilsCrossed, section: "vendas" },
-  { titleKey: "navigation.kitchen", href: "/pdv/cozinha", icon: ChefHat, section: "vendas" },
-  { titleKey: "navigation.delivery", href: "/pdv/delivery", icon: Bike, section: "vendas" },
-  { titleKey: "navigation.accountsReceivable", href: "/financeiro", icon: Wallet, section: "vendas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.sstDashboard", href: "/sst", icon: ShieldCheck, section: "sst" },
-  { titleKey: "navigation.sstCompanies", href: "/sst/empresas", icon: Building2, section: "sst" },
-  { titleKey: "navigation.sstEmployees", href: "/sst/funcionarios", icon: HardHat, section: "sst" },
-  { titleKey: "navigation.sstProfessionals", href: "/sst/profissionais", icon: Stethoscope, section: "sst" },
-  { titleKey: "navigation.sstRiskMatrix", href: "/sst/matriz", icon: Grid3x3, section: "sst" },
-  { titleKey: "navigation.sstExams", href: "/sst/exames", icon: Stethoscope, section: "sst" },
-  { titleKey: "navigation.sstExamSchedules", href: "/sst/agenda", icon: CalendarClock, section: "sst" },
-  { titleKey: "navigation.sstLeaves", href: "/sst/afastamentos", icon: Ambulance, section: "sst" },
-  { titleKey: "navigation.sstPpe", href: "/sst/epi", icon: HardHat, section: "sst" },
-  { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap, section: "sst" },
-  { titleKey: "navigation.sstCipa", href: "/sst/cipa", icon: ShieldCheck, section: "sst" },
-  { titleKey: "navigation.sstInspections", href: "/sst/inspecoes", icon: ClipboardCheck, section: "sst" },
-  { titleKey: "navigation.sstPsychosocial", href: "/sst/psicossocial", icon: Brain, section: "sst" },
-  { titleKey: "navigation.sstEsocial", href: "/sst/esocial", icon: FileCheck2, section: "sst" },
-  { titleKey: "navigation.sstPortals", href: "/sst/portais", icon: DoorOpen, section: "sst" },
-  { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
-  { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
-  { titleKey: "navigation.whatsappCosts", href: "/whatsapp-costs", icon: Coins, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.whatsappFlows", href: "/whatsapp-flows", icon: FormInput, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.tasks", href: "/tasks", icon: ListChecks, section: "ferramentas" },
-  { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays, section: "ferramentas" },
-  { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
-  { titleKey: "navigation.support", href: "/support", icon: HelpCircle, section: "ferramentas" },
-];
+interface NavGroupDef {
+  label: string;
+  items: NavItem[];
+}
 
-const adminSections = [
+const ADMIN = ["super_admin", "tenant_admin"];
+const SUPER = ["super_admin"];
+
+/** Fica fora dos grupos, no topo do menu. */
+const homeItem: NavItem = { titleKey: "navigation.dashboard", href: "/dashboard", icon: Home };
+
+/**
+ * Grupos da plataforma: só o super admin vê, logo abaixo do Painel.
+ * Ordem: quem são os clientes, o que eles fazem, quanto pagam, como o site aparece, o servidor.
+ */
+const platformGroups: NavGroupDef[] = [
   {
-    label: "Administração",
+    label: "Empresas e revenda",
     items: [
-      { titleKey: "navigation.settings", href: "/tenant/settings", icon: Settings, roles: ["tenant_admin"] },
-      { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"] },
-      { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["tenant_admin"] },
-      { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ["tenant_admin"] },
-      { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ["tenant_admin"] },
-      { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["tenant_admin"] },
-      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["tenant_admin"] },
-    ] as NavItem[],
+      { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: SUPER },
+      { titleKey: "navigation.resellers", href: "/admin/revenda", icon: Store, roles: SUPER },
+      { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: SUPER },
+    ],
   },
   {
-    label: "Integrações",
+    label: "Visão de todas as empresas",
     items: [
-      { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
-      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
-      { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["tenant_admin"] },
-      { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["tenant_admin"] },
-      { titleKey: "navigation.sstLinkedClinic", href: "/clinica-sst", icon: Link2, roles: ["tenant_admin"] },
-    ] as NavItem[],
+      { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: SUPER },
+      { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Radio, roles: SUPER },
+      { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: SUPER },
+      { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: SUPER },
+      { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: SUPER },
+    ],
+  },
+  {
+    label: "Cobrança da plataforma",
+    items: [
+      { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: SUPER },
+      { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: SUPER },
+      { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: SUPER },
+      { titleKey: "navigation.payments", href: "/payments", icon: CreditCard, roles: SUPER },
+    ],
+  },
+  {
+    label: "Aparência e site",
+    items: [
+      { titleKey: "navigation.branding", href: "/branding", icon: Palette, roles: SUPER },
+      { titleKey: "navigation.globalThemes", href: "/admin/themes", icon: Layers, roles: SUPER },
+      { titleKey: "navigation.landingPage", href: "/landing-page-editor", icon: Layout, roles: SUPER },
+    ],
+  },
+  {
+    label: "Servidor",
+    items: [
+      { titleKey: "navigation.systemSettings", href: "/admin/settings", icon: SlidersHorizontal, roles: SUPER },
+      { titleKey: "navigation.whatsappBob", href: "/admin/whatsapp-bob", icon: Smartphone, roles: SUPER },
+      { titleKey: "navigation.evolutionGo", href: "/admin/evolution-go", icon: Smartphone, roles: SUPER },
+      { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: SUPER },
+      { titleKey: "navigation.systemHealth", href: "/admin/saude", icon: HeartPulse, roles: SUPER },
+      { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: SUPER },
+      { titleKey: "navigation.systemUpdate", href: "/admin/atualizacao", icon: CloudDownload, roles: SUPER },
+      { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: SUPER },
+    ],
+  },
+];
+
+/**
+ * Grupos da empresa: valem para todos os perfis (cada tela some se o papel, o perfil de acesso
+ * ou o plano não liberar). O super admin vê os mesmos grupos para a empresa dele.
+ * Cada tela aparece uma vez só.
+ */
+const companyGroups: NavGroupDef[] = [
+  {
+    label: "Atendimento",
+    items: [
+      { titleKey: "navigation.tickets", href: "/view-tickets", icon: MessageSquare },
+      { titleKey: "navigation.calls", href: "/calls", icon: PhoneCall },
+      { titleKey: "navigation.contacts", href: "/contacts", icon: Users },
+      { titleKey: "navigation.internalChat", href: "/internal-chat", icon: MessageCircle },
+      { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock },
+      { titleKey: "navigation.tasks", href: "/tasks", icon: ListChecks },
+      { titleKey: "navigation.calendar", href: "/calendar", icon: CalendarDays },
+      { titleKey: "navigation.queues", href: "/queues", icon: Workflow, roles: ["super_admin", "tenant_admin", "supervisor"] },
+      { titleKey: "navigation.channels", href: "/channels", icon: Globe, roles: ADMIN },
+    ],
+  },
+  {
+    label: "Campanhas",
+    items: [
+      { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, roles: ADMIN },
+      { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode },
+      { titleKey: "navigation.whatsappFlows", href: "/whatsapp-flows", icon: FormInput, roles: ADMIN },
+    ],
+  },
+  {
+    label: "Automação e IA",
+    items: [
+      { titleKey: "navigation.flows", href: "/flows", icon: GitFork, roles: ADMIN },
+      { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ADMIN },
+      { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ADMIN },
+      { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ADMIN },
+    ],
+  },
+  {
+    label: "Vendas e CRM",
+    items: [
+      { titleKey: "navigation.crm", href: "/crm", icon: Target, roles: ADMIN },
+      { titleKey: "navigation.products", href: "/products", icon: Package, roles: ADMIN },
+      { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, roles: ADMIN },
+      { titleKey: "navigation.accountsReceivable", href: "/financeiro", icon: Wallet, roles: ADMIN },
+    ],
+  },
+  {
+    label: "Restaurante e delivery",
+    items: [
+      { titleKey: "navigation.restaurantTabs", href: "/pdv/mesas", icon: UtensilsCrossed },
+      { titleKey: "navigation.kitchen", href: "/pdv/cozinha", icon: ChefHat },
+      { titleKey: "navigation.delivery", href: "/pdv/delivery", icon: Bike },
+    ],
+  },
+  {
+    label: "Segurança do Trabalho",
+    items: [
+      { titleKey: "navigation.sstDashboard", href: "/sst", icon: ShieldCheck },
+      { titleKey: "navigation.sstCompanies", href: "/sst/empresas", icon: Building2 },
+      { titleKey: "navigation.sstEmployees", href: "/sst/funcionarios", icon: HardHat },
+      { titleKey: "navigation.sstProfessionals", href: "/sst/profissionais", icon: Stethoscope },
+      { titleKey: "navigation.sstRiskMatrix", href: "/sst/matriz", icon: Grid3x3 },
+      { titleKey: "navigation.sstExams", href: "/sst/exames", icon: Stethoscope },
+      { titleKey: "navigation.sstExamSchedules", href: "/sst/agenda", icon: CalendarClock },
+      { titleKey: "navigation.sstLeaves", href: "/sst/afastamentos", icon: Ambulance },
+      { titleKey: "navigation.sstPpe", href: "/sst/epi", icon: HardHat },
+      { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap },
+      { titleKey: "navigation.sstCipa", href: "/sst/cipa", icon: ShieldCheck },
+      { titleKey: "navigation.sstInspections", href: "/sst/inspecoes", icon: ClipboardCheck },
+      { titleKey: "navigation.sstPsychosocial", href: "/sst/psicossocial", icon: Brain },
+      { titleKey: "navigation.sstEsocial", href: "/sst/esocial", icon: FileCheck2 },
+      { titleKey: "navigation.sstPortals", href: "/sst/portais", icon: DoorOpen },
+    ],
   },
   {
     label: "Relatórios",
     items: [
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
+      { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, roles: ADMIN },
+      { titleKey: "navigation.whatsappCosts", href: "/whatsapp-costs", icon: Coins, roles: ADMIN },
       { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
-      { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"] },
-    ] as NavItem[],
-  },
-];
-
-const superAdminSections = [
-  {
-    label: "Gestão",
-    items: [
-      { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: ["super_admin"] },
-      { titleKey: "navigation.resellers", href: "/admin/revenda", icon: Store, roles: ["super_admin"] },
-      { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: ["super_admin"] },
-      { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Radio, roles: ["super_admin"] },
-      { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: ["super_admin"] },
-      { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: ["super_admin"] },
-      { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: ["super_admin"] },
-      { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: ["super_admin"] },
-    ] as NavItem[],
+      { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"], tenantOnly: true },
+    ],
   },
   {
-    // A empresa do próprio super admin: atendimento, perfis de acesso, feriados, Sua marca, fiscal...
-    label: "Minha empresa",
+    label: "Administração",
     items: [
-      { titleKey: "navigation.companySettings", href: "/tenant/settings", icon: Settings, roles: ["super_admin"] },
-      { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["super_admin"] },
-    ] as NavItem[],
-  },
-  {
-    label: "Financeiro",
-    items: [
-      { titleKey: "navigation.payments", href: "/payments", icon: CreditCard, roles: ["super_admin"] },
-      { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: ["super_admin"] },
-      { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: ["super_admin"] },
-      { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: ["super_admin"] },
-      { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["super_admin"] },
-    ] as NavItem[],
-  },
-  {
-    label: "Personalização",
-    items: [
-      { titleKey: "navigation.branding", href: "/branding", icon: Palette, roles: ["super_admin"] },
-      { titleKey: "navigation.landingPage", href: "/landing-page-editor", icon: Layout, roles: ["super_admin"] },
-      { titleKey: "navigation.globalThemes", href: "/admin/themes", icon: Layers, roles: ["super_admin"] },
-    ] as NavItem[],
+      { titleKey: "navigation.settings", href: "/tenant/settings", icon: Settings, roles: ["tenant_admin"], superAdminTitleKey: "navigation.companySettings" },
+      { titleKey: "navigation.invoices", href: "/tenant/invoices", icon: FileText, roles: ["tenant_admin"], tenantOnly: true },
+      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["tenant_admin"] },
+      { titleKey: "navigation.helpCenter", href: "/help-center", icon: BookOpen, roles: ["tenant_admin"] },
+    ],
   },
   {
     label: "Integrações",
     items: [
-      { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["super_admin"] },
-      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["super_admin"] },
-      { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["super_admin"] },
-      { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: ["super_admin"] },
-      { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: ["super_admin"] },
-      { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["super_admin"] },
-    ] as NavItem[],
+      { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["tenant_admin"] },
+      { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["tenant_admin"] },
+      { titleKey: "navigation.n8nIntegration", href: "/n8n-integration", icon: Webhook, roles: ["tenant_admin"] },
+      { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
+      { titleKey: "navigation.webhooksConfig", href: "/webhook-config", icon: Link2, roles: SUPER },
+      { titleKey: "navigation.webhooksDashboard", href: "/webhooks", icon: Zap, roles: SUPER },
+      { titleKey: "navigation.sstLinkedClinic", href: "/clinica-sst", icon: Link2, roles: ["tenant_admin"], tenantOnly: true },
+    ],
   },
   {
-    label: "Sistema",
+    label: "Ajuda",
     items: [
-      { titleKey: "navigation.evolutionGo", href: "/admin/evolution-go", icon: Smartphone, roles: ["super_admin"] },
-      { titleKey: "navigation.whatsappBob", href: "/admin/whatsapp-bob", icon: Smartphone, roles: ["super_admin"] },
-      { titleKey: "navigation.systemSettings", href: "/admin/settings", icon: SlidersHorizontal, roles: ["super_admin"] },
-      { titleKey: "navigation.systemHealth", href: "/admin/saude", icon: HeartPulse, roles: ["super_admin"] },
-      { titleKey: "navigation.domains", href: "/admin/dominios", icon: Globe, roles: ["super_admin"] },
-      { titleKey: "navigation.chatbot", href: "/chatbot-settings", icon: Bot, roles: ["super_admin"] },
-      { titleKey: "navigation.aiAgents", href: "/ai-agents", icon: Sparkles, roles: ["super_admin"] },
-      { titleKey: "navigation.aiSetup", href: "/ai-setup", icon: Wand2, roles: ["super_admin"] },
-      { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["super_admin"] },
-      { titleKey: "navigation.auditLogs", href: "/audit-logs", icon: Shield, roles: ["super_admin"] },
-      { titleKey: "navigation.privacy", href: "/privacidade", icon: ShieldCheck, roles: ["super_admin"] },
-      { titleKey: "navigation.backup", href: "/admin/backup", icon: Database, roles: ["super_admin"] },
-      { titleKey: "navigation.systemUpdate", href: "/admin/atualizacao", icon: CloudDownload, roles: ["super_admin"] },
-    ] as NavItem[],
+      { titleKey: "navigation.support", href: "/support", icon: HelpCircle },
+    ],
   },
 ];
 
@@ -286,57 +322,37 @@ export function useMenuSections() {
   const { partner } = usePartner();
   const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
 
-  const checkAccess = useCallback((item: NavItem) => {
-    if (!item.roles || item.roles.length === 0) return true;
-    if (isSuperAdmin) return true;
-    // Disparos: quem não é administrador entra se tiver permissão de campanhas
-    if (item.href === "/broadcast" && ["full", "creator"].includes(profile?.campaign_access ?? "")) return true;
-    return item.roles.some(role => hasRole(role as any));
-  }, [hasRole, isSuperAdmin, profile?.campaign_access]);
-
-  const sectionLabels: Record<string, string> = useMemo(() => ({
-    atendimento: "Atendimento",
-    vendas: "Vendas & CRM",
-    sst: "Segurança do Trabalho",
-    ferramentas: "Ferramentas",
-  }), []);
-
-  // Pre-compute all visible items — stable across renders unless deps change
-  const filteredNavItems = useMemo(() => {
-    return navItems.filter((item) => {
-      if (!checkAccess(item)) return false;
-      if (!isSuperAdmin) {
-        const featureKey = featureForPath(item.href);
-        if (featureKey && !hasFeature(featureKey)) return false;
-      }
-      return true;
-    });
-  }, [isSuperAdmin, checkAccess, hasFeature]);
-
-  const filteredAdminSections = useMemo(() => {
-    if (isSuperAdmin) return [];
-    if (!isTenantAdmin) return [];
-    const sections = adminSections.map(section => ({
-      ...section,
-      // Telas ligadas a um módulo do plano (ex.: WebChat) somem quando o plano não inclui
-      items: section.items.filter((item) => checkAccess(item) && (() => { const f = featureForPath(item.href); return !f || hasFeature(f); })()),
-    })).filter(s => s.items.length > 0);
-    // Revenda: a empresa parceira ganha a tela "Meus clientes"
-    if (partner) {
-      sections.unshift({ label: "Revenda", items: [{ titleKey: "navigation.partnerClients", href: "/partner/clients", icon: Store }] });
+  const canSee = useCallback((item: NavItem) => {
+    if (isSuperAdmin) return !item.tenantOnly;
+    if (item.roles?.length) {
+      // Disparos: quem não é administrador entra se tiver permissão de campanhas
+      const byCampaign = item.href === "/broadcast" && ["full", "creator"].includes(profile?.campaign_access ?? "");
+      if (!byCampaign && !item.roles.some((role) => hasRole(role as any))) return false;
     }
-    return sections;
-  }, [isSuperAdmin, isTenantAdmin, checkAccess, partner, hasFeature]);
+    // Telas ligadas a um módulo do plano (ou do perfil de acesso) somem quando não estão liberadas
+    const featureKey = featureForPath(item.href);
+    return !featureKey || hasFeature(featureKey);
+  }, [hasRole, isSuperAdmin, profile?.campaign_access, hasFeature]);
 
-  const filteredSuperAdminSections = useMemo(() => {
-    if (!isSuperAdmin) return [];
-    return superAdminSections.map(section => ({
-      ...section,
-      items: section.items.filter(checkAccess),
-    })).filter(s => s.items.length > 0);
-  }, [isSuperAdmin, checkAccess]);
+  const groups = useMemo(() => {
+    const defs = [...(isSuperAdmin ? platformGroups : []), ...companyGroups];
+    // Revenda: a empresa parceira ganha a tela "Meus clientes", junto da administração
+    if (partner && isTenantAdmin && !isSuperAdmin) {
+      const at = defs.findIndex((g) => g.label === "Administração") + 1;
+      defs.splice(at, 0, { label: "Revenda", items: [{ titleKey: "navigation.partnerClients", href: "/partner/clients", icon: Store }] });
+    }
+    return defs
+      .map((g) => ({
+        ...g,
+        items: g.items.filter(canSee).map((i) => (isSuperAdmin && i.superAdminTitleKey ? { ...i, titleKey: i.superAdminTitleKey } : i)),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [isSuperAdmin, isTenantAdmin, partner, canSee]);
 
-  return { filteredNavItems, filteredAdminSections, filteredSuperAdminSections, sectionLabels };
+  /** Todas as telas visíveis, uma vez cada (Painel primeiro). */
+  const allItems = useMemo(() => [homeItem, ...groups.flatMap((g) => g.items)], [groups]);
+
+  return { homeItem, groups, allItems };
 }
 
 export function AppSidebar() {
@@ -398,7 +414,7 @@ export function AppSidebar() {
     };
     return (nested[href] || []).some((p) => location.pathname.startsWith(p));
   }, [location.pathname]);
-  const { filteredNavItems, filteredAdminSections, filteredSuperAdminSections, sectionLabels } = useMenuSections();
+  const { homeItem, groups, allItems } = useMenuSections();
 
   // Contador de conexões (conectadas / total) ao lado de Canais
   const canSeeChannels = isSuperAdmin || isTenantAdmin;
@@ -480,23 +496,16 @@ export function AppSidebar() {
             try { sessionStorage.setItem("sidebar-scroll", String(savedNavScroll)); } catch { /* sem storage */ }
           }}
           className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
-          {/* Itens sem grupo (Painel) e depois os grupos recolhíveis */}
-          {filteredNavItems.filter((item) => !item.section).map((item) => (
-            <SimpleNavLink key={item.href} item={item} collapsed={collapsed} isActive={isNavItemActive(item.href)} count={counts[item.href]} />
-          ))}
+          {/* Painel, os fixados e depois os grupos recolhíveis */}
+          <SimpleNavLink item={homeItem} collapsed={collapsed} isActive={isNavItemActive(homeItem.href)} />
           {(() => {
-            const all = [...filteredNavItems, ...filteredAdminSections.flatMap((g) => g.items), ...filteredSuperAdminSections.flatMap((g) => g.items)];
-            const items = pinned.map((h) => all.find((i) => i.href === h)).filter(Boolean) as NavItem[];
+            const items = pinned.map((h) => allItems.find((i) => i.href === h)).filter(Boolean) as NavItem[];
             return items.length > 0 ? (
               <NavGroup label="Fixados" items={items} collapsed={collapsed} closed={closedGroups.includes("Fixados")}
                 onToggle={toggleGroup} isActive={isNavItemActive} pinned={pinned} onPin={togglePin} counts={counts} />
             ) : null;
           })()}
-          {[
-            ...Object.keys(sectionLabels).map((key) => ({ label: sectionLabels[key], items: filteredNavItems.filter((item) => item.section === key) })),
-            ...filteredAdminSections,
-            ...filteredSuperAdminSections,
-          ].filter((g) => g.items.length > 0).map((g) => (
+          {groups.map((g) => (
             <NavGroup key={g.label} label={g.label} items={g.items} collapsed={collapsed}
               closed={closedGroups.includes(g.label)} onToggle={toggleGroup} isActive={isNavItemActive}
               pinned={pinned} onPin={togglePin} counts={counts} />
