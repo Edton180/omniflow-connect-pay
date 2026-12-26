@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.137.0] - 2026-12-26
+
+### Adicionado
+- **Menu de voz nas ligações da API WhatsApp BOB:** até 10 menus por empresa (Canais › API WhatsApp BOB ›
+  Conectar › Chamadas de voz e vídeo › **Menu de voz**). A ligação recebida é atendida com a saudação
+  enquanto a equipe não atende; passado o tempo de espera, fora do horário do canal ou sem ninguém on-line,
+  toca o aviso de indisponível, desliga e manda a mensagem do menu na conversa. O primeiro atendente que
+  atender entra na hora. Áudio criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo.
+  Precisa da API WhatsApp BOB 2.12.0 ou mais nova.
+
 ## [12.138.0] - 2026-12-26
 
 ### Adicionado
