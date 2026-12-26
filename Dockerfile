@@ -17,6 +17,8 @@ COPY index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.jso
      components.json eslint.config.js ./
 COPY src ./src
 COPY public ./public
+# Textos dos tutoriais da Central de Suporte (entram no build da interface)
+COPY docs/tutoriais ./docs/tutoriais
 RUN npm run build
 
 # --- 2. Dependências PHP (Composer) ------------------------------------------
