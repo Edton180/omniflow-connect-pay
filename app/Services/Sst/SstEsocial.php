@@ -454,8 +454,9 @@ class SstEsocial
 
     public static function accountantKey(object $company, bool $revoke): ?string
     {
+        // O banco guarda só o hash: quem lê empresas pela API não abre os XML (que trazem dados de saúde)
         $key = $revoke ? null : Str::random(32);
-        DB::table('sst_companies')->where('id', $company->id)->update(['esocial_key' => $key, 'updated_at' => now()->utc()]);
+        DB::table('sst_companies')->where('id', $company->id)->update(['esocial_key' => $key ? hash('sha256', $key) : null, 'updated_at' => now()->utc()]);
 
         return $key;
     }
@@ -463,7 +464,7 @@ class SstEsocial
     /** Painel de leitura do contador: eventos da empresa, sem dados de saúde. */
     public static function panel(string $key): array
     {
-        $company = DB::table('sst_companies')->where('esocial_key', $key)->first();
+        $company = DB::table('sst_companies')->where('esocial_key', hash('sha256', $key))->first();
         if (! $company) {
             throw new DataException('Link inválido ou desativado.', 404);
         }
@@ -480,7 +481,7 @@ class SstEsocial
 
     public static function panelXml(string $key, string $id): array
     {
-        $company = DB::table('sst_companies')->where('esocial_key', $key)->first();
+        $company = DB::table('sst_companies')->where('esocial_key', hash('sha256', $key))->first();
         $row = $company ? DB::table('sst_esocial_events')->where('company_id', $company->id)->where('id', $id)->whereIn('status', ['sent', 'accepted', 'replaced', 'excluded'])->first() : null;
         if (! $row) {
             throw new DataException('Evento não encontrado.', 404);

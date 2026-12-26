@@ -51,7 +51,7 @@ return new class extends Migration
             $table->index(['tenant_id', 'status']);
         });
         Schema::table('sst_companies', function (Blueprint $table) {
-            $table->string('esocial_key', 32)->nullable()->unique(); // link de leitura do contador
+            $table->string('esocial_key', 64)->nullable()->unique(); // sha256 do link de leitura do contador
         });
         Schema::table('sst_employees', function (Blueprint $table) {
             $table->string('esocial_category', 3)->nullable(); // categoria do eSocial, quando não há matrícula

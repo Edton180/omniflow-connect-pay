@@ -80,7 +80,7 @@ O botão de download baixa o XML (assinado, quando há certificado).
 
 ## Contador
 
-Na aba **Contador**, clique em **Criar link** na empresa: o link é copiado. O contador abre sem senha e vê os eventos enviados, com situação e recibo, e baixa os XML. **Desativar** derruba o link. **ZIP** baixa todos os XML do período.
+Na aba **Contador**, clique em **Criar link** na empresa: o link é copiado. O contador abre sem senha e vê os eventos enviados, com situação e recibo, e baixa os XML. O link aparece só na hora em que é criado; se perder, clique em **Novo link** (o anterior deixa de valer). **Desativar** derruba o link. **ZIP** baixa todos os XML do período.
 
 ![Contador](midia/seguranca-do-trabalho/esocial-6.jpg)
 

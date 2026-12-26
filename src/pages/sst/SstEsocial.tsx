@@ -46,6 +46,7 @@ export default function SstEsocialPage() {
   const [info, setInfo] = useState<EsocialStatusInfo | null>(null);
   const [denied, setDenied] = useState(false);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [fresh, setFresh] = useState<Record<string, string>>({}); // link do contador: só na hora de criar
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [events, setEvents] = useState<EsocialEvent[]>([]);
   const [pending, setPending] = useState<EsocialPending | null>(null);
@@ -181,6 +182,7 @@ export default function SstEsocialPage() {
   const accountant = (c: Company, revoke = false) => run("key" + c.id, async () => {
     if (revoke && !window.confirm("Desativar o link do contador? O link atual para de funcionar.")) return;
     const { key } = await call<{ key: string | null }>({ action: "accountant_key", tenant_id: tenant, company_id: c.id, revoke });
+    setFresh((f) => ({ ...f, [c.id]: key || "" }));
     if (key) { await navigator.clipboard?.writeText(`${window.location.origin}/contador/esocial/${key}`).catch(() => undefined); toast.success("Link criado e copiado."); }
     await load();
   });
@@ -337,10 +339,12 @@ export default function SstEsocialPage() {
                       {companies.filter((c) => company === "all" || c.id === company).map((c) => (
                         <TableRow key={c.id}>
                           <TableCell className="font-medium">{c.trade_name || c.name}</TableCell>
-                          <TableCell className="text-xs">{c.esocial_key ? <span className="font-mono break-all">{`${window.location.origin}/contador/esocial/${c.esocial_key}`}</span> : <span className="text-muted-foreground">Sem link</span>}</TableCell>
+                          <TableCell className="text-xs">{fresh[c.id] ? <span className="font-mono break-all">{`${window.location.origin}/contador/esocial/${fresh[c.id]}`}</span> : c.esocial_key ? <span className="text-muted-foreground">Link ativo</span> : <span className="text-muted-foreground">Sem link</span>}</TableCell>
                           <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1">
                             {c.esocial_key ? <>
-                              <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/contador/esocial/${c.esocial_key}`); toast.success("Link copiado."); }}><Copy className="h-4 w-4 mr-1" />Copiar</Button>
+                              {fresh[c.id]
+                                ? <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/contador/esocial/${fresh[c.id]}`); toast.success("Link copiado."); }}><Copy className="h-4 w-4 mr-1" />Copiar</Button>
+                                : <Button size="sm" variant="outline" onClick={() => accountant(c)} disabled={!!busy}><Link2 className="h-4 w-4 mr-1" />Novo link</Button>}
                               <Button size="sm" variant="ghost" onClick={() => accountant(c, true)} disabled={!!busy}>Desativar</Button>
                             </> : <Button size="sm" variant="outline" onClick={() => accountant(c)} disabled={!!busy}><Link2 className="h-4 w-4 mr-1" />Criar link</Button>}
                             <Button size="sm" variant="outline" onClick={() => exportZip(c)} disabled={!!busy}>{busy === "zip" + c.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Download className="h-4 w-4 mr-1" />}ZIP</Button>

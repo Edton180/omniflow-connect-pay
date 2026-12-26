@@ -176,6 +176,7 @@ class SstEsocialTest extends TestCase
         $z->close();
         @unlink($file);
         $key = $fn(['action' => 'accountant_key', 'company_id' => $company])->assertOk()->json('key');
+        $this->assertSame(hash('sha256', $key), DB::table('sst_companies')->where('id', $company)->value('esocial_key')); // só o hash fica no banco
         $panel = $this->getJson('/api/esocial-contador/'.$key)->assertOk()->json();
         $this->assertSame('Metalúrgica Teste', $panel['company']['name']);
         $this->assertCount(3, $panel['events']); // enviados (não os prontos)
