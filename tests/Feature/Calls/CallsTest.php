@@ -47,6 +47,11 @@ class CallsTest extends EvolutionGoTestCase
         // Rotas de chamadas da BOB (antes da API simulada da instância)
         Http::fake(function ($request) {
             $path = parse_url($request->url(), PHP_URL_PATH);
+            if (parse_url($request->url(), PHP_URL_HOST) === 'api.openai.com') {
+                $this->spoken[] = $request->data();
+
+                return Http::response('ID3-audio-falado', 200, ['Content-Type' => 'audio/mpeg']);
+            }
             if (parse_url($request->url(), PHP_URL_HOST) === 'api.groq.com') {
                 // Transcrição de cada lado da ligação gravada (contato, depois atendente)
                 $this->transcribed[] = $request;
@@ -96,6 +101,102 @@ class CallsTest extends EvolutionGoTestCase
     private array $bornWith = [];
 
     private ?string $recording = null;
+
+    private array $spoken = [];
+
+    /** Menu de voz da empresa com saudação, indisponível e mensagem na conversa; ligado no canal. */
+    private function menu(bool $unavailableAudio = true): array
+    {
+        [, $greeting] = \App\Support\MediaStorage::put('ticket-media', $this->tenantId, 'ID3-saudacao', 'audio/mpeg', 'saudacao.mp3');
+        [, $unavailable] = \App\Support\MediaStorage::put('ticket-media', $this->tenantId, 'ID3-indisponivel', 'audio/mpeg', 'indisponivel.mp3');
+        $menu = Store::system()->insert('call_menus', ['tenant_id' => $this->tenantId, 'name' => 'Suporte', 'greeting_text' => 'Olá, já vamos atender',
+            'greeting_audio_url' => $greeting, 'unavailable_audio_url' => $unavailableAudio ? $unavailable : null, 'wait_seconds' => 30,
+            'chat_message' => 'Não conseguimos atender. Responda aqui: 1 - Vendas, 2 - Suporte.']);
+        $url = '/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls';
+        $this->as($this->ana)->putJson($url, ['menu_id' => $menu['id']])->assertForbidden();
+        $this->as($this->admin)->putJson($url, ['menu_id' => $menu['id']])->assertOk()->assertJson(['menu_id' => $menu['id']]);
+        $this->as($this->admin)->getJson($url)->assertJson(['menu_id' => $menu['id']]);
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+
+        return $menu;
+    }
+
+    private function online(string $userId): void
+    {
+        DB::table('user_presence')->insert(['user_id' => $userId, 'tenant_id' => $this->tenantId, 'is_online' => true, 'status' => 'online', 'last_seen' => now()]);
+    }
+
+    private function plays(): array
+    {
+        return array_values(array_map(fn ($c) => $c[1], array_filter($this->bobCalls, fn ($c) => $c[0] === '/call/play')));
+    }
+
+    public function test_menu_de_voz_toca_a_saudacao_e_sem_atendente_encerra_com_mensagem_na_conversa(): void
+    {
+        $this->enable();
+        $this->menu();
+        $this->online($this->ana);
+        $call = $this->ringing('MENU1');
+
+        $plays = $this->plays();
+        $this->assertCount(1, $plays);
+        $this->assertSame(['MENU1', false], [$plays[0]['callId'], $plays[0]['hangup']]);
+        $this->assertSame('data:audio/mpeg;base64,'.base64_encode('ID3-saudacao'), $plays[0]['audio']);
+        $this->assertSame('greeting', Store::system()->find('calls', $call['id'])['menu_state']);
+        $this->assertSame('ringing', Store::system()->find('calls', $call['id'])['status']);
+
+        // Passou o tempo de espera sem ninguém atender
+        app(\App\Services\Calls\CallMenus::class)->timeout($call['id']);
+        $plays = $this->plays();
+        $this->assertTrue($plays[1]['hangup']);
+        $this->assertSame('data:audio/mpeg;base64,'.base64_encode('ID3-indisponivel'), $plays[1]['audio']);
+        $this->event('CallEnded', ['callId' => 'MENU1', 'status' => 'missed', 'fromMe' => false]);
+
+        $call = Store::system()->find('calls', $call['id']);
+        $this->assertSame(['missed', 'unavailable'], [$call['status'], $call['menu_state']]);
+        $reply = DB::table('messages')->where('ticket_id', $call['ticket_id'])->where('is_from_contact', false)->first();
+        $this->assertSame('Não conseguimos atender. Responda aqui: 1 - Vendas, 2 - Suporte.', $reply->content);
+        // Evento repetido não manda de novo
+        $this->event('CallEnded', ['callId' => 'MENU1', 'status' => 'ended']);
+        $this->assertSame(1, DB::table('messages')->where('ticket_id', $call['ticket_id'])->where('is_from_contact', false)->count());
+    }
+
+    public function test_menu_de_voz_atendido_nao_desliga_e_fora_do_horario_ja_avisa(): void
+    {
+        $this->enable();
+        $this->menu(unavailableAudio: false);
+        $this->online($this->ana);
+        $call = $this->ringing('MENU2');
+        $this->as($this->ana)->postJson("/api/calls/{$call['id']}/answer", ['sdp' => 'v=0'])->assertOk();
+        app(\App\Services\Calls\CallMenus::class)->timeout($call['id']);
+        $this->assertCount(1, $this->plays());
+
+        // Ninguém on-line: sem áudio de indisponível a ligação é recusada na hora
+        DB::table('user_presence')->update(['is_online' => false]);
+        $this->bobCalls = [];
+        $this->ringing('MENU3');
+        $this->assertSame([], $this->plays());
+        $this->assertContains(['/call/reject', ['callId' => 'MENU3']], $this->bobCalls);
+        $this->assertSame('unavailable', Store::system()->first('calls', ['external_call_id' => 'MENU3'])['menu_state']);
+
+        // Sem menu no canal nada muda
+        $this->as($this->admin)->putJson('/api/channels/'.$this->channel['id'].'/whatsapp-bob/calls', ['menu_id' => null])->assertOk()->assertJson(['menu_id' => null]);
+        $this->channel = Store::system()->find('channels', $this->channel['id']);
+        $this->bobCalls = [];
+        $this->ringing('MENU4');
+        $this->assertSame([], array_filter($this->bobCalls, fn ($c) => in_array($c[0], ['/call/play', '/call/reject'], true)));
+    }
+
+    public function test_audio_do_menu_criado_com_ia_pela_chave_da_empresa(): void
+    {
+        $this->as($this->admin)->postJson('/api/calls/menus/speech', ['text' => 'Olá!'])->assertStatus(422)->assertJsonFragment(['message' => 'Para criar o áudio com IA, cadastre uma chave da OpenAI em Configurações › IA. Ou envie um arquivo de áudio.']);
+        DB::table('ai_configs')->insert(['id' => Schema::newId(), 'tenant_id' => $this->tenantId, 'provider' => 'openai', 'api_key_encrypted' => 'sk-empresa', 'is_active' => true]);
+        $this->as($this->ana)->postJson('/api/calls/menus/speech', ['text' => 'Olá!'])->assertForbidden();
+        $url = $this->as($this->admin)->postJson('/api/calls/menus/speech', ['text' => 'Olá! Já vamos atender.', 'voice' => 'sage'])->assertOk()->json('url');
+        $this->assertStringEndsWith('.mp3', $url);
+        $this->assertSame(['gpt-4o-mini-tts', 'sage', 'Olá! Já vamos atender.', 'mp3'], [$this->spoken[0]['model'], $this->spoken[0]['voice'], $this->spoken[0]['input'], $this->spoken[0]['response_format']]);
+        $this->assertSame('ID3-audio-falado', \App\Support\MediaStorage::disk()->get(\App\Support\MediaStorage::localPath($url)));
+    }
 
     private array $groq = [];
 
