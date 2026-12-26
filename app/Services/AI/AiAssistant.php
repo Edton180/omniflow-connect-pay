@@ -27,11 +27,17 @@ class AiAssistant
         ];
     }
 
-    public function knowledge(string $tenantId, int $limit = 50): string
+    /**
+     * Base de conhecimento para o prompt. Com $query (o que o cliente escreveu), entram também os trechos
+     * dos arquivos e as linhas das tabelas que combinam; $categories limita às categorias do agente.
+     */
+    public function knowledge(string $tenantId, int $limit = 50, string $query = '', array $categories = []): string
     {
-        $items = DB::table('ai_knowledge_base')->where('tenant_id', $tenantId)->where('is_active', true)
+        $items = DB::table('ai_knowledge_base')->where('tenant_id', $tenantId)->where('is_active', true)->whereNotIn('type', ['file', 'table'])
+            ->when($categories, fn ($q) => $q->whereIn('category', $categories))
             ->orderByDesc('priority')->limit($limit)->get(['type', 'title', 'question', 'answer', 'content', 'category']);
-        if ($items->isEmpty()) {
+        $files = $query !== '' ? KnowledgeFiles::context($tenantId, $query, $categories) : '';
+        if ($items->isEmpty() && $files === '') {
             return '';
         }
         $out = "\n\n### BASE DE CONHECIMENTO DA EMPRESA ###\n";
@@ -46,7 +52,7 @@ class AiAssistant
             }
         }
 
-        return $out;
+        return $out.$files;
     }
 
     private function chainFor(string $tenantId, array $settings, ?string $channel = null): array
@@ -105,7 +111,7 @@ class AiAssistant
             return ['transferToAgent' => true, 'reason' => 'channel_disabled'] + $none;
         }
         $intents = DB::table('chatbot_intents')->where('tenant_id', $tenantId)->where('is_active', true)->get();
-        $kb = $this->knowledge($tenantId, 20);
+        $kb = $this->knowledge($tenantId, 20, $message);
         $personality = $s['personality_prompt'] ?? '';
         $intentList = $intents->map(fn ($i) => ['name' => $i->name, 'examples' => json_decode((string) $i->examples, true) ?: [], 'description' => mb_substr((string) $i->response, 0, 100)])->values();
 

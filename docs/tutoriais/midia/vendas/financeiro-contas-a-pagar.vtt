@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.527
+Financeiro junta o que entra e o que sai. A pagar lista boletos, notas de fornecedor e outras despesas.
+
+2
+00:00:07.527 --> 00:00:15.917
+No topo: total vencido, o que vence hoje, nos próximos 7 dias e o que já foi pago no mês. Conta vencida fica em vermelho.
+
+3
+00:00:15.917 --> 00:00:25.766
+Filtre pela situação ou pela categoria, ou busque pela conta, pelo fornecedor ou pelo documento.
+
+4
+00:00:25.766 --> 00:00:29.897
+Clique em Nova conta a pagar.
+
+5
+00:00:29.897 --> 00:00:52.921
+Informe o que é, o fornecedor, o valor total, o 1º vencimento e a categoria. Em Parcelas, o sistema divide em uma conta por mês.
+
+6
+00:00:52.921 --> 00:00:59.562
+Clique em Salvar. As 4 parcelas entram na lista, uma em cada mês.
+
+7
+00:00:59.562 --> 00:01:03.707
+Para pagar, clique em Pagar na conta.
+
+8
+00:01:03.707 --> 00:01:12.890
+Confira o valor pago (com juros ou desconto), a data, a forma e de qual conta saiu o dinheiro. A saída entra no extrato dessa conta.
+
+9
+00:01:12.890 --> 00:01:22.070
+Confirme. A conta vira Paga; Desfazer pagamento volta a conta para em aberto e tira o lançamento do extrato.
+
+10
+00:01:22.070 --> 00:01:30.325
+Contas fixas: o que se repete todo mês. O sistema lança sozinho a conta de cada mês em A pagar.
+
+11
+00:01:30.325 --> 00:01:46.472
+Nova conta fixa pede o que é, o valor, o dia do vencimento e a categoria. A chave desliga sem apagar.
+
+12
+00:01:46.472 --> 00:01:59.091
+Categorias separa receitas e despesas. Escreva o nome e clique em Pôr para criar uma nova.
