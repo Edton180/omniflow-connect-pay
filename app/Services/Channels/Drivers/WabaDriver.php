@@ -457,6 +457,13 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
                     }
                     $result->add($this->inbound($channel, $s, $m, $names[$m['from'] ?? ''] ?? $names[$m['from_user_id'] ?? ''] ?? null, $usernames[$m['from_user_id'] ?? ''] ?? null));
                 }
+                if (($change['field'] ?? '') === 'calls') {
+                    // Ligações pela API oficial: conexão, fim, gravação, transcrição e status
+                    app(\App\Services\Calls\CallService::class)->onMetaEvent($channel, $value);
+                    $result->event = 'call';
+
+                    continue;
+                }
                 foreach ((array) ($value['statuses'] ?? []) as $st) {
                     $err = $st['errors'][0] ?? null;
                     $result->status((string) ($st['id'] ?? ''), (string) ($st['status'] ?? ''), $err ? self::errorText($err) : null);
@@ -508,6 +515,16 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
             case 'interactive':
                 $i = $m['interactive'] ?? [];
                 $text = (string) ($i['button_reply']['title'] ?? $i['list_reply']['title'] ?? '');
+                if (($i['type'] ?? '') === 'call_permission_reply') {
+                    // Resposta ao pedido "Podemos te ligar?"
+                    $r = (array) ($i['call_permission_reply'] ?? []);
+                    $ok = ($r['response'] ?? '') === 'accept';
+                    $until = ! empty($r['expiration_timestamp']) ? \Illuminate\Support\Carbon::createFromTimestamp((int) $r['expiration_timestamp'], 'America/Sao_Paulo')->format('d/m/Y H:i') : null;
+                    $text = $ok
+                        ? '📞 Permitiu receber ligações'.(! empty($r['is_permanent']) ? ' (sempre)' : ($until ? " até {$until}" : ''))
+                        : '📵 Não quer receber ligações agora';
+                    $payload = ['call_permission' => ['response' => $ok ? 'accept' : 'reject', 'permanent' => (bool) ($r['is_permanent'] ?? false), 'expires_at' => $r['expiration_timestamp'] ?? null]];
+                }
                 if (($i['type'] ?? '') === 'nfm_reply') {
                     // Resposta de um WhatsApp Flow (formulário): campos preenchidos pelo cliente
                     $answers = json_decode((string) ($i['nfm_reply']['response_json'] ?? ''), true) ?: [];
@@ -591,6 +608,85 @@ class WabaDriver extends Driver implements \App\Services\Channels\MessageActions
         }
 
         return $this->storeRemoteMedia($channel, $info['url'], ['Authorization' => 'Bearer '.$token], $filename);
+    }
+
+    // ------------------------------------------------------------- ligações (Calling API)
+
+    /** POST /{número}/calls: connect, accept, reject, terminate. */
+    public function callAction(array $channel, array $payload): array
+    {
+        $c = $this->creds($channel);
+
+        return $this->call(fn () => $this->http()->withToken($c['access_token'])
+            ->post(self::graph().'/'.$c['phone_number_id'].'/calls', ['messaging_product' => 'whatsapp'] + $payload));
+    }
+
+    /** Liga ou desliga as ligações no número e ajusta ícone e horário (POST /{número}/settings). */
+    public function saveCallSettings(array $channel, array $calling): array
+    {
+        $c = $this->creds($channel);
+
+        return $this->call(fn () => $this->http()->withToken($c['access_token'])
+            ->post(self::graph().'/'.$c['phone_number_id'].'/settings', ['calling' => $calling]));
+    }
+
+    public function callSettings(array $channel): array
+    {
+        $c = $this->creds($channel);
+
+        return (array) ($this->call(fn () => $this->http()->withToken($c['access_token'])
+            ->get(self::graph().'/'.$c['phone_number_id'].'/settings'))['calling'] ?? []);
+    }
+
+    /** Permissão do contato para receber ligação e quantos pedidos/ligações ainda cabem. */
+    public function callPermission(array $channel, array $contact): array
+    {
+        $c = $this->creds($channel);
+        $to = $this->to($contact);
+
+        return $this->call(fn () => $this->http()->withToken($c['access_token'])
+            ->get(self::graph().'/'.$c['phone_number_id'].'/call_permissions', self::isBsuid($to) ? ['recipient' => $to] : ['user_wa_id' => $to]));
+    }
+
+    /** Pede ao contato permissão para ligar ("Podemos te ligar?"). */
+    public function sendCallPermissionRequest(array $channel, array $contact, string $text): ?string
+    {
+        return $this->send($channel, $this->to($contact), ['type' => 'interactive', 'interactive' => [
+            'type' => 'call_permission_request',
+            'action' => ['name' => 'call_permission_request'],
+            'body' => ['text' => mb_substr($text, 0, 1024)],
+        ]]);
+    }
+
+    /** Destino da ligação (telefone ou BSUID) no formato da Meta. */
+    public function callTarget(array $contact): array
+    {
+        $to = $this->to($contact);
+
+        return self::isBsuid($to) ? ['recipient' => $to] : ['to' => $to];
+    }
+
+    /** Baixa uma mídia da Meta (gravação) e guarda no armazenamento. */
+    public function fetchMedia(array $channel, string $mediaId, ?string $filename = null): ?string
+    {
+        return $this->downloadMedia($channel, $this->creds($channel)['access_token'], $mediaId, $filename);
+    }
+
+    /** Conteúdo de uma mídia da Meta (transcrição em JSON). */
+    public function mediaContent(array $channel, string $mediaId): ?string
+    {
+        $token = $this->creds($channel)['access_token'];
+        try {
+            $url = (string) ($this->http(20)->withToken($token)->get(self::graph().'/'.$mediaId)->json('url') ?? '');
+            if ($url === '' || ! \App\Services\Events\EventBus::allowedUrl($url)) {
+                return null;
+            }
+            $res = $this->http(30)->withToken($token)->get($url);
+
+            return $res->successful() ? $res->body() : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------- apoio Meta (WhatsApp, Facebook, Instagram)
