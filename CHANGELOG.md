@@ -367,7 +367,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
 - PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
 
-## [12.140.0] - 2026-12-22
+## [12.133.0] - 2026-12-22
 
 ### Adicionado
 - **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
