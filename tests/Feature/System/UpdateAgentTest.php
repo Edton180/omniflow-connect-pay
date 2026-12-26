@@ -105,6 +105,42 @@ class UpdateAgentTest extends TestCase
         $this->assertStringEndsWith('/scripts/atualizador.sh --instalar-cron', app(UpdateAgent::class)->status()['agent_install']);
     }
 
+    public function test_pedido_parado_nao_deixa_o_botao_desligado(): void
+    {
+        $agent = app(UpdateAgent::class);
+        $agent->request('sistema', 'omniflow', 'sa-1');
+        $this->assertSame('pending', $agent->status()['job']['state']);
+
+        // agente fora do ar há mais de 2 minutos: o painel mostra o motivo em vez de "atualizando"
+        $file = storage_path('app/private/update-agent/status.json');
+        $job = json_decode(file_get_contents($file), true);
+        $job['updated_at'] = now()->subMinutes(10)->toIso8601String();
+        file_put_contents($file, json_encode($job));
+        $st = $agent->status()['job'];
+        $this->assertSame('error', $st['state']);
+        $this->assertStringContainsString('não está respondendo', $st['message']);
+
+        // execução "em andamento" há mais de 1 hora também
+        $job['state'] = 'running';
+        $job['updated_at'] = now()->subHours(3)->toIso8601String();
+        file_put_contents($file, json_encode($job));
+        $this->assertSame('error', $agent->status()['job']['state']);
+    }
+
+    public function test_progresso_sem_processo_nao_fica_atualizando(): void
+    {
+        $updates = app(\App\Services\System\UpdateService::class);
+        @unlink(storage_path('app/private/update/lock'));
+        $updates->step('Baixando', 10);
+        $this->assertSame('running', $updates->progress()['state']);
+        $f = $updates->dir().'/progress.json';
+        $p = json_decode(file_get_contents($f), true);
+        $p['at'] = now()->subMinutes(20)->toIso8601String();
+        file_put_contents($f, json_encode($p));
+        $this->assertSame('error', $updates->progress()['state']);
+        @unlink($f);
+    }
+
     public function test_so_super_admin(): void
     {
         $v = new Viewer;
