@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { fetchDashboardStats, weekday } from "@/hooks/useDashboardStats";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ServerInfoPanel } from "./ServerInfoPanel";
+import { UniqueContactsCard } from "./UniqueContactsCard";
 import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -363,13 +364,15 @@ export const SuperAdminDashboard = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="reports">
+          <TabsContent value="reports" className="space-y-4">
+            <UniqueContactsCard />
             <Card>
               <CardContent className="grid gap-2 sm:grid-cols-2 pt-4">
                 {[
                   { label: "Relatórios de Agentes", icon: Activity, nav: '/advanced-analytics?aba=agentes' },
                   { label: "Analytics Avançado", icon: BarChart3, nav: '/advanced-analytics' },
-                  { label: "Avaliações (CSAT)", icon: Star, nav: '/evaluation-ranking?aba=painel' },
+                  { label: "Avaliações (CSAT)", icon: Star, nav: '/evaluation-ranking?aba=csat' },
+                  { label: "Desempenho do atendimento", icon: Clock, nav: '/advanced-analytics?aba=desempenho' },
                   { label: "Exportar Relatórios", icon: FileText, nav: '/advanced-analytics?aba=exportar' },
                   { label: "Relatórios Fiscais", icon: FileText, nav: '/fiscal-reports' },
                 ].map(a => (

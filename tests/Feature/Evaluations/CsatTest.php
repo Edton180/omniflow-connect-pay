@@ -179,6 +179,7 @@ class CsatTest extends TestCase
         $e = DB::table('evaluations')->first();
         $this->assertSame([10, 10], [(int) $e->score, (int) $e->scale]);
         $this->assertNull($e->feedback);
+        $this->assertSame(5, (int) DB::table('tickets')->where('id', $e->ticket_id)->value('evaluation_score')); // no ticket, na faixa de 1 a 5
         $this->assertSame('Valeu!', $this->lastOut()->content);
     }
 }

@@ -70,6 +70,16 @@ class EvaluationService
         };
     }
 
+    /** Nota levada à faixa de 1 a 5 (gravada no ticket, que não guarda a escala). */
+    public static function toFive(int $score, ?int $scale): int
+    {
+        return match ((int) ($scale ?: 5)) {
+            3 => [1 => 1, 2 => 3, 3 => 5][$score] ?? 1,
+            10 => max(1, min(5, (int) round($score / 2))),
+            default => $score,
+        };
+    }
+
     /**
      * Pesquisa que vale para o ticket: a ativa mais específica para o canal e a equipe dele
      * (canal e equipe marcados > só um > nenhum), senão a configuração geral.
@@ -227,7 +237,7 @@ class EvaluationService
             'channel_id' => $ticket['channel_id'] ?? null,
             'feedback' => $feedback,
         ]);
-        $db->update('tickets', $ticket['id'], ['evaluation_score' => $score, 'evaluation_feedback' => $feedback, 'evaluated_at' => now()]);
+        $db->update('tickets', $ticket['id'], ['evaluation_score' => self::toFive($score, $scale), 'evaluation_feedback' => $feedback, 'evaluated_at' => now()]);
         $db->insert('messages', ['ticket_id' => $ticket['id'], 'contact_id' => $contact['id'], 'content' => $text, 'is_from_contact' => true, 'status' => 'received']);
         if (! empty($pending['ask_comment']) && $feedback === null) {
             $db->mergeJson('contacts', $contact['id'], 'metadata', ['awaiting_evaluation' => $pending + [
