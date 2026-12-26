@@ -25,7 +25,8 @@ import { RecordTasks } from "@/components/tasks/TicketTasks";
 import { ScheduleMessageDialog } from "@/components/scheduled/ScheduleMessageDialog";
 import { FieldsDialog, FieldInput, LeadsTable, LeadsCalendar, SalesReport, isOverdue, dueOf, fmtDate, type CrmField } from "@/components/crm/CrmViews";
 import { StageAutomationsDialog, automationCount } from "@/components/crm/StageAutomations";
-import { PipelinesDialog, LoseDialog, TrashDialog, StatusTabs, celebrate, createPipeline, type Pipeline } from "@/components/crm/CrmBoards";
+import { PipelinesDialog, LoseDialog, TrashDialog, celebrate, createPipeline, type Pipeline } from "@/components/crm/CrmBoards";
+import { EditableStatusTabs, TabsEditorDialog, ColumnTitle, ColumnMenu, AddColumnTile, DeleteColumnDialog, pipelineTabs, leadInTab } from "@/components/crm/BoardEditing";
 
 const PIPELINE_KEY = "crm.pipeline";
 const VIEW_KEY = "crm.view";
@@ -56,6 +57,9 @@ export default function CRM() {
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [automationStage, setAutomationStage] = useState<any>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [tabsOpen, setTabsOpen] = useState(false);
+  const [renamingColumn, setRenamingColumn] = useState<string | null>(null);
+  const [deletingColumn, setDeletingColumn] = useState<any>(null);
   const [pickedPipeline, setPickedPipeline] = useState<string>(() => localStorage.getItem(PIPELINE_KEY) || "");
 
   const { data: pipelines = [], isLoading: loadingPipelines } = useQuery({
@@ -71,6 +75,9 @@ export default function CRM() {
   const activePipelines = pipelines.filter((p) => !p.deleted_at);
   const pipeline = activePipelines.find((p) => p.id === pickedPipeline) || activePipelines[0];
   const isSales = pipeline?.kind !== "management";
+  const tabs = useMemo(() => pipelineTabs(pipeline?.status_tabs), [pipeline]);
+  const visibleTabs = tabs.filter((t) => !t.hidden);
+  const activeTab = visibleTabs.find((t) => t.key === statusFilter) || visibleTabs[0];
   const selectPipeline = (id: string) => {
     localStorage.setItem(PIPELINE_KEY, id);
     setPickedPipeline(id);
@@ -175,7 +182,7 @@ export default function CRM() {
     return leads.filter((l: any) => ids.has(l.column_id));
   }, [leads, columns]);
   const filteredLeads = useMemo(() => {
-    let result = boardLeads.filter((l: any) => statusFilter === "all" || (l.status || "open") === statusFilter);
+    let result = isSales ? boardLeads.filter((l: any) => leadInTab(activeTab, l)) : boardLeads;
     if (overdueOnly) result = result.filter(isOverdue);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -190,7 +197,7 @@ export default function CRM() {
       result = result.filter((l: any) => l.column_id === filterColumn);
     }
     return result;
-  }, [boardLeads, statusFilter, overdueOnly, searchQuery, filterColumn]);
+  }, [boardLeads, isSales, activeTab, overdueOnly, searchQuery, filterColumn]);
   const overdueCount = boardLeads.filter(isOverdue).length;
 
   // Edições da lista em fila: cada uma lê os campos personalizados já salvos e junta só o que mudou
@@ -253,10 +260,11 @@ export default function CRM() {
   });
 
   const addColumnMutation = useMutation({
-    mutationFn: async () => {
-      if (!tenantId || !columnForm.name.trim()) throw new Error("Missing data");
+    mutationFn: async (name?: string) => {
+      const label = (name ?? columnForm.name).trim();
+      if (!tenantId || !label) throw new Error("Missing data");
       const { error } = await db.from("crm_columns").insert({
-        tenant_id: tenantId, pipeline_id: pipeline?.id, name: columnForm.name.trim(), color: columnForm.color,
+        tenant_id: tenantId, pipeline_id: pipeline?.id, name: label, color: name ? "#6366F1" : columnForm.color,
         position: Math.max(-1, ...columns.map((c: any) => c.position ?? 0)) + 1,
       });
       if (error) throw error;
@@ -266,18 +274,7 @@ export default function CRM() {
       setColumnForm({ name: "", color: "#6366F1" });
       toast({ title: "Etapa adicionada!" });
     },
-  });
-
-  const deleteColumnMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await db.from("crm_columns").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
-      queryClient.invalidateQueries({ queryKey: ["crm_leads"] });
-      toast({ title: "Etapa removida!" });
-    },
+    onError: (e: any) => toast({ title: "Não foi possível criar a etapa", description: e?.message, variant: "destructive" }),
   });
 
   const saveLeadMutation = useMutation({
@@ -568,7 +565,7 @@ export default function CRM() {
 
         {/* Search & Filters */}
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-          {isSales && <StatusTabs value={statusFilter} onChange={setStatusFilter} />}
+          {isSales && <EditableStatusTabs tabs={tabs} value={activeTab?.key || ""} onChange={setStatusFilter} onEdit={() => setTabsOpen(true)} />}
           <div className="relative flex-1 min-w-56 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -614,7 +611,7 @@ export default function CRM() {
 
         {/* Kanban Board */}
         {view === "board" && <div className="flex gap-3 overflow-x-auto pb-4 -mx-2 px-2">
-          {columns.map((col: any) => {
+          {columns.filter((col: any) => !isSales || !activeTab?.column_ids || activeTab.column_ids.includes(col.id)).map((col: any) => {
             const colLeads = filteredLeads.filter((l: any) => l.column_id === col.id);
             const colTotal = colLeads.reduce((s: number, l: any) => s + (Number(l.value) || 0), 0);
             const isDragOver = dragOverColumnId === col.id;
@@ -630,17 +627,28 @@ export default function CRM() {
                   className="rounded-t-lg p-3 text-white font-semibold flex items-center justify-between shadow-sm"
                   style={{ backgroundColor: col.color }}
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm">{col.name}</span>
-                    <Badge variant="secondary" className="bg-white/25 text-white text-[10px] h-5 px-1.5">
-                      {colLeads.length}
-                    </Badge>
+                  <div className="flex items-center gap-2 min-w-0" onDoubleClick={() => setRenamingColumn(col.id)} title="Clique duas vezes para renomear">
+                    <ColumnTitle column={col} editing={renamingColumn === col.id} onDone={() => { setRenamingColumn(null); queryClient.invalidateQueries({ queryKey: ["crm_columns"] }); }} />
+                    {renamingColumn !== col.id && (
+                      <Badge variant="secondary" className="bg-white/25 text-white text-[10px] h-5 px-1.5">
+                        {colLeads.length}
+                      </Badge>
+                    )}
                   </div>
-                  {colTotal > 0 && (
-                    <span className="text-[10px] opacity-80 font-normal">
-                      R$ {colTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {colTotal > 0 && renamingColumn !== col.id && (
+                      <span className="text-[10px] opacity-80 font-normal">
+                        R$ {colTotal.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
+                      </span>
+                    )}
+                    <ColumnMenu
+                      column={col}
+                      onRename={() => setRenamingColumn(col.id)}
+                      onAutomations={() => setAutomationStage(col)}
+                      onDelete={() => setDeletingColumn(col)}
+                      onChanged={() => queryClient.invalidateQueries({ queryKey: ["crm_columns"] })}
+                    />
+                  </div>
                 </div>
 
                 <div className={`bg-muted/40 rounded-b-lg p-2 space-y-2 min-h-[180px] transition-colors ${isDragOver ? "bg-primary/5 ring-2 ring-primary/20 ring-inset" : ""}`}>
@@ -795,20 +803,47 @@ export default function CRM() {
               </div>
             );
           })}
+          <AddColumnTile onAdd={(name) => addColumnMutation.mutateAsync(name)} />
         </div>}
+
+        <DeleteColumnDialog
+          column={deletingColumn}
+          columns={columns}
+          cards={deletingColumn ? leads.filter((l: any) => l.column_id === deletingColumn.id).length : 0}
+          onClose={() => setDeletingColumn(null)}
+          onDeleted={() => { queryClient.invalidateQueries({ queryKey: ["crm_columns"] }); queryClient.invalidateQueries({ queryKey: ["crm_leads"] }); }}
+        />
+        <TabsEditorDialog
+          open={tabsOpen}
+          onOpenChange={setTabsOpen}
+          pipelineId={pipeline?.id}
+          tabs={tabs}
+          columns={columns}
+          onSaved={() => queryClient.invalidateQueries({ queryKey: ["crm_pipelines"] })}
+        />
 
         {/* Column Management Dialog */}
         <Dialog open={columnDialog} onOpenChange={setColumnDialog}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>Gerenciar Etapas do Pipeline</DialogTitle>
-              <DialogDescription>Adicione ou remova etapas do seu funil de vendas</DialogDescription>
+              <DialogDescription>Renomeie, crie ou exclua etapas. Ao excluir, os cards vão para a etapa que você escolher.</DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               {columns.map((col: any, idx: number) => (
                 <div key={col.id} className="flex items-center gap-2 p-2 rounded-lg bg-muted/50">
                   <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: col.color }} />
-                  <span className="flex-1 text-sm font-medium">{col.name}</span>
+                  <Input
+                    defaultValue={col.name} maxLength={60} aria-label="Nome da etapa" className="flex-1 h-8 text-sm font-medium"
+                    onBlur={async (e) => {
+                      const v = e.target.value.trim();
+                      if (!v || v === col.name) { e.target.value = col.name; return; }
+                      const { error } = await db.from("crm_columns").update({ name: v }).eq("id", col.id);
+                      if (error) toast({ title: "Não foi possível renomear", description: error.message, variant: "destructive" });
+                      queryClient.invalidateQueries({ queryKey: ["crm_columns"] });
+                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                  />
                   <Badge variant="outline" className="text-[10px]">
                     {leads.filter((l: any) => l.column_id === col.id).length} leads
                   </Badge>
@@ -821,7 +856,7 @@ export default function CRM() {
                     <Zap className="h-3.5 w-3.5 mr-1" />{automationCount(col) || "Automações"}
                   </Button>
                   {columns.length > 1 && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { if (confirm(`Excluir "${col.name}"? Leads nesta etapa serão removidos.`)) deleteColumnMutation.mutate(col.id); }}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Excluir etapa ${col.name}`} onClick={() => setDeletingColumn(col)}>
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
                     </Button>
                   )}
@@ -830,7 +865,7 @@ export default function CRM() {
               <div className="flex items-center gap-2 pt-3 border-t">
                 <input type="color" value={columnForm.color} onChange={(e) => setColumnForm({ ...columnForm, color: e.target.value })} className="w-8 h-8 rounded cursor-pointer border-0" />
                 <Input value={columnForm.name} onChange={(e) => setColumnForm({ ...columnForm, name: e.target.value })} placeholder="Nome da nova etapa" className="flex-1" />
-                <Button size="sm" onClick={() => addColumnMutation.mutate()} disabled={!columnForm.name.trim() || addColumnMutation.isPending}>
+                <Button size="sm" onClick={() => addColumnMutation.mutate(undefined)} disabled={!columnForm.name.trim() || addColumnMutation.isPending}>
                   <Plus className="h-4 w-4 mr-1" /> Adicionar
                 </Button>
               </div>

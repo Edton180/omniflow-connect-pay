@@ -229,7 +229,7 @@ module.exports = [
                 acao: (h) => h.mostrar(':text("Dados para Pagamento")') },
             { legenda: 'Enquanto a equipe confere, a fatura mostra Comprovante enviado e em análise. Você recebe um aviso quando for aprovado.',
                 acao: (h) => h.mostrar(':text("Enviar Comprovante")') },
-            { legenda: 'O histórico de tudo o que foi cobrado e pago fica em Administração › Transações.',
+            { legenda: 'O histórico de tudo o que foi cobrado e pago fica em Relatórios › Transações.',
                 acao: (h) => h.ir('/transactions') },
             { legenda: 'Abas Pagamentos, Faturas e sessões de pagamento, com busca. Cada linha mostra valor, forma de pagamento e situação.', foto: true,
                 acao: (h) => h.mostrar('main [role=tablist]') },

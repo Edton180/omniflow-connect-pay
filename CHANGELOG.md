@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.143.0] - 2026-12-26
+## [12.146.0] - 2026-12-26
 
 ### Corrigido
 - **PDV: várias formas de pagamento na mesma venda.** As formas ficam sempre à mostra: digite o valor e clique na
@@ -26,6 +26,42 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   mesas, delivery, cozinha), **Relatórios** (vendas, conciliação, resumo), **Configurar** (caixa, maquininhas,
   permissões, atalhos) e **Caixa** (resumo, sangria, suprimento, reimprimir, devolução, parcial, caixas das lojas,
   histórico, fechar). No menu lateral, o item passa a se chamar **PDV (caixa) e OS**.
+## [12.145.0] - 2026-12-26
+
+### Adicionado
+- **Menu de voz nas ligações da API WhatsApp BOB:** até 10 menus por empresa (Canais › API WhatsApp BOB ›
+  Conectar › Chamadas de voz e vídeo › **Menu de voz**). A ligação recebida é atendida com a saudação
+  enquanto a equipe não atende; passado o tempo de espera, fora do horário do canal ou sem ninguém on-line,
+  toca o aviso de indisponível, desliga e manda a mensagem do menu na conversa. O primeiro atendente que
+  atender entra na hora. Áudio criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo.
+  Precisa da API WhatsApp BOB 2.12.0 ou mais nova.
+
+## [12.144.0] - 2026-12-26
+
+### Adicionado
+- **CRM: colunas e abas editáveis pelo próprio quadro.** Cada etapa ganhou o menu ⋮ com Renomear (ou clique
+  duplo no nome), Cor, Automações e Excluir etapa, e o fim do quadro tem **Nova etapa**. As abas Em aberto,
+  Ganhos, Perdidos e Todos podem ser renomeadas, escondidas e reordenadas, e dá para criar abas novas (ex.:
+  Pedidos) que mostram só as etapas escolhidas. Cada painel guarda as próprias abas.
+
+### Corrigido
+- Excluir uma etapa do CRM apagava os cards dela. Agora a tela pergunta para qual etapa os cards vão (inclusive
+  os da lixeira), e a exclusão direta de uma etapa com cards é recusada.
+
+## [12.143.0] - 2026-12-26
+
+### Alterado
+- **Menu lateral reorganizado por assunto, para todos os perfis.** Grupos da empresa: Atendimento (conversas,
+  ligações, contatos, chat interno, mensagens agendadas, tarefas, agenda, filas e canais), Campanhas (disparo em
+  massa, modelos e WhatsApp Flows), Automação e IA (fluxos do robô, chatbot, agentes de IA e assistente de
+  configuração), Vendas e CRM, Restaurante e delivery, Segurança do Trabalho, Relatórios (análises, avaliações,
+  custos do WhatsApp, relatórios fiscais e transações), Administração, Integrações e Ajuda. O grupo vago
+  "Ferramentas" deixou de existir.
+- Super admin: os grupos da plataforma vêm logo abaixo do Painel (Empresas e revenda, Visão de todas as
+  empresas, Cobrança da plataforma, Aparência e site, Servidor) e, depois, os mesmos grupos da empresa. Telas
+  que apareciam em dois grupos (IA, integrações, privacidade, relatórios) agora aparecem uma vez só.
+- Nenhuma tela saiu do menu e cada perfil continua vendo as mesmas telas de antes. Tutoriais, manual,
+  capturas e os vídeos "Conhecendo o sistema" e "Faturas e pagamento" atualizados com os nomes novos.
 
 ## [12.142.0] - 2026-12-26
 

@@ -136,7 +136,7 @@ configuram tudo e podem ser rodados de novo sem perder nada.
 | Windows com Laragon/XAMPP | `instalar-windows.bat` › opção 2 | ➖ externa | [windows.md](docs/instalacao/windows.md) |
 | Linux / macOS sem Docker | `bash instalar.sh --local` | ➖ externa | [computador.md](docs/instalacao/computador.md) |
 | cPanel | `bash instalar.sh --cpanel` no Terminal, ou só o instalador do navegador | ➖ externa | [cpanel.md](docs/instalacao/cpanel.md) |
-| Atualizar | `sudo bash instalar.sh --atualizar` · painel **Sistema › Atualização** | | [atualizacao.md](docs/instalacao/atualizacao.md) |
+| Atualizar | `sudo bash instalar.sh --atualizar` · painel **Servidor › Atualização** | | [atualizacao.md](docs/instalacao/atualizacao.md) |
 | Conferir | `sudo bash instalar.sh --diagnostico [--relatorio]` | | [diagnostico.md](docs/instalacao/diagnostico.md) · [recuperacao.md](docs/instalacao/recuperacao.md) |
 | Desinstalar | `sudo bash instalar.sh --desinstalar` (5 níveis; dados só com confirmação) | | [desinstalacao.md](docs/instalacao/desinstalacao.md) |
 

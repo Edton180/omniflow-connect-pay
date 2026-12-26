@@ -30,10 +30,8 @@ export function CommandPalette() {
   const { toast } = useToast();
   const { isSuperAdmin, hasRole } = useAuth();
   const { t } = useLanguage();
-  const { filteredNavItems, filteredAdminSections, filteredSuperAdminSections } = useMenuSections();
   // Todas as telas do menu da pessoa, uma vez cada (a busca acha qualquer uma pelo nome)
-  const screens = [...filteredNavItems, ...filteredAdminSections.flatMap((g) => g.items), ...filteredSuperAdminSections.flatMap((g) => g.items)]
-    .filter((item, i, all) => all.findIndex((o) => o.href === item.href) === i);
+  const { allItems: screens } = useMenuSections();
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

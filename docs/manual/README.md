@@ -140,9 +140,20 @@ ligações de voz pelo **WhatsApp oficial** (API da Meta).
   IA), a conversa aparece separada entre cliente e atendente. Avise o cliente que a ligação é gravada. O
   vídeo nunca é gravado.
 
+- **Menu de voz (API WhatsApp BOB):** no mesmo lugar, escolha um **Menu de voz** (ou **Gerenciar menus**, até
+  10). A ligação recebida é atendida com a **saudação** enquanto a equipe não atende; passado o **tempo de
+  espera**, fora do horário do canal ou sem ninguém on-line, toca o aviso de **indisponível**, desliga e manda a
+  **mensagem na conversa** (coloque ali as opções, porque o WhatsApp não tem teclas nas ligações). O áudio é
+  criado com IA a partir do texto (chave da OpenAI) ou enviado em arquivo. O primeiro atendente que atender
+  entra na hora e a saudação para.
+
 | Gravar e transcrever (BOB) | Gravação e transcrição no histórico |
 |---|---|
 | ![Gravação BOB](../screenshots/chamadas/bob-gravacao.png) | ![Histórico BOB](../screenshots/chamadas/bob-gravacao-historico.png) |
+
+| Menu de voz |
+|---|
+| ![Menu de voz](../screenshots/chamadas/menu-de-voz.png) |
 
 **Ligações pelo WhatsApp oficial**
 
@@ -297,6 +308,23 @@ o quadro, e os números do topo contam só o que foi ganho de fato.
 ![Ganho com comemoração](../screenshots/crm/ganho.png)
 
 ![Perder com motivo](../screenshots/crm/perder.png)
+
+**Editar as colunas pelo quadro:** cada etapa tem o menu **⋮** no topo da coluna, com **Renomear** (ou clique
+duas vezes no nome), **Cor**, **Automações** e **Excluir etapa**. No fim do quadro, **Nova etapa** cria uma
+coluna. Ao excluir uma etapa com cards, escolha para qual etapa eles vão: nenhum card é apagado (os da lixeira
+vão junto). O botão **Etapas** também permite renomear, criar e excluir da mesma forma.
+
+| ![Menu da etapa](../screenshots/crm/editar-menu-da-etapa.png) | ![Renomear a etapa](../screenshots/crm/editar-renomear.png) |
+|---|---|
+| ![Nova etapa](../screenshots/crm/editar-nova-etapa.png) | ![Excluir a etapa movendo os cards](../screenshots/crm/editar-excluir-etapa.png) |
+
+**Editar as abas:** o botão ao lado das abas abre **Abas do painel**. Renomeie **Em aberto, Ganhos, Perdidos e
+Todos**, esconda as que não usa (o olho) e mude a ordem com as setas. **Nova aba** cria uma aba com o nome que
+quiser (ex.: Pedidos) e mostra só as etapas marcadas nela. **Voltar ao padrão** desfaz tudo. Cada painel tem
+as próprias abas, e esconder ou excluir uma aba nunca apaga cards.
+
+| ![Abas do painel](../screenshots/crm/editar-abas.png) | ![Aba nova no quadro](../screenshots/crm/editar-aba-nova.png) |
+|---|---|
 
 ![Cards ganhos e perdidos](../screenshots/crm/quadro.png)
 
@@ -954,7 +982,7 @@ Guia completo em [assistente de configuração](../ia/assistente-de-configuracao
 ### Revenda: parceiros e clientes
 
 **Para que serve:** uma empresa **parceira** revende o sistema com a marca dela. O super admin cuida dos
-parceiros em **Gestão › Revenda**: **Nova empresa parceira** (empresa, limite de clientes e taxa da
+parceiros em **Empresas e revenda › Revenda**: **Nova empresa parceira** (empresa, limite de clientes e taxa da
 plataforma), editar, desligar e **Abrir painel**, que mostra os clientes, planos, faturas e a carteira do
 parceiro, com o ajuste manual de saldo.
 
@@ -1089,10 +1117,14 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 
 ## Administração do sistema
 
-Itens do super admin. O grupo **Minha empresa** do menu leva às **Configurações da empresa** (atendimento,
-perfis de acesso, feriados, Sua marca, fiscal) e à **Central de ajuda** da empresa do próprio super admin.
-**Configurações do sistema** fica no grupo **Sistema**, e a **Revenda** no grupo **Gestão**. A busca da
-barra de cima (Ctrl+K) acha qualquer tela do menu pelo nome.
+Itens do super admin. Logo abaixo do Painel ficam os grupos da plataforma: **Empresas e revenda**
+(empresas, Revenda, usuários), **Visão de todas as empresas** (tickets, canais, CRM, produtos e ordens de
+serviço de todos os clientes), **Cobrança da plataforma** (receita, faturas, comprovantes, gateways),
+**Aparência e site** (Marca Branca, temas, página inicial) e **Servidor** (Configurações do sistema, API
+WhatsApp BOB, Evolution Go, domínios, saúde, backup, atualização, auditoria). Depois vêm os mesmos grupos que
+o administrador de uma empresa vê, para a empresa do próprio super admin: lá, **Administração ›
+Configurações da empresa** leva ao atendimento, perfis de acesso, feriados, Sua marca e fiscal. Cada tela
+aparece uma vez só no menu. A busca da barra de cima (Ctrl+K) acha qualquer tela do menu pelo nome.
 
 ### Empresas, usuários e visões gerais
 

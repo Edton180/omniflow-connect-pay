@@ -2,7 +2,7 @@
 
 Um fluxo é uma conversa desenhada em blocos ligados por setas: mensagem, pergunta, menu, condição,
 transferir para fila, IA, CRM, sequência, webhook e outros. O robô segue o desenho em cada conversa.
-Fica em **Atendimento › Fluxos do robô** (só administrador da empresa).
+Fica em **Automação e IA › Fluxos do robô** (só administrador da empresa).
 
 ![Lista de fluxos](../screenshots/fluxos/lista.png)
 

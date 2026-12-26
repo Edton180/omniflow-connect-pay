@@ -1,6 +1,6 @@
 # Saúde do sistema, retenção dos dados e afinação do servidor
 
-Menu **Sistema › Saúde do sistema** (só o super admin). O painel inicial do super admin também mostra um
+Menu **Servidor › Saúde do sistema** (só o super admin). O painel inicial do super admin também mostra um
 atalho, que fica vermelho quando o guardião encontra um problema.
 
 ## O que a tela mostra

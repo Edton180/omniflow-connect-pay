@@ -1,6 +1,6 @@
 # Assistente de configuração (IA)
 
-**Onde fica:** Administração › **Assistente de configuração** (endereço `/ai-setup`). Também abre pelo
+**Onde fica:** Automação e IA › **Assistente de configuração** (endereço `/ai-setup`). Também abre pelo
 **Ctrl+K**. Usam o administrador da empresa e o super admin (que escolhe a empresa no seletor).
 
 O administrador escreve em português o que quer ("monte o atendimento da minha loja de roupas"), e a IA

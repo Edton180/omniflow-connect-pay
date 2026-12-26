@@ -8,7 +8,7 @@ perfil: admin
 video: ferramentas/disparo-em-massa
 ---
 
-O **Disparo em Massa** envia uma mensagem para vários contatos de uma vez. O servidor manda uma mensagem de cada vez, com um intervalo entre elas, e continua enviando mesmo com o sistema fechado. Fica no menu, em Ferramentas.
+O **Disparo em Massa** envia uma mensagem para vários contatos de uma vez. O servidor manda uma mensagem de cada vez, com um intervalo entre elas, e continua enviando mesmo com o sistema fechado. Fica no menu, em Campanhas.
 
 ![Disparo em massa](midia/ferramentas/disparo-em-massa-1.jpg)
 

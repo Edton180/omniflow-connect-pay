@@ -21,7 +21,7 @@ Chile, entre outras), e o que continua sendo responsabilidade de cada empresa.
 
 ## Onde fica no sistema
 
-**Menu › Sistema › Privacidade (LGPD)**, para o administrador da empresa e o super admin. A tela tem
+**Menu › Administração › Privacidade (LGPD)**, para o administrador da empresa e o super admin. A tela tem
 quatro abas:
 
 1. **Pedidos dos titulares**: acesso, portabilidade, correção, exclusão, descadastro, oposição e revisão

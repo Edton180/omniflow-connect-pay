@@ -11,7 +11,7 @@ Etapas da revenda:
 
 ## Como ligar uma empresa parceira (super admin)
 
-1. Abra **Gestão › Revenda** no menu.
+1. Abra **Empresas e revenda › Revenda** no menu.
 2. Clique em **Nova empresa parceira** e escolha a empresa (crie-a antes em **Todas Empresas**, se ainda não existir).
 3. Se quiser, preencha o **Limite de clientes** (vazio = sem limite) e a **Taxa da plataforma (%)**.
 4. Salve.

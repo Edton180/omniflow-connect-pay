@@ -1,6 +1,6 @@
 # Custos do WhatsApp oficial (API da Meta)
 
-Menu **Ferramentas › Custos do WhatsApp** (administradores da empresa e super admin).
+Menu **Relatórios › Custos do WhatsApp** (administradores da empresa e super admin).
 
 A Meta cobra por mensagem no WhatsApp oficial (Cloud API). Os outros canais (Evolution Go, API WhatsApp BOB,
 Telegram etc.) não têm essa cobrança e não aparecem nesta tela.
