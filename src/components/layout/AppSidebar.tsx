@@ -5,6 +5,7 @@ import {
   Keyboard, Link2, DoorOpen, Bot, Send, FileCode, Webhook, Receipt, Plug,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap, FileCheck2 } from "lucide-react";
+import { useCustomActions } from "@/components/integrations/CustomActionsMenu";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,8 @@ interface NavItem {
   tenantOnly?: boolean;
   /** Nome no menu do super admin, quando o comum confunde com uma tela da plataforma. */
   superAdminTitleKey?: string;
+  /** Texto pronto (sem tradução), usado pelas ações personalizadas da empresa. */
+  label?: string;
 }
 
 interface NavGroupDef {
@@ -248,7 +251,7 @@ function SimpleNavLink({ item, collapsed, isActive, pinned, onPin, count }: {
       <item.icon className="h-[18px] w-[18px] shrink-0" />
       {!collapsed && (
         <span className="whitespace-nowrap overflow-hidden text-ellipsis flex-1 text-sm">
-          {t(item.titleKey)}
+          {item.label ?? t(item.titleKey)}
         </span>
       )}
       {!collapsed && item.badge && (
@@ -279,7 +282,7 @@ function SimpleNavLink({ item, collapsed, isActive, pinned, onPin, count }: {
     return (
       <Tooltip delayDuration={0}>
         <TooltipTrigger asChild>{content}</TooltipTrigger>
-        <TooltipContent side="right" sideOffset={10}>{t(item.titleKey)}</TooltipContent>
+        <TooltipContent side="right" sideOffset={10}>{item.label ?? t(item.titleKey)}</TooltipContent>
       </Tooltip>
     );
   }
@@ -418,6 +421,8 @@ export function AppSidebar() {
     return (nested[href] || []).some((p) => location.pathname.startsWith(p));
   }, [location.pathname]);
   const { homeItem, groups, allItems } = useMenuSections();
+  // Ações personalizadas da empresa com lugar "menu lateral" (Integrações › Ações e menus)
+  const menuActions = useCustomActions("menu");
 
   // Contador de conexões (conectadas / total) ao lado de Canais
   const canSeeChannels = isSuperAdmin || isTenantAdmin;
@@ -508,7 +513,7 @@ export function AppSidebar() {
                 onToggle={toggleGroup} isActive={isNavItemActive} pinned={pinned} onPin={togglePin} counts={counts} />
             ) : null;
           })()}
-          {groups.map((g) => (
+          {[...groups, { label: "Seus sistemas", items: menuActions.map((a) => ({ titleKey: a.name, label: a.name, href: `/acoes/${a.id}`, icon: Zap })) }].filter((g) => g.items.length > 0).map((g) => (
             <NavGroup key={g.label} label={g.label} items={g.items} collapsed={collapsed}
               closed={closedGroups.includes(g.label)} onToggle={toggleGroup} isActive={isNavItemActive}
               pinned={pinned} onPin={togglePin} counts={counts} />

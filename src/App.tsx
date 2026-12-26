@@ -70,6 +70,7 @@ const BroadcastMessages = lazy(() => import("./pages/BroadcastMessages"));
 const Flows = lazy(() => import("./pages/Flows"));
 const ScheduledMessages = lazy(() => import("./pages/ScheduledMessages"));
 const ApiTokens = lazy(() => import("./pages/ApiTokens"));
+const CustomActionPage = lazy(() => import("./pages/CustomActionPage"));
 const AdvancedAnalytics = lazy(() => import("./pages/AdvancedAnalytics"));
 const ChatbotSettings = lazy(() => import("./pages/ChatbotSettings"));
 const WebChatSetup = lazy(() => import("./pages/WebChatSetup"));
@@ -251,6 +252,7 @@ const App = () => (
             <Route path="/flows" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Flows /></AuthGuard>} />
             <Route path="/flows/:id" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Flows /></AuthGuard>} />
             <Route path="/scheduled-messages" element={<AuthGuard requireAuth><ScheduledMessages /></AuthGuard>} />
+            <Route path="/acoes/:id" element={<AuthGuard requireAuth><CustomActionPage /></AuthGuard>} />
             <Route path="/api-tokens" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ApiTokens /></AuthGuard>} />
             <Route path="/whatsapp-templates" element={<AuthGuard requireAuth><WhatsAppTemplates /></AuthGuard>} />
             <Route path="/whatsapp-costs" element={<AuthGuard requireAuth><WhatsAppCosts /></AuthGuard>} />
