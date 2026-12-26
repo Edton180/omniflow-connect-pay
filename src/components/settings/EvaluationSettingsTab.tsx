@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { Loader2, Save, Star } from "lucide-react";
+import { CSAT_STYLES, CsatStyle, styleFromScale } from "@/lib/csat";
+import { CsatSurveysCard } from "./CsatSurveysCard";
 
 interface EvaluationSettingsTabProps {
   tenantId: string;
@@ -24,6 +26,9 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
     message_template: 'Como você avalia nosso atendimento?',
     thank_you_message: 'Obrigado pela sua avaliação!',
     auto_send_on_close: true,
+    style: 'stars' as CsatStyle,
+    ask_comment: false,
+    send_rule: 'always',
   });
 
   useEffect(() => {
@@ -48,6 +53,9 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
           message_template: data.message_template,
           thank_you_message: data.thank_you_message,
           auto_send_on_close: data.auto_send_on_close,
+          style: (data.style && data.style in CSAT_STYLES ? data.style : styleFromScale(data.rating_scale)) as CsatStyle,
+          ask_comment: !!data.ask_comment,
+          send_rule: data.send_rule || 'always',
         });
       }
     } catch (error: any) {
@@ -156,24 +164,57 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
             />
           </div>
 
+          {settings.auto_send_on_close && (
+            <div className="space-y-2">
+              <Label htmlFor="send_rule">Quando enviar</Label>
+              <Select value={settings.send_rule} onValueChange={(value) => setSettings({ ...settings, send_rule: value })}>
+                <SelectTrigger id="send_rule">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="always">Sempre que o atendimento for encerrado</SelectItem>
+                  <SelectItem value="interaction">Somente se um atendente respondeu o cliente</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-muted-foreground">
+                "Somente se um atendente respondeu" evita pesquisar quem só falou com o chatbot ou com a IA
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2">
-            <Label htmlFor="rating_scale">Escala de Avaliação</Label>
+            <Label htmlFor="csat_style">Estilo da nota</Label>
             <Select
-              value={settings.rating_scale.toString()}
-              onValueChange={(value) => setSettings({ ...settings, rating_scale: parseInt(value) })}
+              value={settings.style}
+              onValueChange={(value) => setSettings({ ...settings, style: value as CsatStyle, rating_scale: CSAT_STYLES[value as CsatStyle].scale })}
             >
-              <SelectTrigger id="rating_scale">
+              <SelectTrigger id="csat_style">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="3">3 níveis (Ruim, Bom, Ótimo)</SelectItem>
-                <SelectItem value="5">5 estrelas</SelectItem>
-                <SelectItem value="10">Escala 0-10 (NPS)</SelectItem>
+                {(Object.keys(CSAT_STYLES) as CsatStyle[]).map((k) => (
+                  <SelectItem key={k} value={k}>{CSAT_STYLES[k].label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            <p className="text-sm text-muted-foreground">
-              Defina quantos níveis de avaliação serão oferecidos
-            </p>
+            <div className="rounded-md border bg-muted/40 p-3 text-sm">
+              <p className="mb-2 text-muted-foreground">Prévia: no WhatsApp oficial vira botões (3 níveis) ou lista (5 níveis); nos outros canais, opções numeradas.</p>
+              <div className="flex flex-wrap gap-2">
+                {settings.style === 'nps'
+                  ? Array.from({ length: 11 }, (_, i) => <span key={i} className="rounded border bg-background px-2 py-1">{i}</span>)
+                  : CSAT_STYLES[settings.style].options.map((o, i) => <span key={o} className="rounded border bg-background px-2 py-1">{i + 1}. {o}</span>)}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label>Pedir comentário depois da nota</Label>
+              <p className="text-sm text-muted-foreground">
+                O cliente pode escrever o motivo da nota (ou responder "não"); o comentário aparece nos relatórios
+              </p>
+            </div>
+            <Switch checked={settings.ask_comment} onCheckedChange={(checked) => setSettings({ ...settings, ask_comment: checked })} />
           </div>
 
           <div className="space-y-2">
@@ -219,6 +260,7 @@ export function EvaluationSettingsTab({ tenantId }: EvaluationSettingsTabProps) 
           </Button>
         </CardContent>
       </Card>
+      <CsatSurveysCard tenantId={tenantId} />
     </div>
   );
 }

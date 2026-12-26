@@ -31,3 +31,7 @@ Os cards do CRM de todas as empresas, com a etapa e o valor. Filtre por empresa.
 **Todas as Ordens de Serviço** e **Todos os Produtos** mostram as OS e o cadastro de produtos das empresas, com busca e filtro por empresa.
 
 ![Todas as ordens de serviço](midia/super-admin/visao-de-todas-as-empresas-3.jpg)
+
+## Contatos únicos por mês
+
+Na aba **Relatórios** do painel, o quadro **Contatos únicos por mês** mostra, para cada empresa, quantos contatos diferentes foram atendidos em cada um dos últimos 6 meses. O mesmo contato em vários atendimentos no mês conta uma vez. Use para acompanhar o crescimento de cada cliente e para cobrar por uso, se o seu plano for assim.

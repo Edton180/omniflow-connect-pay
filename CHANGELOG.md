@@ -2,6 +2,31 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.150.0] - 2026-12-26
+
+### Adicionado
+- **Pesquisa de satisfação (CSAT) completa:** estilo da nota em carinhas (3 níveis), emojis (5 níveis), estrelas
+  (1 a 5) ou nota de 0 a 10, com prévia. No WhatsApp oficial a pergunta vai com botões ou lista; nos outros
+  canais, com opções numeradas, e o cliente responde tocando na opção ou mandando o número.
+- **Quando enviar:** sempre ao encerrar ou somente se um atendente respondeu o cliente (não pesquisa quem só
+  falou com o chatbot ou a IA).
+- **Comentário depois da nota:** o cliente pode escrever o motivo (ou responder "não"); vai para o relatório.
+- **Pesquisas por canal e equipe:** até 20 pesquisas próprias (canais, equipes, estilo, pergunta e
+  agradecimento); vale a mais específica, senão a configuração geral.
+- **Relatório de CSAT** (Avaliações › Relatório de CSAT): % de satisfeitos, média de 0 a 5, taxa de resposta,
+  CSAT dos últimos 12 meses, tabelas por equipe, atendente e canal, e últimos comentários.
+- **Relatórios › Desempenho:** primeira resposta e duração pela mediana, capacidade (novos x encerrados por dia),
+  CSAT e qualidade por equipe e por atendente.
+- **Relatórios › WhatsApp oficial:** mensagens contadas pela Meta, cobradas e custo estimado por categoria,
+  número, equipe e autor (atendente ou automático).
+- **Contatos únicos por mês** de cada empresa no painel do super admin (aba Relatórios).
+- Índices de atendimentos por empresa e data para os relatórios.
+
+### Corrigido
+- O CSAT do alto de Relatórios usa o mesmo cálculo do Relatório de CSAT (antes era a média das notas × 20).
+- Ranking, painel de avaliações e média do Dashboard tratam notas de escalas diferentes (3, 5 e 0 a 10)
+  na mesma faixa de 0 a 5, sem misturar uma nota 3 de 3 com uma nota 3 de 5.
+
 ## [12.149.0] - 2026-12-26
 
 ### Adicionado

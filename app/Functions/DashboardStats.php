@@ -53,7 +53,7 @@ class DashboardStats extends ServerFunction
             'channels' => $t('channels')->count(),
             'channels_active' => $t('channels')->where('status', 'active')->count(),
             'broadcasts_scheduled' => $t('broadcast_campaigns')->where('status', 'scheduled')->count(),
-            'avg_satisfaction' => round((float) $t('evaluations')->avg('score'), 1),
+            'avg_satisfaction' => round((float) $t('evaluations')->avg(DB::raw('score * 5 / COALESCE(scale, 5)')), 1), // 0 a 5 em qualquer escala
             'invoices_pending' => $t('invoices')->where('status', 'pending')->count(),
             'revenue_total' => (float) $t('payments')->where('status', 'completed')->sum('amount'),
         ];

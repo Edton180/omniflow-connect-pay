@@ -774,9 +774,32 @@ Guia completo em [WhatsApp Flows](../canais/whatsapp-flows.md).
 **Para que serve:** a nota que o cliente dá ao fim do atendimento (CSAT) e o ranking dos atendentes.
 
 - **Ranking de agentes:** média, distribuição das notas e top 5.
+- **Relatório de CSAT:** % de clientes satisfeitos no período (7, 30, 90 dias ou 12 meses), média de 0 a 5,
+  respostas, taxa de resposta (pesquisas respondidas ÷ enviadas), CSAT de cada um dos últimos 12 meses,
+  tabelas por equipe, por atendente e por canal, e os últimos comentários.
+  Satisfeito = nota máxima nas carinhas, 4 ou 5 nos estilos de cinco níveis, 9 ou 10 na nota de 0 a 10.
 - **Painel:** notas por dia e as avaliações recentes com o comentário do cliente (era o "Dashboard de Avaliações").
 
+![Relatório de CSAT](../screenshots/avaliacoes/csat-relatorio.png)
+
+![CSAT por equipe, atendente e canal](../screenshots/avaliacoes/csat-relatorio-equipes.png)
+
 ![Painel de avaliações](../screenshots/abas/avaliacoes--painel.png)
+
+**Pesquisa de satisfação (Configurações da empresa › Avaliações):**
+
+- **Estilo da nota:** carinhas (Ruim, Regular, Ótimo), emojis (5 níveis), estrelas (1 a 5) ou nota de 0 a 10.
+  No WhatsApp oficial a pergunta vai com botões (3 níveis) ou lista (5 níveis); nos outros canais, com opções numeradas.
+  O cliente responde tocando na opção ou mandando o número.
+- **Quando enviar:** sempre que o atendimento é encerrado, ou **somente se um atendente respondeu o cliente**
+  (não pesquisa quem só falou com o chatbot ou com a IA).
+- **Pedir comentário depois da nota:** o cliente escreve o motivo (ou responde "não"); o comentário vai para o relatório.
+- **Pesquisas por canal e equipe:** até 20 pesquisas próprias, cada uma com canais, equipes, estilo, pergunta e
+  agradecimento. Vale a mais específica (canal e equipe marcados, depois só um deles); sem nenhuma, vale a configuração geral.
+
+| | |
+|---|---|
+| ![Configuração da pesquisa](../screenshots/avaliacoes/csat-config.png) | ![Pesquisa por equipe](../screenshots/avaliacoes/csat-pesquisa.png) |
 
 ### Central de suporte
 
@@ -1093,6 +1116,13 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
   período (dependem do módulo Analytics do plano).
 - **Agentes:** tickets atendidos, fechados, tempo médio de resolução e satisfação por atendente
   (era "Relatórios de agentes").
+- **Desempenho:** tempo até a primeira resposta do atendente e duração dos atendimentos pela **mediana**
+  (metade foi mais rápida que o número; um atendimento esquecido aberto não distorce, como acontece com a média),
+  **capacidade** (novos x encerrados por dia: o saldo positivo mostra que a fila está crescendo), CSAT e
+  **qualidade por equipe e por atendente** (atendimentos, encerrados, medianas e CSAT).
+- **WhatsApp oficial:** mensagens contadas pela Meta, quantas foram cobradas e o custo estimado
+  (pelos preços de Canais › Custos do WhatsApp), por **categoria**, **número**, **equipe** e **autor**
+  (o atendente que mandou, ou "Automático" para disparos, chatbot e IA).
 - **Exportar:** baixar tickets, mensagens, contatos e avaliações em PDF, CSV ou Excel (era "Exportar relatórios").
 - **Ações em massa (só administrador):** na aba Exportar, filtre por situação, fila, conexão e
   período. **Contar atendimentos** mostra quantos são, **Exportar mensagens (.zip)** baixa um arquivo de
@@ -1106,6 +1136,12 @@ obrigatório) e copie o código para o site. As conversas chegam em Atendimentos
 |---|---|
 | ![Canais](../screenshots/abas/analises-e-relatorios--canais.png) | ![Horários](../screenshots/abas/analises-e-relatorios--horarios.png) |
 | ![Agentes](../screenshots/abas/analises-e-relatorios--agentes.png) | ![Exportar](../screenshots/abas/analises-e-relatorios--exportar.png) |
+| ![Desempenho](../screenshots/relatorios/desempenho.png) | ![Qualidade por equipe e atendente](../screenshots/relatorios/desempenho-qualidade.png) |
+| ![Consumo do WhatsApp oficial](../screenshots/relatorios/consumo-oficial.png) | ![Contatos únicos por mês (super admin)](../screenshots/relatorios/contatos-unicos.png) |
+
+O CSAT do alto da tela usa o mesmo cálculo do **Relatório de CSAT** (% de clientes satisfeitos).
+No painel do **super admin**, a aba **Relatórios** mostra os **contatos únicos por mês** de cada empresa
+(contatos diferentes atendidos no mês, nos últimos 6 meses).
 
 ### Relatórios financeiros e fiscais
 

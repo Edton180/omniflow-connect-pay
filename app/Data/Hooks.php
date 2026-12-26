@@ -106,6 +106,11 @@ class Hooks
             throw new DataException('Limite de '.\App\Services\Calls\CallMenus::MAX.' menus de voz atingido.', 422);
         }
 
+        if ($table === 'csat_surveys' && ! empty($row['tenant_id'])
+            && DB::table('csat_surveys')->where('tenant_id', $row['tenant_id'])->count() >= EvaluationService::MAX_SURVEYS) {
+            throw new DataException('Limite de '.EvaluationService::MAX_SURVEYS.' pesquisas de satisfação atingido.', 422);
+        }
+
         if (str_starts_with($table, 'sst_')) {
             $row = SstRules::apply($table, $row, $row);
             if ($table === 'sst_programs') {
@@ -496,8 +501,8 @@ class Hooks
                             $attendance->onTicketClosed($ticket);
                         }
                         $svc = app(EvaluationService::class);
-                        if (! $hidden && ($svc->settings($new['tenant_id'])['auto_send_on_close'] ?? false)) {
-                            $svc->send(self::decode('tickets', $new));
+                        if (! $hidden && $svc->shouldAutoSend($ticket)) {
+                            $svc->send($ticket);
                         }
                     }
                     // Transferido para uma fila sem atendente: distribuição automática da fila (rodízio ou menor carga)

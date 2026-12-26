@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { toFive } from "@/lib/csat";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
 import { Card } from "@/components/ui/card";
@@ -69,9 +70,11 @@ export default function EvaluationDashboard({ embedded = false }: { embedded?: b
       
       if (tid) evalQuery = evalQuery.eq("tenant_id", tid);
       
-      const { data: evalData, error: evalError } = await evalQuery;
+      const { data: rawEval, error: evalError } = await evalQuery;
 
       if (evalError) throw evalError;
+      // notas em carinhas (3) ou de 0 a 10 entram na faixa de 1 a 5 do painel
+      const evalData = (rawEval || []).map((e: any) => ({ ...e, score: toFive(e.score, e.scale) }));
 
       // Load rankings
       let rankQuery = db

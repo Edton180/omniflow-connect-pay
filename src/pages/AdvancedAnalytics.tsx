@@ -9,6 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import { ReportExporter } from "@/components/reports/ReportExporter";
 import { BulkTickets } from "@/components/reports/BulkTickets";
 import AgentReports from "./AgentReports";
+import ServiceReportPanel from "@/components/reports/ServiceReportPanel";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, AreaChart, Area } from "recharts";
 import { Clock, Star, Users, TrendingUp, MessageSquare, CheckCircle, Timer, Zap, BarChart3, Inbox } from "lucide-react";
@@ -54,14 +55,16 @@ export default function AdvancedAnalytics() {
   // Os gráficos de análise dependem do módulo "Analytics" do plano; agentes e exportação valem para todos.
   const { hasFeature } = useFeatureAccess();
   const analytics = isSuperAdmin || hasFeature("analytics");
-  // Relatórios: análises, desempenho dos agentes (antigo "Relatórios de Agentes") e exportação
+  // Relatórios: análises, desempenho (medianas, capacidade e qualidade), consumo do WhatsApp oficial,
+  // desempenho dos agentes (antigo "Relatórios de Agentes") e exportação
   // (antigo "Exportar Relatórios") numa só tela. ?aba=agentes ou ?aba=exportar abre a aba direto.
   const [params, setParams] = useSearchParams();
   const abaParam = params.get("aba");
-  const abaPedida = abaParam === "agentes" ? "agents" : abaParam === "exportar" ? "export" : abaParam === "canais" ? "channels" : abaParam === "horarios" ? "hours" : "volume";
+  const abas: Record<string, string> = { agentes: "agents", exportar: "export", canais: "channels", horarios: "hours", desempenho: "performance", oficial: "waba" };
+  const abaPedida = (abaParam && abas[abaParam]) || "volume";
   const aba = !analytics && !["agents", "export"].includes(abaPedida) ? "agents" : abaPedida;
   const setAba = (v: string) => {
-    const nome: Record<string, string> = { agents: "agentes", export: "exportar", channels: "canais", hours: "horarios" };
+    const nome: Record<string, string> = { agents: "agentes", export: "exportar", channels: "canais", hours: "horarios", performance: "desempenho", waba: "oficial" };
     setParams(nome[v] ? { aba: nome[v] } : {}, { replace: true });
   };
   const exportTenantId = effectiveTenantId || roles.find((r) => r.tenant_id)?.tenant_id;
@@ -75,6 +78,16 @@ export default function AdvancedAnalytics() {
 
   useEffect(() => {
     if (tenantId) loadData();
+  }, [tenantId, dateRange]);
+
+  // CSAT pelo mesmo cálculo do Relatório de CSAT (% de satisfeitos em qualquer estilo de nota)
+  const [csat, setCsat] = useState<number | null>(null);
+  useEffect(() => {
+    if (!tenantId) return;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    db.functions
+      .invoke("csat-report", { body: { tenantId, days: parseInt(dateRange), tz } })
+      .then(({ data, error }) => setCsat(error || !data?.success ? null : data.total?.csat ?? null));
   }, [tenantId, dateRange]);
 
   const loadData = async () => {
@@ -159,16 +172,8 @@ export default function AdvancedAnalytics() {
     return Math.round(times.reduce((a, b) => a + b, 0) / times.length * 10) / 10;
   };
 
-  const calculateCSAT = () => {
-    const evaluated = tickets.filter(t => t.evaluation_score);
-    if (evaluated.length === 0) return 0;
-    const avg = evaluated.reduce((sum, t) => sum + (t.evaluation_score || 0), 0) / evaluated.length;
-    return Math.round(avg * 20); // Converter 1-5 para 0-100%
-  };
-
   const firstResponseTime = calculateFirstResponseTime();
   const resolutionTime = calculateResolutionTime();
-  const csat = calculateCSAT();
   const resolutionRate = tickets.length > 0 
     ? Math.round(tickets.filter(t => t.status === 'closed').length / tickets.length * 100)
     : 0;
@@ -307,7 +312,7 @@ export default function AdvancedAnalytics() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Satisfação (CSAT)</p>
-                  <p className="text-3xl font-bold">{csat}%</p>
+                  <p className="text-3xl font-bold">{csat === null ? "—" : `${csat.toLocaleString("pt-BR")}%`}</p>
                 </div>
                 <div className="h-12 w-12 rounded-full bg-accent/10 flex items-center justify-center">
                   <Star className="h-6 w-6 text-accent" />
@@ -338,6 +343,8 @@ export default function AdvancedAnalytics() {
             {analytics && <TabsTrigger value="channels">Canais</TabsTrigger>}
             <TabsTrigger value="agents">Agentes</TabsTrigger>
             {analytics && <TabsTrigger value="hours">Horários</TabsTrigger>}
+            {analytics && <TabsTrigger value="performance">Desempenho</TabsTrigger>}
+            {analytics && <TabsTrigger value="waba">WhatsApp oficial</TabsTrigger>}
             <TabsTrigger value="export">Exportar</TabsTrigger>
           </TabsList>
 
@@ -350,6 +357,14 @@ export default function AdvancedAnalytics() {
             ) : (
               <Card><CardContent className="p-6 text-muted-foreground">Escolha uma empresa para exportar os relatórios.</CardContent></Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="performance">
+            {aba === "performance" && <ServiceReportPanel tenantId={tenantId} days={parseInt(dateRange)} view="performance" />}
+          </TabsContent>
+
+          <TabsContent value="waba">
+            {aba === "waba" && <ServiceReportPanel tenantId={tenantId} days={parseInt(dateRange)} view="waba" />}
           </TabsContent>
 
           <TabsContent value="volume">
