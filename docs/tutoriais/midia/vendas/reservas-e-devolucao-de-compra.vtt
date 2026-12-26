@@ -1,29 +1,37 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.817
+00:00:00.000 --> 00:00:07.846
 Reservas separa produto para um cliente até uma data. O saldo reservado não é vendido para outro.
 
 2
-00:00:07.817 --> 00:00:11.952
+00:00:07.846 --> 00:00:12.028
 Clique em Nova reserva.
 
 3
-00:00:11.952 --> 00:00:26.801
+00:00:12.028 --> 00:00:27.177
 Escolha o produto, o cliente, a quantidade e até quando fica reservado.
 
 4
-00:00:26.801 --> 00:00:34.278
+00:00:27.177 --> 00:00:34.663
 Clique em Reservar. No PDV, as reservas do cliente entram na venda com um clique.
 
 5
-00:00:34.278 --> 00:00:39.414
+00:00:34.663 --> 00:00:39.780
 Devolução de compra devolve mercadoria ao fornecedor.
 
 6
-00:00:39.414 --> 00:00:50.736
-Escolha a nota de compra (os itens dela aparecem) ou adicione os produtos à mão, e escreva o motivo.
+00:00:39.780 --> 00:00:59.006
+Escolha a nota de compra (os itens dela aparecem) ou, sem nota, informe o fornecedor e adicione os produtos. Escreva o motivo.
 
 7
-00:00:50.736 --> 00:00:57.391
-Registrar devolução baixa o estoque e gera o espelho para a NF-e de devolução. Feche sem registrar.
+00:00:59.006 --> 00:01:07.181
+Registrar devolução baixa o estoque e abre o espelho da devolução para imprimir.
+
+8
+00:01:07.181 --> 00:01:19.589
+NF-e de devolução monta o rascunho da nota com o fornecedor, os itens e a chave da compra, em Relatórios fiscais › Notas avulsas.
+
+9
+00:01:19.589 --> 00:01:25.953
+Complete o endereço do fornecedor, confira e salve. Depois é só clicar em Emitir.

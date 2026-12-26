@@ -4,6 +4,7 @@
  * Sequências (aba de Disparos): mensagens em etapas para cada contato inscrito, com intervalo entre
  * as etapas, janela de horário e dias, saída quando o cliente responde e recomeço opcional.
  */
+import { TemplatePicker } from "@/components/templates/TemplatePicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -328,7 +329,10 @@ function SequenceEditor({ seq, tenantId, channels, flows, onClose, onSaved }: { 
                 <TabsList className="h-8"><TabsTrigger value="text" className="text-xs">Mensagem</TabsTrigger><TabsTrigger value="flow" className="text-xs">Fluxo do robô</TabsTrigger></TabsList>
               </Tabs>
               {s.mode === "text" ? (
-                <Textarea rows={3} value={s.message} onChange={(e) => patch(i, { message: e.target.value })} placeholder="Oi {{primeiro_nome}}, tudo certo com o pedido?" aria-label={`Mensagem da etapa ${i + 1}`} />
+                <div className="space-y-1.5">
+                  <TemplatePicker tenantId={tenantId} use="sequence" onPick={(t) => patch(i, { message: t.message })} />
+                  <Textarea rows={3} value={s.message} onChange={(e) => patch(i, { message: e.target.value })} placeholder="Oi {{primeiro_nome}}, tudo certo com o pedido?" aria-label={`Mensagem da etapa ${i + 1}`} />
+                </div>
               ) : (
                 <Select value={s.flow_id} onValueChange={(v) => patch(i, { flow_id: v })}>
                   <SelectTrigger><SelectValue placeholder={flows.length ? "Escolha o fluxo" : "Nenhum fluxo criado"} /></SelectTrigger>

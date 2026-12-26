@@ -111,6 +111,11 @@ module.exports = [
         video: 'empresa/nota-fiscal-configurar',
         login: 'admin',
         inicio: '/tenant/settings',
+        // O quadro Filiais só aparece com duas lojas ou mais: cria a segunda loja antes de gravar.
+        preparar: async (h) => {
+            require('child_process').execFileSync('php', ['artisan', 'tinker', '--execute', "$m = DB::table('stores')->where('name', 'Loja Matriz')->first(); DB::table('stores')->insert(['id' => (string) Str::uuid(), 'tenant_id' => $m->tenant_id, 'name' => 'Loja Shopping Center', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);"], { stdio: 'pipe' });
+            await h.ir('/tenant/settings');
+        },
         passos: [
             { legenda: 'A nota fiscal é configurada na aba Fiscal.',
                 acao: (h) => aba(h, 'Fiscal') },
@@ -130,6 +135,12 @@ module.exports = [
                 acao: (h) => h.clicar('main [role=tabpanel][data-state=active] button:has-text("Salvar") >> nth=-1', 2000) },
             { legenda: 'Com SEFAZ direto salvo, aparece o quadro Certificado digital A1: envie o arquivo .pfx e a senha. Testar conexão confere tudo com a SEFAZ.', foto: true,
                 acao: (h) => h.mostrar('main :text("Certificado digital A1")') },
+            { legenda: 'Filiais com CNPJ próprio: com mais de uma loja, cada uma pode emitir com o CNPJ, a inscrição estadual e a numeração dela.', foto: true,
+                acao: (h) => h.mostrar('main :text("Filiais com CNPJ próprio")') },
+            { legenda: 'Clique em CNPJ próprio na loja. Provedor, ambiente, regime e certificado vêm da matriz.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("CNPJ próprio") >> nth=0', 1200); await h.mostrar(h.page.locator('[role=dialog]').last().locator(':text("CNPJ da filial")')); } },
+            { legenda: 'Preencha CNPJ, inscrição estadual, endereço, séries e próximos números e o CSC da NFC-e. Ligue Emitir com o CNPJ desta filial e salve.',
+                acao: async (h) => { await h.rolar(400); await h.esperar(1200); await h.clicar(h.page.locator('[role=dialog]').last().locator('button:has-text("Fechar")'), 900); } },
         ],
     },
     {

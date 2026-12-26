@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.433
+Naturezas de operação: o sistema já traz as mais usadas, com o CFOP de dentro e de fora do estado.
+
+2
+00:00:07.433 --> 00:00:18.164
+Clique no lápis para ajustar: tipo (entrada ou saída), finalidade, CFOP, CST, se mexe no estoque e o texto padrão da nota.
+
+3
+00:00:18.164 --> 00:00:23.437
+Nova natureza cria outra quando precisar. Feche sem mudar.
+
+4
+00:00:23.437 --> 00:00:32.999
+Notas avulsas são NF-e que não vêm de uma venda: remessa para conserto, demonstração, transferência, bonificação, devolução.
+
+5
+00:00:32.999 --> 00:00:42.352
+Clique em Nova nota avulsa e escolha a natureza da operação.
+
+6
+00:00:42.352 --> 00:01:07.392
+Preencha o destinatário: nome, CPF ou CNPJ, endereço, cidade com o código IBGE, UF e CEP.
+
+7
+00:01:07.392 --> 00:01:18.168
+Adicione os produtos. O valor vem do custo do produto; ajuste a quantidade e o valor se precisar.
+
+8
+00:01:18.168 --> 00:01:25.735
+Na devolução e no retorno, informe a chave da nota de origem. Use as informações complementares se precisar.
+
+9
+00:01:25.735 --> 00:01:33.532
+Salvar rascunho guarda a nota. Nada vai à SEFAZ e o estoque não mexe até você emitir.
+
+10
+00:01:33.532 --> 00:01:42.331
+Na lista, Emitir manda a nota (com a emissão fiscal ligada em Configurações › Fiscal). Depois vêm o DANFE, o XML e o Cancelar.

@@ -265,7 +265,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
   `to_pgr` (risco psicossocial, ação com responsável, prazo de 30 ou 90 dias e aferição, e tarefa; sem duplicar).
 - Telas `/sst/psicossocial` e `/psicossocial/:token` (pública).
 
-## Fase 8 (12.134.0): eSocial (SST)
+## Fase 8 (12.135.0): eSocial (SST)
 
 - Tabelas `sst_esocial_config` (por empresa cliente do sistema: ambiente 1 produção ou 2 produção restrita,
   certificado A1 e senha criptografados, titular, documento e validade) e `sst_esocial_events` (evento, origem,
@@ -284,7 +284,7 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - S-2240 volta às pendências quando muda a impressão digital da exposição (setor, cargo, unidade, responsável e
   riscos com código da tabela 24, medição e EPC/EPI).
 
-## Fase 9 (12.135.0): portais
+## Fase 9 (12.136.0): portais
 
 - Tabelas `sst_portal_access` (código do funcionário ou link da empresa; só o SHA-256 fica no banco, código novo
   revoga o antigo), `sst_documents` (GED com `group_id` e `version`, `share_company`, `share_employee`, validade),

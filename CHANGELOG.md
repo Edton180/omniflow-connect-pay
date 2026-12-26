@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.135.0] - 2026-12-26
+## [12.136.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 9: portais da empresa e do funcionário** (nova tela **Portais**). O funcionário
@@ -16,7 +16,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   com um código de convite e vê o mesmo portal sem outro login; qualquer lado pode desligar.
 - ASO emitido ganha código de autenticidade e QR code no PDF, conferido na página pública de validação.
 
-## [12.134.0] - 2026-12-26
+## [12.135.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 8: eSocial (SST)** (nova tela **eSocial (SST)**). Gera do que já está no sistema
@@ -32,6 +32,37 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   evento, e ZIP com os XML do período.
 - **Assinatura digital ICP-Brasil** de arquivos (PDF de laudos, PGR, PCMSO) com o mesmo certificado (.p7s).
 - Tutorial "eSocial (SST)" com vídeo.
+
+## [12.134.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do Financeiro e da parte fiscal (texto e vídeo) na Central de Suporte:** resumo do negócio, DRE e fluxo de caixa; conciliação bancária com extrato OFX; assistente do dono no WhatsApp e resumo do dia; notas avulsas e naturezas de operação; espaço do contador. Os tutoriais de configuração da nota fiscal e de devolução de compra ganharam as filiais com CNPJ próprio e o botão NF-e de devolução.
+- Banco de demonstração com vendas dos últimos 30 dias, custo dos produtos vendidos e categorias nos lançamentos, para o resumo, o DRE e o fluxo de caixa mostrarem números reais.
+
+### Corrigido
+- **Espaço do contador:** o nome do mês aparecia com "De" maiúsculo (ex.: "Novembro De 2026"). Agora aparece "Novembro de 2026".
+
+## [12.133.0] - 2026-12-26
+
+### Adicionado
+- **Modelos de mensagem** (aba Modelos em Disparo em massa): título, atalho, variáveis, mídia, onde cada
+  modelo pode ser usado (atendimento, campanhas, sequências, agendadas) e filas do atendimento. Botão
+  **Usar modelo** na campanha, nas sequências e nas agendadas; no atendimento aparecem só os modelos da fila
+  e o nome do cliente já é trocado. Nível por usuário: todos, só os seus ou só usar.
+- **Disparos em massa:** público por **planilha** (.xlsx ou .csv, até 50 mil linhas) com DE-PARA das colunas;
+  as colunas viram variáveis da mensagem e do modelo aprovado (`{{numero_do_pedido}}`). Quem ainda não é
+  contato é cadastrado e quem pediu para não receber divulgação fica de fora.
+- **Dias e horários de envio** e **prazo final** por campanha: fora da faixa a campanha espera e continua
+  sozinha; depois do prazo, quem não recebeu fica sem receber.
+- **Rascunho**, **arquivar** e **desarquivar** campanhas.
+- **Funil** da campanha (enviadas, entregues, lidas e respondidas), lista de cada envio com busca e filtro
+  e **exportação** em planilha. Entregue e lida vêm do recibo do canal; respondida, da resposta do contato.
+- **Permissões** por usuário (gestão completa, criador de campanhas, sem acesso) e **aprovação antes do
+  envio** para as campanhas de quem é criador.
+
+### Segurança
+- Campanhas só são criadas e alteradas pela função do servidor, que confere a permissão; o atendente não
+  consegue mudar o próprio nível de acesso.
 
 ## [12.132.0] - 2026-12-26
 
@@ -266,7 +297,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Afastamentos: "pago pelo INSS" conta só os dias já passados e não vale para licença-maternidade; o total de dias do ano conta só a parte do afastamento dentro do ano.
 - PPP: cada período usa os riscos do LTCAT (ou PGR) emitido na época, e não os riscos de hoje.
 
-## [12.130.0] - 2026-12-22
+## [12.133.0] - 2026-12-22
 
 ### Adicionado
 - **Equipe de agentes de IA** (Chatbot › Agentes de IA): agente **supervisor** que entende o que o cliente
