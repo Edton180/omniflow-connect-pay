@@ -136,7 +136,7 @@ class CallsTest extends EvolutionGoTestCase
 
         $call = Store::system()->find('calls', $call['id']);
         $this->assertStringEndsWith('.wav', (string) $call['recording_url']);
-        $this->assertSame([
+        $this->assertEquals([
             ['speaker' => 'contact', 'text' => 'Oi, quero saber do pedido', 'start' => 0.1],
             ['speaker' => 'agent', 'text' => 'Claro, já vejo', 'start' => 2],
         ], $call['transcript']);

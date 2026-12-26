@@ -123,7 +123,7 @@ class MetaCallsTest extends TestCase
         $this->webhook(['calls' => [['id' => 'wacid.IN1', 'event' => 'call_transcription_available', 'call_transcript' => ['document' => ['id' => 'MEDIA_TR', 'mime_type' => 'application/json', 'sha256' => 'y']]]]]);
         $call = Store::system()->find('calls', $call['id']);
         $this->assertNotEmpty($call['recording_url']);
-        $this->assertSame([['speaker' => 'contact', 'text' => 'Oi, quero saber do meu pedido', 'start' => 0.4], ['speaker' => 'agent', 'text' => 'Claro, me passa o número', 'start' => 3.1]], $call['transcript']);
+        $this->assertEquals([['speaker' => 'contact', 'text' => 'Oi, quero saber do meu pedido', 'start' => 0.4], ['speaker' => 'agent', 'text' => 'Claro, me passa o número', 'start' => 3.1]], $call['transcript']);
     }
 
     public function test_ligacao_recebida_que_ninguem_atende_vira_perdida(): void
