@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Delivery e retirada no balcão (referência: Sischef). O pedido é uma venda normal do PDV
+ * Delivery e retirada no balcão. O pedido é uma venda normal do PDV
  * (estoque, caixa, nota e cashback iguais ao balcão) com o andamento em pdv_deliveries:
  * recebido, em preparo, pronto, saiu para entrega e entregue. A cada etapa o cliente recebe
  * um aviso pelo canal escolhido (qualquer API de WhatsApp conectada) ou pelo da última conversa.

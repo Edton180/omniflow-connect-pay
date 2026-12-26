@@ -69,7 +69,8 @@ class LedgerService
     /** Conta com lançamentos só é desativada, para o extrato continuar fechando. */
     public function deleteAccount(string $tenantId, string $id): string
     {
-        if (DB::table('finance_transactions')->where('account_id', $id)->exists()) {
+        // Com lançamentos ou extrato importado, só desativa: apagar levaria junto o histórico e a conciliação.
+        if (DB::table('finance_transactions')->where('account_id', $id)->exists() || DB::table('finance_bank_lines')->where('account_id', $id)->exists()) {
             DB::table('finance_accounts')->where('tenant_id', $tenantId)->where('id', $id)->update(['is_active' => false, 'is_default' => false, 'updated_at' => $this->now()]);
 
             return 'disabled';

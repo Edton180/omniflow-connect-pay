@@ -71,19 +71,19 @@ class SefazXml
         $mk->tagide((object) [
             'cUF' => UFList::getCodeByUF($uf),
             'cNF' => $number->cnf,
-            'natOp' => $nfe ? 'VENDA DE MERCADORIA' : 'VENDA AO CONSUMIDOR',
+            'natOp' => $sale->natureza($model),
             'mod' => $nfe ? 55 : 65,
             'serie' => (int) $number->serie,
             'nNF' => (int) $number->numero,
             'dhEmi' => null,
-            'tpNF' => 1,
+            'tpNF' => (int) $sale->tipo(),
             'idDest' => $interstate ? 2 : 1,
             'cMunFG' => $cMun,
             'tpImp' => $nfe ? 1 : 4,
             'tpEmis' => (int) $tpEmis,
             'tpAmb' => $prod ? 1 : 2,
-            'finNFe' => 1,
-            'indFinal' => $nfe && ! empty($dest['IE']) ? 0 : 1,
+            'finNFe' => (int) $sale->finalidade(),
+            'indFinal' => ! $sale->consumidorFinal() || ($nfe && ! empty($dest['IE'])) ? 0 : 1,
             'indPres' => 1,
             'indIntermed' => 0,
             'procEmi' => 0,
@@ -91,6 +91,9 @@ class SefazXml
             'dhCont' => $tpEmis === '9' ? now()->setTimezone('America/Sao_Paulo')->format('Y-m-d\TH:i:sP') : null,
             'xJust' => $tpEmis === '9' ? 'SEFAZ SEM RESPOSTA NO MOMENTO DA VENDA' : null,
         ]);
+        foreach ($sale->referencias() as $ref) {
+            $mk->tagrefNFe((object) ['refNFe' => $ref]);
+        }
         $mk->tagEmit((object) [
             'xNome' => mb_substr((string) $c->razao_social, 0, 60),
             'xFant' => $c->nome_fantasia ? mb_substr((string) $c->nome_fantasia, 0, 60) : null,
@@ -125,8 +128,8 @@ class SefazXml
             $n = (int) $i['numero'];
             $net = round($i['valor_bruto'] - $i['desconto'], 2);
             $cfop = $i['cfop'];
-            if ($interstate && str_starts_with($cfop, '5')) {
-                $cfop = '6'.substr($cfop, 1);
+            if ($interstate && (str_starts_with($cfop, '5') || str_starts_with($cfop, '1'))) {
+                $cfop = ($cfop[0] === '5' ? '6' : '2').substr($cfop, 1);
             }
             $mk->tagprod((object) [
                 'item' => $n,
@@ -186,8 +189,12 @@ class SefazXml
                 'cAut' => $card && $p['autorizacao'] ? mb_substr($p['autorizacao'], 0, 128) : null,
             ], fn ($v) => $v !== null));
         }
-        if (in_array($crt, [1, 4], true)) {
-            $mk->taginfAdic((object) ['infCpl' => 'DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL.']);
+        $infCpl = trim(implode(' ', array_filter([
+            in_array($crt, [1, 4], true) ? 'DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL.' : null,
+            $sale->informacoes(),
+        ])));
+        if ($infCpl !== '') {
+            $mk->taginfAdic((object) ['infCpl' => mb_substr($infCpl, 0, 5000)]);
         }
         $tech = config('omniflow.fiscal.responsavel_tecnico', []);
         if (strlen(FiscalCodes::digits((string) ($tech['cnpj'] ?? ''))) === 14) {

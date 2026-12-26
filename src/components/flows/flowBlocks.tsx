@@ -5,6 +5,8 @@ import { Play, MessageSquare, Image, HelpCircle, ListOrdered, GitBranch, Users, 
 /** Dados de um bloco do fluxo; cada tipo usa só os campos que precisa. */
 export type BlockData = {
   text?: string;
+  /** Mensagem: outros jeitos de dizer o mesmo texto; um é sorteado a cada envio */
+  variations?: string[];
   url?: string;
   media_type?: string;
   caption?: string;
@@ -69,7 +71,7 @@ const DAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export const BLOCKS: Record<string, BlockDef> = {
   start: { label: "Início", icon: Play, color: "#16a34a", group: "Lógica", summary: (d) => (d.test_phone ? `Só para o número de teste ${d.test_phone}` : "Quando a conversa começa"), initial: () => ({}) },
-  message: { label: "Mensagem", icon: MessageSquare, color: "#2563eb", group: "Mensagens", summary: (d) => d.text || "Escreva a mensagem", initial: () => ({ text: "{greeting}, {first_name}! 👋" }) },
+  message: { label: "Mensagem", icon: MessageSquare, color: "#2563eb", group: "Mensagens", summary: (d) => (d.text || "Escreva a mensagem") + (d.variations?.filter((v) => v.trim()).length ? ` (+${d.variations.filter((v) => v.trim()).length} variações)` : ""), initial: () => ({ text: "{greeting}, {first_name}! 👋" }) },
   media: { label: "Arquivo ou mídia", icon: Image, color: "#0891b2", group: "Mensagens", summary: (d) => d.caption || d.url || "Escolha o arquivo", initial: () => ({ media_type: "image", url: "", caption: "" }) },
   waba_form: { label: "Formulário do WhatsApp", icon: FileText, color: "#15803d", group: "Mensagens", summary: (d, c) => c.forms?.[d.flow_id || ""] || "Escolha o formulário", initial: () => ({ text: "" }) },
   location: { label: "Localização", icon: MapPin, color: "#0284c7", group: "Mensagens", summary: (d) => d.name || d.address || "Informe o endereço e as coordenadas", initial: () => ({ name: "", address: "", latitude: "", longitude: "" }) },

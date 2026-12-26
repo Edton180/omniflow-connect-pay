@@ -98,7 +98,7 @@ export default function RestaurantTabs() {
   });
   const { data: fiscalConfig } = useQuery({
     queryKey: ["fiscal_config", tenantId],
-    queryFn: async () => (await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).maybeSingle()).data,
+    queryFn: async () => (await db.from("fiscal_config").select("*").eq("tenant_id", tenantId).is("store_id", null).maybeSingle()).data,
     enabled: !!tenantId,
   });
   const { data: tabs = [], isLoading, refetch } = useQuery({

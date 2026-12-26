@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.125.0] - 2026-12-26
+## [12.131.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 7: avaliação psicossocial** (nova tela **Avaliação psicossocial**), para os riscos psicossociais exigidos pela NR-1. Questionários prontos (COPSOQ II curto e HSE-IT) ou próprios, com fatores e pesos.
@@ -11,7 +11,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Levar ao PGR**: fatores em atenção viram risco psicossocial no inventário, ação no plano com responsável, prazo e forma de aferição, e tarefa. O Painel SST avisa a avaliação encerrada sem plano.
 - Tutorial "Avaliação psicossocial" com vídeo.
 
-## [12.124.0] - 2026-12-26
+## [12.129.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6c: inspeções e denúncias** (nova tela **Inspeções e denúncias**). Checklists com seções e modelos prontos.
@@ -22,7 +22,40 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Quadro de acidentes da NR-4** por setor e período, com taxas de frequência e de gravidade por milhão de horas trabalhadas e impressão.
 - Painel SST avisa denúncias aguardando apuração e acidentes sem investigação. Tutorial "Inspeções, investigação de acidentes e canal de denúncias" com vídeo.
 
-## [12.123.0] - 2026-12-26
+## [12.128.0] - 2026-12-26
+
+### Adicionado
+- **Notas avulsas** (Relatórios fiscais › Notas avulsas): NF-e sem venda para devolução ao fornecedor, remessa para conserto ou demonstração, retorno, bonificação, transferência entre lojas, perda e ajuste. A nota mexe no estoque uma vez ao ser autorizada e devolve ao ser cancelada; rascunho pode ser editado ou apagado. Na devolução ao fornecedor, o botão "NF-e de devolução" já monta a nota com os itens e a chave da nota de compra.
+- **Naturezas de operação** (Relatórios fiscais › Naturezas): oito naturezas prontas com CFOP de dentro e de fora do estado, finalidade e se a nota tira, devolve ou não mexe no estoque. Dá para criar e editar as suas.
+- **Espaço do contador** (Relatórios fiscais › Contador): pacote do mês em ZIP com os XML das notas autorizadas e canceladas por modelo, planilhas das notas, das inutilizações e do resumo do mês. O administrador gera um link só de leitura para o contador baixar sem senha, com validade, e pode revogar quando quiser.
+- **Filial com CNPJ próprio** (Configurações › Nota fiscal › Filiais): cada loja pode emitir com o próprio CNPJ, inscrição estadual, série e numeração, usando o certificado e o token da matriz ou os seus. A inutilização escolhe o CNPJ.
+
+## [12.127.0] - 2026-12-26
+
+### Adicionado
+- **Tutoriais do PDV (texto e vídeo) na Central de Suporte:** orçamentos, consignado, avisos automáticos por situação do pedido, tabelas de preço e comissão, produção e formação de preço, separação de pedidos, caixa sem internet e cardápio digital por QR Code. Vídeo da cozinha regravado.
+- **Contatos:** o tutorial e o vídeo mostram como juntar cadastros duplicados.
+- Banco de demonstração com insumos da cozinha (ficha técnica do pão de queijo) e um contato repetido para a tela Duplicados.
+
+### Corrigido
+- **Caixa sem internet:** quando o computador perdia a conexão, o botão Fechar venda ficava girando e a venda não era guardada. Agora ela vai para a fila do computador na hora e é enviada quando a internet volta.
+- **Tabela de preço do cliente no caixa:** o produto escolhido pelo item em foco (Enter, Enter) entrava pelo preço normal. Agora vale o menor entre a tabela e a promoção, como na busca.
+- Documentação e comentários do PDV sem citar sistemas de terceiros.
+
+## [12.126.0] - 2026-12-26
+
+### Adicionado
+- **Fluxos do robô, novos gatilhos:** atendimento novo vindo de anúncio do Facebook ou do Instagram
+  (qualquer anúncio ou só os números escolhidos) e atendimento novo fora do horário, que responde no lugar
+  do aviso padrão da conexão. A palavra-chave pode valer também no meio da frase.
+- **Origem de anúncio no atendimento:** número, título e link do anúncio de clique para WhatsApp ficam
+  gravados no atendimento, pela API oficial e pela conexão por QR Code.
+- **Variações da mensagem:** o bloco Mensagem sorteia o texto entre a mensagem e as variações; o botão
+  **Gerar 5 com IA** escreve cinco variações mantendo as variáveis.
+- **Copiar e colar blocos** entre fluxos (botões e Ctrl+C / Ctrl+V), com as setas entre os blocos copiados.
+- Guia novo em `docs/fluxos/fluxos-do-robo.md` e seção no manual.
+
+## [12.125.0] - 2026-12-26
 
 ### Adicionado
 - **Segurança do Trabalho, fase 6b: CIPA, brigada e ordem de serviço** (nova tela **CIPA e brigada**). Mandatos da CIPA por empresa com titulares e suplentes, inscrição de candidatos com número na cédula.
@@ -32,6 +65,38 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Brigada de incêndio** por empresa, com função, turno e a validade do curso NR-23.
 - **Ordem de serviço da NR-1** gerada com os riscos do cargo e os EPIs entregues, emitida e travada, com **ciência assinada na tela** e PDF com as assinaturas.
 - Tutorial "CIPA, brigada e ordem de serviço" com vídeo.
+
+## [12.124.0] - 2026-12-26
+
+### Corrigido
+- **Atualização pelo painel parada**: o botão Atualizar gravava o pedido, mas o agente do servidor não o
+  aplicava. O cron roda o agente só com `PATH=/usr/bin:/bin`, sem `/usr/sbin` (onde fica o `runuser`) nem
+  `/usr/local/bin` (composer). Na instalação direta no servidor o agente não conseguia nem ler o pedido, e
+  sem mostrar erro. Os scripts agora completam o PATH sozinhos, os arquivos do cron já levam o PATH e o
+  agente grava no registro (`/var/log/omniflow-atualizador.log`) quando não consegue falar com o sistema.
+- Atualização interrompida no meio (servidor reiniciado, falta de memória) não deixa mais o botão travado
+  por 1 hora em "Já existe uma atualização em andamento": a próxima volta do agente encerra o pedido com o
+  motivo. Com o agente fora do ar, um clique novo substitui o pedido parado.
+- No Docker o painel mostrava o comando para ligar o agente com a pasta de dentro do contêiner
+  (`/var/www/html`), que não existe no servidor. Agora mostra a pasta de verdade.
+
+### Adicionado
+- `php artisan omniflow:atualizacao --pedir=sistema` e `--estado`: pedem e acompanham a atualização como o
+  botão do painel (suporte e testes).
+- O CI testa a atualização pelo painel de ponta a ponta, com o agente rodando como o cron, no Docker e na
+  instalação direta no servidor.
+
+## [12.123.0] - 2026-12-23
+
+### Adicionado
+- **Conciliação bancária** (Financeiro › Conciliação): importe o extrato do banco em OFX e confira linha a linha. O sistema sugere o lançamento com o mesmo valor (até 5 dias de diferença), dá baixa numa conta a pagar em aberto com a data do banco ou cria o lançamento da linha (tarifa, rendimento, Pix recebido). O que bate certinho é conciliado sozinho, o mesmo extrato não entra duas vezes e a lista mostra o que está no sistema e não apareceu no banco.
+- **Fluxo de caixa:** saldo de hoje das contas mais o que está a receber, menos as contas a pagar e as contas fixas ainda não lançadas, dia a dia, por 30 a 180 dias, com gráfico e aviso do dia em que o saldo ficaria negativo. Mostra também o realizado dos últimos meses.
+- **DRE gerencial** (Financeiro › DRE e fluxo de caixa): mês a mês com total, de receita bruta, descontos, devoluções, custo dos produtos vendidos, taxa da maquininha, outras receitas e despesas por categoria até o resultado e a margem. Baixa em Excel.
+- **Resumo do negócio** (Financeiro › Resumo, a primeira aba): vendas de hoje e do mês com comparação com o mês passado até o mesmo dia, ticket médio, saldo nas contas, a receber e a pagar hoje com o vencido, orçamentos em aberto, pedidos para separar, vendas dos últimos 30 dias, formas de pagamento, mais vendidos e estoque baixo.
+- **Assistente do dono no WhatsApp:** o administrador manda #resumo, #hoje, #mes, #saldo, #contas, #top ou #estoque para o WhatsApp da empresa, do telefone do perfil, e recebe os números na hora, sem abrir atendimento. Em Financeiro › Ajustes dá para desligar o assistente e ligar o resumo do dia no horário escolhido.
+
+### Corrigido
+- O financeiro não apaga uma conta com extrato importado (só desativa), o fluxo de caixa põe o lançamento com data futura no dia dele e o resumo conta todo orçamento ainda válido.
 
 ## [12.122.0] - 2026-12-23
 

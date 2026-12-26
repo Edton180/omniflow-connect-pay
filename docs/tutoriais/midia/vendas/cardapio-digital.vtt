@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.950
+Com o cardápio digital, o cliente lê o QR Code da mesa, vê os produtos e pede pelo celular, sem baixar aplicativo.
+
+2
+00:00:07.950 --> 00:00:16.534
+Antes, em Produtos, ligue Mostrar no cardápio digital em cada produto. A categoria vira a seção do cardápio.
+
+3
+00:00:16.534 --> 00:00:22.079
+O administrador liga a chave Cardápio digital ligado.
+
+4
+00:00:22.079 --> 00:00:30.359
+Escolha as mesas e clique em Imprimir QR Codes. Cole cada QR na mesa certa. Gerar novo código invalida os QR antigos.
+
+5
+00:00:30.359 --> 00:00:36.993
+Assim o cliente vê o cardápio no celular ao ler o QR da mesa 5.
+
+6
+00:00:36.993 --> 00:00:44.085
+Ele toca no + para escolher os itens.
+
+7
+00:00:44.085 --> 00:00:54.264
+Em Ver pedido, ele confere, escreve observações e o nome (opcional).
+
+8
+00:00:54.264 --> 00:01:04.192
+Enviar pedido. O cliente acompanha a situação na mesma tela: aguardando o garçom, confirmado ou não aceito.
+
+9
+00:01:04.192 --> 00:01:13.651
+Na tela Mesas, o pedido aparece em amarelo no alto, com a mesa, o nome e as observações.
+
+10
+00:01:13.651 --> 00:01:24.235
+Confirmar abre a mesa e lança os itens. Os produtos da cozinha seguem para a tela da cozinha. Recusar descarta o pedido.
+
+11
+00:01:24.235 --> 00:01:32.463
+A mesa 5 abre com os itens e a observação do cliente, já na fila da cozinha. A conta fecha como qualquer outra mesa.

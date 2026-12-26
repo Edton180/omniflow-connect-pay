@@ -539,6 +539,12 @@ class PdvService
         'internal_credit' => 'Crédito interno', 'store_credit' => 'Crédito na loja',
     ];
 
+    /** Nome da forma de pagamento para relatórios e mensagens. */
+    public static function methodLabel(string $method): string
+    {
+        return self::METHOD_TEXT[$method] ?? ($method === 'other' ? 'Outro' : ucfirst(str_replace('_', ' ', $method)));
+    }
+
     /** Comprovante da venda (não fiscal) enviado ao cliente pelo WhatsApp da empresa, com o link da nota quando houver. */
     public function sendReceipt(string $id): bool
     {

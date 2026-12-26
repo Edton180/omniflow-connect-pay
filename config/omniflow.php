@@ -24,6 +24,9 @@ return [
     'update_branch' => env('OMNIFLOW_UPDATE_BRANCH', 'main'),
     // Commit instalado, se a pasta não tiver o arquivo COMMIT nem o .git
     'commit' => env('OMNIFLOW_COMMIT'),
+    // Pasta do sistema no servidor (no Docker o código fica em /var/www/html; os comandos para o
+    // servidor precisam da pasta de verdade). Gravada pelo instalar.sh.
+    'host_root' => env('OMNIFLOW_PASTA_SERVIDOR'),
     'update_token' => env('OMNIFLOW_UPDATE_TOKEN'),
     'update_asset' => env('OMNIFLOW_UPDATE_ASSET', 'omniflow.zip'),
     // Release fixa com o pacote do último código (montada pelo GitHub Actions a cada push na main)
