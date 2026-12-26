@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.141.0] - 2026-12-26
+## [12.143.0] - 2026-12-26
 
 ### Adicionado
 - **CRM: colunas e abas editáveis pelo próprio quadro.** Cada etapa ganhou o menu ⋮ com Renomear (ou clique
@@ -13,6 +13,32 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Corrigido
 - Excluir uma etapa do CRM apagava os cards dela. Agora a tela pergunta para qual etapa os cards vão (inclusive
   os da lixeira), e a exclusão direta de uma etapa com cards é recusada.
+
+## [12.142.0] - 2026-12-26
+
+### Adicionado
+- **Apagar o histórico de chamadas** (tela **Chamadas**): administradores apagam uma chamada (lixeira na linha),
+  várias (seleção + **Apagar selecionadas**) ou todas (**Apagar todas**, ou só as do filtro escolhido), com
+  confirmação. A gravação e a transcrição saem junto, e o registro também é apagado na API WhatsApp BOB (2.13.0).
+  Chamadas tocando ou em andamento ficam. Rota `DELETE /api/calls/history`. Tutorial de Chamadas atualizado.
+
+## [12.141.0] - 2026-12-26
+
+### Corrigido
+- **Botão "Atualizar agora" desligado (cinza) mesmo com atualizações novas**: um pedido antigo que o agente
+  do servidor nunca aplicou (agente fora do ar) ou uma atualização que parou no meio ficavam marcados como
+  "em andamento" para sempre, e o painel desligava todos os botões de atualizar. Agora o pedido parado há
+  mais de 2 minutos sem agente, a execução parada há mais de 1 hora e o progresso sem processo há mais de
+  5 minutos aparecem como erro, com o motivo e o comando para resolver, e o botão volta a funcionar.
+- **Atualização da API WhatsApp BOB presa em "Atualizando..."** travava todos os botões (sistema, Evolution
+  Go e BOB). O agente agora dá um tempo máximo a cada atualização (1 hora para a BOB e a Evolution Go, 2 horas
+  para o sistema) e encerra a etapa presa (rede, compilação, computador que dormiu). Rodar
+  `sudo bash instalar.sh --atualizar` à mão também encerra um agente antigo preso, que segurava a trava e
+  impedia qualquer pedido novo do painel.
+- **Todos os Canais (super admin)** não quebra mais a tela inteira com "Cannot read properties of null":
+  canal ou empresa sem dados completos é mostrado com "—". O erro de uma tela também não derruba mais o
+  menu lateral (o resto do sistema continua navegável), e a mensagem de erro passa a mostrar o componente e a
+  tela onde quebrou, para o suporte achar a causa pela foto.
 
 ## [12.140.0] - 2026-12-26
 

@@ -6,13 +6,18 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { PhoneCall, Phone, Video, Activity, PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2, MessageSquare } from "lucide-react";
+import { PhoneCall, Phone, Video, Activity, PhoneIncoming, PhoneOutgoing, PhoneMissed, Loader2, MessageSquare, Trash2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -28,7 +33,9 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
 };
 
 export default function Calls() {
-  const { effectiveTenantId, isSuperAdmin } = useAuth();
+  const { effectiveTenantId, isSuperAdmin, hasRole } = useAuth();
+  // Só administradores apagam o histórico (o servidor confere de novo)
+  const canDelete = isSuperAdmin || hasRole("tenant_admin");
   const { t, language } = useLanguage();
   const calls = useCalls();
   const tr = (key: string) => t(`calls.${key}`);
@@ -122,6 +129,37 @@ export default function Calls() {
     };
   }, [effectiveTenantId, load, isSuperAdmin]);
 
+  // Apagar do histórico: uma (lixeira na linha), as selecionadas ou todas (do filtro atual).
+  // Chamadas tocando ou atendidas não são apagadas.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [toDelete, setToDelete] = useState<{ ids?: string[]; all?: boolean } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deletable = rows.filter((c) => c.status !== "ringing" && c.status !== "connected");
+  const toggle = (id: string, on: boolean) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
+  const deleteDesc = !toDelete ? "" : toDelete.all
+    ? (status === "all" ? tr("deleteDescAll") : tr("deleteDescFiltered").replace("{status}", tr(`status.${status}`)))
+    : (toDelete.ids!.length === 1 ? tr("deleteDescOne") : tr("deleteDescMany").replace("{n}", String(toDelete.ids!.length)));
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      const body = toDelete.all ? { all: true, ...(status !== "all" ? { status } : {}) } : { ids: toDelete.ids };
+      const res = await api<{ deleted: number }>("/calls/history", { method: "DELETE", body });
+      toast.success(tr("deleted").replace("{n}", String(res.deleted)));
+      setSelected(new Set());
+      setToDelete(null);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const fmt = (v: string | null) => (v ? new Date(callTime(v)).toLocaleString(language.code) : "");
   const digits = phone.replace(/\D/g, "");
   const canDial = !!calls && !!channelId && digits.length >= 8 && !calls.active && !calls.busy;
@@ -180,12 +218,24 @@ export default function Calls() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle className="text-base">{tr("history")}</CardTitle>
-            <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="w-48" aria-label={tr("filter")}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {["all", "missed", "failed", "ended", "rejected", "connected", "ringing"].map((s) => <SelectItem key={s} value={s}>{tr(`status.${s}`)}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap items-center gap-2">
+              {canDelete && selected.size > 0 && (
+                <Button size="sm" variant="destructive" onClick={() => setToDelete({ ids: [...selected] })} data-testid="calls-delete-selected">
+                  <Trash2 className="mr-1 h-4 w-4" />{tr("deleteSelected")} ({selected.size})
+                </Button>
+              )}
+              {canDelete && deletable.length > 0 && status !== "ringing" && status !== "connected" && (
+                <Button size="sm" variant="outline" className="text-destructive" onClick={() => setToDelete({ all: true })} data-testid="calls-delete-all">
+                  <Trash2 className="mr-1 h-4 w-4" />{status === "all" ? tr("deleteAll") : tr("deleteAllFiltered")}
+                </Button>
+              )}
+              <Select value={status} onValueChange={(v) => { setStatus(v); setSelected(new Set()); }}>
+                <SelectTrigger className="w-48" aria-label={tr("filter")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["all", "missed", "failed", "ended", "rejected", "connected", "ringing"].map((s) => <SelectItem key={s} value={s}>{tr(`status.${s}`)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -193,11 +243,23 @@ export default function Calls() {
             ) : rows.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">{tr("empty")}</p>
             ) : (
+              <>
+              {canDelete && deletable.length > 0 && (
+                <label className="flex items-center gap-2 pb-2 text-xs text-muted-foreground">
+                  <Checkbox checked={deletable.every((c) => selected.has(c.id))}
+                    onCheckedChange={(on) => setSelected(on ? new Set(deletable.map((c) => c.id)) : new Set())} aria-label={tr("selectAll")} />
+                  {tr("selectAll")}
+                </label>
+              )}
               <ul className="divide-y" data-testid="calls-history">
                 {rows.map((c) => {
                   const Icon = c.status === "missed" ? PhoneMissed : c.direction === "outbound" ? PhoneOutgoing : PhoneIncoming;
+                  const finished = c.status !== "ringing" && c.status !== "connected";
                   return (
                     <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
+                      {canDelete && (finished
+                        ? <Checkbox checked={selected.has(c.id)} onCheckedChange={(on) => toggle(c.id, on === true)} aria-label={tr("deleteOne")} />
+                        : <span className="w-4" />)}
                       <Icon className={`h-5 w-5 ${c.status === "missed" ? "text-destructive" : "text-muted-foreground"}`} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{c.contact_name || `+${c.phone}`} {c.is_video ? <Video className="ml-1 inline h-3.5 w-3.5 text-muted-foreground" /> : null}</p>
@@ -216,13 +278,36 @@ export default function Calls() {
                           <Link to={`/tickets/${c.ticket_id}`}><MessageSquare className="h-4 w-4" /></Link>
                         </Button>
                       )}
+                      {canDelete && finished && (
+                        <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-destructive" aria-label={tr("deleteOne")} title={tr("deleteOne")}
+                          onClick={() => setToDelete({ ids: [c.id] })} data-testid="calls-delete-one">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              </>
             )}
           </CardContent>
         </Card>
+
+        <AlertDialog open={!!toDelete} onOpenChange={(o) => !deleting && !o && setToDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{tr("deleteTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{deleteDesc}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>{tr("deleteCancel")}</AlertDialogCancel>
+              <AlertDialogAction onClick={(e) => { e.preventDefault(); confirmDelete(); }} disabled={deleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="calls-delete-confirm">
+                {deleting && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{tr("deleteConfirm")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </AppLayout>
   );
