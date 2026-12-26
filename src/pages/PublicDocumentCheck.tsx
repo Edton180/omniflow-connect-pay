@@ -2,7 +2,7 @@
  * OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
  *
  * Conferência pública de documentos de SST: /validar/{código}. Aberta pelo QR Code do certificado
- * de treinamento ou digitando o código impresso no laudo/programa. Sem login.
+ * de treinamento ou do ASO, ou digitando o código impresso no laudo/programa. Sem login.
  */
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { CheckCircle2, Loader2, SearchCheck, ShieldAlert, XCircle } from "lucide-react";
 
 type Result = {
-  type: "certificate" | "program"; code: string; issuer: string; title: string; company: string; issued_at: string | null; valid_until: string | null; expired: boolean;
-  kind?: string; nr?: string | null; hours?: number | null; person?: string; cpf?: string | null; starts_at?: string; instructor?: string | null;
+  type: "certificate" | "program" | "aso"; code: string; issuer: string; title: string; company: string; issued_at: string | null; valid_until: string | null; expired: boolean;
+  kind?: string; nr?: string | null; hours?: number | null; person?: string; cpf?: string | null; starts_at?: string; instructor?: string | null; exam_date?: string; result?: string | null;
 };
 const day = (v: string | null | undefined) => (v ? v.slice(0, 10).split("-").reverse().join("/") : "");
 
@@ -55,10 +55,12 @@ export default function PublicDocumentCheck() {
             {doc.type === "program" && doc.kind !== doc.title && row("Tipo", doc.kind)}
             {row("Norma", doc.nr)}
             {row("Carga horária", doc.hours ? `${String(doc.hours).replace(".", ",")} h` : null)}
-            {row("Participante", doc.person)}
+            {row(doc.type === "aso" ? "Funcionário" : "Participante", doc.person)}
             {row("CPF", doc.cpf)}
             {row("Empresa", doc.company)}
             {row("Realizado em", day(doc.starts_at))}
+            {row("Data do exame", day(doc.exam_date))}
+            {row("Conclusão", doc.result)}
             {row("Instrutor", doc.instructor)}
             {row("Emitido em", day(doc.issued_at))}
             {row("Válido até", day(doc.valid_until))}

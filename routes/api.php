@@ -113,6 +113,23 @@ Route::prefix('esocial-contador/{key}')->middleware('throttle:30,1')->where(['ke
         Route::get('/xml/{id}', 'xml')->where('id', '[0-9a-f-]{36}');
     });
 
+// ------------------------------------------------------------------ portais de SST (empresa cliente e funcionário)
+// Proposta de SST aberta pelo link mandado pelo WhatsApp (sem login)
+Route::prefix('proposta-sst/{key}')->middleware('throttle:sst-portal')->where(['key' => '[A-Za-z0-9]{40}'])->controller(\App\Http\Controllers\Public\SstQuoteController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::post('aceitar', 'accept')->middleware('throttle:sst-quote-decide');
+    Route::post('recusar', 'reject')->middleware('throttle:sst-quote-decide');
+});
+Route::prefix('portal')->middleware('throttle:sst-portal')->controller(\App\Http\Controllers\Public\SstPortalController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::get('aso/{id}', 'aso')->where('id', '[0-9a-f-]{36}');
+    Route::get('programa/{id}', 'program')->where('id', '[0-9a-f-]{36}');
+    Route::get('arquivo/{kind}/{id}', 'file')->where(['kind' => 'documento|laudo', 'id' => '[0-9a-f-]{36}']);
+    Route::post('epi/{id}/assinar', 'sign')->where('id', '[0-9a-f-]{36}')->middleware('throttle:sst-portal-write');
+    Route::post('pedidos', 'request')->middleware('throttle:sst-portal-write');
+    Route::post('mensagens', 'message')->middleware('throttle:sst-portal-write');
+});
+
 // ------------------------------------------------------------------ eleição da CIPA (link pessoal do eleitor)
 Route::prefix('cipa/votar/{token}')->middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40}'])
     ->controller(\App\Http\Controllers\Public\CipaVoteController::class)->group(function () {
@@ -151,6 +168,15 @@ Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\Authent
         Route::patch('tickets/{id}', 'updateTicket')->whereUuid('id');
         Route::get('sequencias', 'sequences');
         Route::post('sequencias/{id}/inscrever', 'enrollSequence')->whereUuid('id');
+    });
+Route::prefix('v1/sst')->middleware(['throttle:api-v1', \App\Http\Middleware\AuthenticateApiToken::class])
+    ->controller(\App\Http\Controllers\ApiV1\SstApiController::class)->group(function () {
+        Route::get('empresas', 'companies');
+        Route::get('funcionarios', 'employees');
+        Route::post('funcionarios', 'import');
+        Route::get('asos', 'asos');
+        Route::get('exames', 'exams');
+        Route::get('afastamentos', 'leaves');
     });
 
 Route::middleware('web')->group(function () {

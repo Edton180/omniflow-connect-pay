@@ -2,7 +2,7 @@ import {
   Home, MessageSquare, Users, Workflow, Settings, CreditCard, Palette,
   FileText, Users2, MessageCircle, Globe, DollarSign, Layout, BarChart3,
   Zap, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck, Brain,
-  Keyboard, Link2, Bot, Send, FileCode, Webhook, Receipt,
+  Keyboard, Link2, DoorOpen, Bot, Send, FileCode, Webhook, Receipt, Plug,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
   HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap, FileCheck2 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -70,6 +70,10 @@ const navItems: NavItem[] = [
   { titleKey: "navigation.sstInspections", href: "/sst/inspecoes", icon: ClipboardCheck, section: "sst" },
   { titleKey: "navigation.sstPsychosocial", href: "/sst/psicossocial", icon: Brain, section: "sst" },
   { titleKey: "navigation.sstEsocial", href: "/sst/esocial", icon: FileCheck2, section: "sst" },
+  { titleKey: "navigation.sstPortals", href: "/sst/portais", icon: DoorOpen, section: "sst" },
+  { titleKey: "navigation.sstIndicators", href: "/sst/indicadores", icon: BarChart3, section: "sst" },
+  { titleKey: "navigation.sstBilling", href: "/sst/faturamento", icon: Receipt, section: "sst" },
+  { titleKey: "navigation.sstIntegration", href: "/sst/integracao", icon: Plug, section: "sst" },
   { titleKey: "navigation.broadcast", href: "/broadcast", icon: Send, section: "ferramentas", roles: ["super_admin", "tenant_admin"] },
   { titleKey: "navigation.scheduledMessages", href: "/scheduled-messages", icon: CalendarClock, section: "ferramentas" },
   { titleKey: "navigation.templates", href: "/whatsapp-templates", icon: FileCode, section: "ferramentas" },
@@ -101,6 +105,7 @@ const adminSections = [
       { titleKey: "navigation.typebot", href: "/typebot-integration", icon: Blocks, roles: ["tenant_admin"] },
       { titleKey: "navigation.apiTokens", href: "/api-tokens", icon: KeyRound, roles: ["tenant_admin"] },
       { titleKey: "navigation.webchatSetup", href: "/webchat-setup", icon: MessageSquare, roles: ["tenant_admin"] },
+      { titleKey: "navigation.sstLinkedClinic", href: "/clinica-sst", icon: Link2, roles: ["tenant_admin"] },
     ] as NavItem[],
   },
   {

@@ -44,5 +44,12 @@ class ManualTest extends TestCase
         $this->get("/manual/tutoriais/{$base}.jpg")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get('/manual/tutoriais/nao-existe.mp4')->assertNotFound();
         $this->get('/manual/tutoriais/../../.env.vtt')->assertNotFound();
+
+        // Endereço sem extensão no caminho (o que a Central de Suporte usa)
+        $this->get("/manual/midia?f={$base}.mp4")->assertOk()->assertHeader('Content-Type', 'video/mp4');
+        $this->get("/manual/midia?f={$base}.jpg")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/manual/midia?f=../../.env.vtt')->assertNotFound();
+        $this->get('/manual/midia?f=nao-existe.mp4')->assertNotFound();
+        $this->get('/manual/midia')->assertNotFound();
     }
 }

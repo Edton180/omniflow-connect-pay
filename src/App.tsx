@@ -93,6 +93,13 @@ const PublicReportChannel = lazy(() => import("./pages/PublicReportChannel"));
 const SstPsychosocial = lazy(() => import("./pages/sst/SstPsychosocial"));
 const PublicPsychosocialSurvey = lazy(() => import("./pages/PublicPsychosocialSurvey"));
 const SstEsocial = lazy(() => import("./pages/sst/SstEsocial"));
+const SstPortals = lazy(() => import("./pages/sst/SstPortals"));
+const SstIndicators = lazy(() => import("./pages/sst/SstIndicators"));
+const SstBilling = lazy(() => import("./pages/sst/SstBilling"));
+const SstIntegration = lazy(() => import("./pages/sst/SstIntegration"));
+const PublicSstQuote = lazy(() => import("./pages/PublicSstQuote"));
+const SstLinkedClinic = lazy(() => import("./pages/SstLinkedClinic"));
+const PublicSstPortal = lazy(() => import("./pages/PublicSstPortal"));
 const PublicEsocialAccountant = lazy(() => import("./pages/PublicEsocialAccountant"));
 const PublicCipaVote = lazy(() => import("./pages/PublicCipaVote"));
 const PublicDocumentCheck = lazy(() => import("./pages/PublicDocumentCheck"));
@@ -284,12 +291,20 @@ const App = () => (
             <Route path="/sst/inspecoes" element={<AuthGuard requireAuth><SstInspections /></AuthGuard>} />
             <Route path="/sst/psicossocial" element={<AuthGuard requireAuth><SstPsychosocial /></AuthGuard>} />
             <Route path="/sst/esocial" element={<AuthGuard requireAuth><SstEsocial /></AuthGuard>} />
+            <Route path="/sst/portais" element={<AuthGuard requireAuth><SstPortals /></AuthGuard>} />
+            <Route path="/sst/indicadores" element={<AuthGuard requireAuth><SstIndicators /></AuthGuard>} />
+            <Route path="/sst/faturamento" element={<AuthGuard requireAuth><SstBilling /></AuthGuard>} />
+            <Route path="/sst/integracao" element={<AuthGuard requireAuth><SstIntegration /></AuthGuard>} />
+            <Route path="/clinica-sst" element={<AuthGuard requireAuth><SstLinkedClinic /></AuthGuard>} />
             <Route path="/calls" element={<AuthGuard requireAuth><Calls /></AuthGuard>} />
             <Route path="/help-center" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><HelpCenterAdmin /></AuthGuard>} />
             <Route path="/ajuda/:tenant" element={<PublicHelpCenter />} />
             <Route path="/cardapio/:token" element={<PublicMenu />} />
             <Route path="/validar" element={<PublicDocumentCheck />} />
             <Route path="/validar/:code" element={<PublicDocumentCheck />} />
+            <Route path="/portal" element={<PublicSstPortal />} />
+            <Route path="/portal/empresa/:key" element={<PublicSstPortal />} />
+            <Route path="/proposta-sst/:key" element={<PublicSstQuote />} />
             <Route path="/contador/:token" element={<PublicAccountant />} />
             <Route path="/cipa/votar/:token" element={<PublicCipaVote />} />
             <Route path="/denuncia" element={<PublicReportChannel />} />

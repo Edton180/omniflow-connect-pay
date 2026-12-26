@@ -2,6 +2,71 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.140.0] - 2026-12-26
+
+### Corrigido
+- **Central de Suporte: vídeos dos tutoriais.** Vídeos, legendas e imagens passam a vir de `/manual/midia?f=...`,
+  um endereço sem `.mp4`/`.jpg` no caminho. Hospedagens com Nginx, LiteSpeed ou cache na frente, que servem esses
+  arquivos direto do disco, davam erro ao assistir. O endereço antigo continua funcionando.
+- **Instalação por Docker:** a imagem passa a levar o manual, as capturas e os tutoriais (antes a pasta `docs`
+  ficava fora e a Central de Suporte ficava sem tutoriais e sem vídeos).
+- **Central de Suporte › Vídeos e links:** **Assistir** toca o vídeo dentro do sistema (YouTube, Google Drive ou
+  arquivo .mp4), com miniatura; outros links abrem em outra aba. Os links padrão antigos para seções do manual
+  saem da lista: os tutoriais do sistema, com vídeo, cobrem esses temas.
+- **Central de ajuda (Configurações):** sem empresa escolhida (super admin), a tela explica o que fazer em vez de
+  deixar a chave e o botão **Novo artigo** sem resposta; erro ao carregar a central aparece na tela.
+
+## [12.139.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 10a: indicadores e assistente de IA** (nova tela **Indicadores e IA**). Por
+  empresa atendida ou de todas, no período escolhido: exames em dia e vencendo, absenteísmo, acidentes, ASO por
+  resultado, certificados válidos e vencidos, EPI sem assinatura e trocas vencidas, plano de ação, com gráficos mês
+  a mês. **Saúde da população**: idade e sexo, resultado dos ASO, exames alterados e afastamentos por capítulo da
+  CID-10 e por setor, só com números.
+- **Assistente de IA**, com a chave de IA da própria empresa: sugere os exames do cargo pelos riscos do inventário
+  (NR-7) e inclui os escolhidos no PCMSO, escreve o rascunho do PCMSO, aponta os riscos numa foto do ambiente já
+  na matriz de risco da empresa e põe os escolhidos no inventário, lê atestados (foto ou PDF) e lança o
+  afastamento, e resume a situação para a diretoria. Nomes e CPF não vão para a IA. Histórico de cada uso.
+- Nos **Portais**, o botão **Ler o atestado com IA** preenche início, dias e CID do atestado mandado pelo
+  funcionário.
+- **Segurança do Trabalho, fase 10b: faturamento** (nova tela **Faturamento SST**). Contratos por empresa
+  atendida com mensalidade, valor por vida com mínimo de vidas, dia da fatura, prazo de vencimento, categoria,
+  centro de custo e tabela de preços de exames, treinamentos, programas e laudos. **Pré-faturamento** do mês com
+  prévia, rascunho ajustável (linhas avulsas ficam ao refazer) e lançamento em Contas a receber, com aviso
+  opcional pelo WhatsApp; treinamentos lançados não são cobrados de novo.
+- **Propostas comerciais** de SST mandadas por link no WhatsApp: o cliente vê os valores no celular, sem senha,
+  e aceita ou recusa dizendo o nome. Aceita, a empresa é cadastrada, o contrato é criado com os preços da
+  proposta e uma tarefa avisa quem a fez. A lista mostra quando foi aberta, aceita, recusada (com o motivo) ou
+  vencida.
+- **Centros de custo no Financeiro**: cadastro em Categorias, campo nas contas a pagar, contas a receber,
+  lançamentos de caixa e contas fixas, e filtro por centro de custo no DRE.
+- **Segurança do Trabalho, fase 10c: integração** (nova tela **Integração SST**). **Pasta de importação** de
+  funcionários: planilha .xlsx ou .csv, XML de admissão do eSocial (S-2200 e S-2300) ou lista pela API; CPF já
+  cadastrado é atualizado, unidade, setor, cargo e GHE são criados pelo nome, desligamento informado desliga, e
+  cada arquivo fica no histórico com os erros por linha e a cópia do arquivo.
+- **API para ERP e folha** (`/api/v1/sst/...`, com o token de Integrações › API): empresas, funcionários (consulta
+  e envio), ASO emitidos, exames e afastamentos. Só responde quando o plano inclui o módulo.
+- **Espaço de documentos por plano**: novo campo no plano (MB) para os arquivos de Segurança do Trabalho; o envio
+  que passaria do limite é recusado com aviso e a tela de integração mostra o uso.
+
+### Corrigido
+- Ao aprovar um atestado nos Portais, o motivo do afastamento não fica mais gravado como motivo de recusa.
+
+## [12.138.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 9: portais da empresa e do funcionário** (nova tela **Portais**). O funcionário
+  entra em `/portal` com um código de 10 letras, sem senha, mandado pelo WhatsApp, e vê ASO, certificados, fichas
+  de EPI, programas e laudos (inclusive os de insalubridade e periculosidade), assina a entrega de EPI no celular,
+  responde questionários, manda atestado com foto e conversa com a clínica. A empresa cliente recebe um link
+  próprio com resumo, documentos, exames vencendo, funcionários, eventos do eSocial, pedidos e conversa, e pede o
+  cadastro de setor, cargo e funcionário ou o agendamento de exame (até de quem não foi cadastrado), que a clínica
+  aprova ou recusa com motivo. Documentos da clínica (GED) com versões e escolha do que cada portal vê.
+- **Clínica de SST** (Integrações): a empresa cliente que também usa o sistema liga a própria conta à da clínica
+  com um código de convite e vê o mesmo portal sem outro login; qualquer lado pode desligar.
+- ASO emitido ganha código de autenticidade e QR code no PDF, conferido na página pública de validação.
+
 ## [12.137.0] - 2026-12-26
 
 ### Adicionado

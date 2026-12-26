@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Conferência pública de documentos de SST (/validar/{código}): certificado de treinamento ou
+ * Conferência pública de documentos de SST (/validar/{código}): certificado de treinamento, ASO ou
  * programa/laudo emitido. Devolve só o necessário para confirmar o documento (CPF mascarado).
  */
 class DocumentCheckController extends Controller
@@ -21,6 +21,10 @@ class DocumentCheckController extends Controller
         'ltcat' => 'LTCAT', 'ltip' => 'Laudo de insalubridade e periculosidade', 'aep' => 'Avaliação Ergonômica Preliminar',
         'aet' => 'Análise Ergonômica do Trabalho', 'ppr' => 'Programa de Proteção Respiratória', 'pca' => 'Programa de Conservação Auditiva',
     ];
+
+    private const ASO = ['admissional' => 'admissional', 'periodico' => 'periódico', 'retorno' => 'de retorno ao trabalho', 'mudanca' => 'de mudança de risco', 'demissional' => 'demissional', 'monitoracao' => 'de monitoração pontual'];
+
+    private const RESULT = ['apto' => 'Apto', 'apto_restricao' => 'Apto com restrição', 'inapto' => 'Inapto'];
 
     public function show(string $code): JsonResponse
     {
@@ -42,6 +46,19 @@ class DocumentCheckController extends Controller
                 'starts_at' => $p->starts_at, 'ends_at' => $p->ends_at, 'instructor' => $p->instructor_name,
                 'issued_at' => $p->cert_issued_at, 'valid_until' => $p->valid_until,
                 'expired' => $p->valid_until !== null && $p->valid_until < now()->toDateString(),
+            ]);
+        }
+        $a = DB::table('sst_asos as a')
+            ->join('sst_employees as e', 'e.id', '=', 'a.employee_id')
+            ->join('sst_companies as c', 'c.id', '=', 'a.company_id')
+            ->join('tenants as n', 'n.id', '=', 'a.tenant_id')
+            ->where('a.auth_code', $code)->where('a.status', 'issued')
+            ->first(['a.kind', 'a.exam_date', 'a.result', 'a.issued_at', 'e.name as person', 'e.cpf', 'c.name as company', 'c.trade_name', 'n.name as issuer']);
+        if ($a) {
+            return response()->json([
+                'type' => 'aso', 'code' => $code, 'issuer' => $a->issuer, 'title' => 'ASO '.(self::ASO[$a->kind] ?? $a->kind),
+                'person' => $a->person, 'cpf' => self::mask($a->cpf), 'company' => $a->trade_name ?: $a->company,
+                'exam_date' => $a->exam_date, 'result' => self::RESULT[$a->result] ?? null, 'issued_at' => $a->issued_at, 'valid_until' => null, 'expired' => false,
             ]);
         }
         $d = DB::table('sst_programs as d')->join('sst_companies as c', 'c.id', '=', 'd.company_id')->join('tenants as n', 'n.id', '=', 'd.tenant_id')

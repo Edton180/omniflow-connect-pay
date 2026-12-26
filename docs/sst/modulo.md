@@ -284,3 +284,70 @@ laudos, treinamentos, EPI, CAT, eSocial (S-2210, S-2220, S-2240), portal do clie
 - S-2240 volta às pendências quando muda a impressão digital da exposição (setor, cargo, unidade, responsável e
   riscos com código da tabela 24, medição e EPC/EPI).
 
+## Fase 9 (12.138.0): portais
+
+- Tabelas `sst_portal_access` (código do funcionário ou link da empresa; só o SHA-256 fica no banco, código novo
+  revoga o antigo), `sst_documents` (GED com `group_id` e `version`, `share_company`, `share_employee`, validade),
+  `sst_portal_messages`, `sst_account_links` (convite de 12 caracteres por 7 dias, só o SHA-256) e
+  `sst_portal_requests` (sector, role, employee, exam, atestado; pending, approved ou refused com motivo).
+  `sst_ppe_deliveries.signed_via` (painel ou portal) e `sst_asos.auth_code`.
+- `App\Services\Sst\SstPortal` resolve o acesso, monta as visões do funcionário e da empresa, valida os pedidos
+  (CPF, setor e cargo da própria empresa, CID) e, na aprovação, cria setor, cargo, funcionário, agendamento de
+  exame ou afastamento com o atestado no GED.
+- Público: `GET /api/portal`, `aso/{id}`, `programa/{id}`, `arquivo/{tipo}/{id}`; `POST epi/{id}/assinar`, `pedidos`,
+  `mensagens`. A chave vai no cabeçalho `X-Portal-Key`. Limites nomeados `sst-portal` (120 por minuto por IP) e
+  `sst-portal-write` (20 por minuto por chave e IP). Arquivos só dentro de `sst-docs/{empresa do sistema}/`.
+- `POST /api/functions/sst-portal`: acessos, pedidos, conversas, convites e ligações (gestor da clínica) e as ações
+  `client_*` da empresa cliente ligada (gestor da própria conta).
+- Telas `/sst/portais`, `/clinica-sst`, `/portal` e `/portal/empresa/:key`.
+
+## Fase 10a (12.139.0): indicadores e assistente de IA
+
+- Tabela `sst_ai_runs` (tipo exams, pcmso, photo, atestado ou summary, título, parâmetros, resposta já conferida,
+  provedor, modelo, autor). As imagens não ficam guardadas.
+- `App\Services\Sst\SstIndicators`: indicadores (exames pelo mais recente de cada funcionário e exame, certificados
+  pelo mais recente de cada curso, absenteísmo = dias de afastamento no período ÷ vidas × dias) e população (faixas
+  de idade e sexo, ASO por tipo e resultado, exames alterados, capítulos da CID-10, setores).
+- `App\Services\Sst\SstAi`: toda resposta é lida como JSON e conferida (exame só do catálogo, tipo de risco
+  válido, probabilidade e severidade dentro da matriz, CID e datas no formato). Aplicar grava pelo `Store` com as
+  regras de sempre (`sst_exam_rules`, `sst_risks`).
+- `AiProviders::vision()` manda texto e imagem (JPG, PNG, WEBP ou PDF, até 6 MB) à OpenAI, Anthropic ou Google da
+  cadeia de reserva da empresa e registra o uso em `ai_usage_logs`.
+- `POST /api/functions/sst-ai`: indicators, population, exams, apply_exams, pcmso, photo, add_risks, atestado
+  (imagem ou `request_id` do pedido do portal), summary e history. Equipe da empresa.
+- Tela `/sst/indicadores`.
+
+## Fase 10b (12.139.0): faturamento, propostas e centros de custo
+
+- Tabelas `finance_cost_centers`, `sst_contracts`, `sst_contract_prices`, `sst_billings` (uma por contrato e
+  mês, rascunho ou lançada) e `sst_quotes`; coluna `cost_center_id` em `accounts_payable`,
+  `accounts_receivable`, `finance_transactions` e `finance_recurring`.
+- `App\Services\Sst\SstBilling`: vidas do mês = funcionários admitidos até o fim do mês e não desligados antes do
+  começo, com o mínimo do contrato; exames feitos no mês com preço na tabela; programas e laudos emitidos no mês;
+  turmas concluídas e ainda não cobradas, por participante da empresa. Lançar cria a conta a receber com a
+  categoria e o centro de custo do contrato e marca as turmas como cobradas.
+- `App\Services\Sst\SstQuotes`: o link é um segredo de 40 letras guardado só como SHA-256; um link novo desativa o
+  anterior. Aceite e recusa travam a linha (`lockForUpdate`), exigem nome e guardam IP e hora; a proposta vencida
+  responde 410. O aceite cria a empresa (pelo `Store`, com as regras de sempre) e o contrato com os preços.
+- `POST /api/functions/sst-billing` (só administradores e gerentes): contracts, contract_save, contract_delete,
+  billings, generate, billing_save, bill, billing_cancel, quotes, quote_save, quote_send e quote_delete.
+- Rotas públicas `GET /api/proposta-sst/{link}`, `POST .../aceitar` e `POST .../recusar`, com limite por IP.
+- `finance`: ações cost_centers, cost_center_save, cost_center_delete e receivable_cost_center; `dre` aceita
+  `cost_center_id` (sem vendas do PDV nem custo dos produtos, que não têm centro de custo).
+- Telas `/sst/faturamento` e `/proposta-sst/:link`.
+
+## Fase 10c (12.139.0): integração com ERP e folha, pasta de importação e espaço por plano
+
+- Tabela `sst_imports` (empresa, origem upload ou api, arquivo, formato, situação, contagens, erros por linha,
+  cópia do arquivo em `sst-docs/{empresa}/importacao`, autor ou token).
+- `App\Services\Sst\SstEmployeeImport`: lê CSV (Windows-1252 ou UTF-8, `;` ou `,`), XLSX (primeira aba, sem
+  biblioteca externa), XML S-2200/S-2300 e JSON; até 10 MB e 5.000 linhas. Grava pelo `Store`, então valem as
+  regras do cadastro e o histórico de lotação.
+- `App\Services\Sst\SstPlan`: módulo ligado (plano ou liberação da empresa, a mesma regra da tela) e espaço de
+  documentos (`plans.features.sst_storage_mb`; vazio = sem limite). O uso é somado da pasta `sst-docs/{empresa}` e
+  guardado por 10 minutos; o envio pelo `StorageController` e os arquivos dos portais conferem o limite (413).
+- `App\Http\Controllers\ApiV1\SstApiController` em `/api/v1/sst`: `GET empresas`, `GET funcionarios`,
+  `POST funcionarios` (lista em `funcionarios` ou arquivo em `arquivo`), `GET asos`, `GET exames` e
+  `GET afastamentos` (`desde`, até 2 anos), paginados com `pagina` e `por_pagina` (até 500).
+- `POST /api/functions/sst-integration` (só administradores e gerentes): overview e import.
+- Tela `/sst/integracao`; campo do espaço em Planos.
