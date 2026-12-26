@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.128.0] - 2026-12-26
+
+### Adicionado
+- **Notas avulsas** (Relatórios fiscais › Notas avulsas): NF-e sem venda para devolução ao fornecedor, remessa para conserto ou demonstração, retorno, bonificação, transferência entre lojas, perda e ajuste. A nota mexe no estoque uma vez ao ser autorizada e devolve ao ser cancelada; rascunho pode ser editado ou apagado. Na devolução ao fornecedor, o botão "NF-e de devolução" já monta a nota com os itens e a chave da nota de compra.
+- **Naturezas de operação** (Relatórios fiscais › Naturezas): oito naturezas prontas com CFOP de dentro e de fora do estado, finalidade e se a nota tira, devolve ou não mexe no estoque. Dá para criar e editar as suas.
+- **Espaço do contador** (Relatórios fiscais › Contador): pacote do mês em ZIP com os XML das notas autorizadas e canceladas por modelo, planilhas das notas, das inutilizações e do resumo do mês. O administrador gera um link só de leitura para o contador baixar sem senha, com validade, e pode revogar quando quiser.
+- **Filial com CNPJ próprio** (Configurações › Nota fiscal › Filiais): cada loja pode emitir com o próprio CNPJ, inscrição estadual, série e numeração, usando o certificado e o token da matriz ou os seus. A inutilização escolhe o CNPJ.
+
 ## [12.127.0] - 2026-12-26
 
 ### Adicionado

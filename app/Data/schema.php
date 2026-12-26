@@ -2286,6 +2286,7 @@ return [
         'columns' => [
             'id' => 'uuid',
             'tenant_id' => 'uuid',
+            'store_id' => 'uuid',
             'cnpj' => 'string',
             'inscricao_estadual' => 'string',
             'razao_social' => 'string',

@@ -280,6 +280,78 @@ Trocar o provedor em Configurações › Fiscal vale para as notas **novas**. As
 notas já emitidas guardam o provedor que as emitiu, então consulta e
 cancelamento continuam indo para o lugar certo.
 
+## Notas avulsas e naturezas de operação
+
+Em **Relatórios Fiscais › Notas avulsas** sai a NF-e que não nasce de uma venda:
+devolução de compra ao fornecedor, remessa para conserto ou demonstração e o
+retorno, transferência entre filiais, bonificação, devolução de venda (entrada) e
+outras. Usa o mesmo provedor e a mesma configuração da empresa (Focus NFe,
+Webmania ou SEFAZ direto).
+
+1. Clique em **Nova nota avulsa**, escolha a natureza, preencha o destinatário
+   (com endereço completo e UF) e os itens.
+2. Quando a natureza pede, informe a **chave da nota referenciada** (44 números),
+   por exemplo a nota de compra na devolução ao fornecedor.
+3. Salve o rascunho e clique em **Emitir**. Se o provedor ainda estiver
+   processando, use **Atualizar**. Autorizada, aparecem o DANFE e o XML.
+4. Para cancelar, use **Cancelar** com o motivo (de 15 a 255 letras).
+
+O CFOP muda sozinho: o de dentro do estado quando o destinatário é da mesma UF da
+empresa, o de fora quando é de outra. A natureza define também a finalidade
+(normal, complementar, ajuste ou devolução) e se a nota mexe no estoque. O
+estoque sai (ou entra) uma vez, quando a nota é autorizada, e volta se ela for
+cancelada. No histórico do produto aparece como "Nota avulsa".
+
+Em **Estoque › Devoluções ao fornecedor**, o botão **NF-e de devolução** cria o
+rascunho já com o fornecedor, os itens pelo custo, a chave da nota de compra e o
+motivo. Como a devolução já baixou o estoque, essa nota não baixa de novo.
+
+As naturezas ficam em **Relatórios Fiscais › Naturezas de operação**. Toda empresa
+começa com oito prontas e pode criar outras ou desativar as que não usa. Saída usa
+CFOP começando com 5 e 6; entrada, com 1 e 2. O aviso do provedor (webhook) atualiza
+a nota avulsa como faz com a da venda.
+
+Pela API (função `pdv`, só administrador): `fiscal_operations`,
+`fiscal_operation_save`, `fiscal_notes`, `fiscal_note_save`,
+`fiscal_note_from_return`, `fiscal_note_delete`, `fiscal_note_issue`,
+`fiscal_note_refresh` e `fiscal_note_cancel`.
+
+## Espaço do contador
+
+Em **Relatórios Fiscais › Contador**:
+
+- **Pacote do mês:** escolha o mês e clique em **Baixar pacote**. Vem um ZIP com
+  os XMLs das notas autorizadas e canceladas (vendas e notas avulsas, separados
+  por modelo), a lista das notas (`notas.csv`), as inutilizações do mês
+  (`inutilizacoes.csv`) e o resumo do resultado (`resumo.csv`: vendas,
+  descontos, devoluções, custo, taxas e resultado). Se o XML de alguma nota não
+  puder ser baixado do provedor, ela aparece em `xml-nao-baixados.csv` com o
+  endereço.
+- **Link para o contador:** informe o nome (e, se quiser, o e-mail e os dias de
+  validade, até 365) e clique em **Criar link**. Copie o link na hora: ele só
+  aparece completo essa vez. O contador abre o link, vê os últimos 12 meses com
+  quantas notas cada um tem e baixa o pacote que quiser, sem login e sem ver mais
+  nada do sistema. A lista mostra quantos downloads houve e o último acesso;
+  **Desativar** corta o link na hora.
+
+O sistema guarda só um resumo (hash) do código do link, nunca o link inteiro.
+
+## Filial com CNPJ próprio
+
+Quando uma loja tem CNPJ próprio (filial), em **Configurações › Fiscal › Filiais com
+CNPJ próprio** clique em **CNPJ próprio** ao lado da loja e preencha CNPJ, IE,
+razão social, endereço, código IBGE da cidade, CSC (NFC-e) e a série e o próximo
+número de cada modelo. As vendas e notas avulsas dessa loja saem com esses dados
+e com a numeração dela; as outras lojas continuam com os dados da matriz.
+
+Provedor, ambiente, regime e alíquotas vêm sempre da matriz. O token do provedor
+da filial é opcional: vazio, usa o da matriz. No SEFAZ direto, o certificado A1 da
+matriz vale para a filial de mesma raiz de CNPJ (os 8 primeiros números). Tokens e
+CSC nunca voltam para a tela: deixe o campo vazio para manter o que está salvo.
+
+Desligar a chave **Emitir com o CNPJ desta filial** faz a loja voltar a emitir pela
+matriz. Na inutilização de numeração, escolha de qual CNPJ é a faixa.
+
 ## O que ainda não entrou
 
 - **Substituição de NFS-e** (evento e105102) no SEFAZ direto: para corrigir uma
@@ -292,8 +364,6 @@ cancelamento continuam indo para o lugar certo.
 - **Lote de RPS** na NFS-e: o sistema emite uma nota por venda, que é o caso do
   PDV. A Webmania aceita até 50 por requisição, e isso só valeria para emissão em
   massa fora do PDV.
-- **Nota de devolução de compra** (devolver mercadoria ao fornecedor) e **nota
-  complementar**: ainda não saem pelo sistema.
 - **Manifestação do destinatário (MD-e)** e download automático das notas de compra
   emitidas contra o CNPJ da loja: hoje a entrada é pelo XML que o fornecedor manda.
 
