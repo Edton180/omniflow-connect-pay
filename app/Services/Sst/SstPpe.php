@@ -50,7 +50,7 @@ class SstPpe
             }
         }
         if ($table === 'sst_ppe_deliveries') {
-            unset($changes['stock_moved'], $changes['stock_product_id'], $changes['created_by']);
+            unset($changes['stock_moved'], $changes['stock_product_id'], $changes['created_by'], $changes['signed_via']);
             if ($old !== null && ! empty($old['signed_at'])) {
                 foreach (self::SIGNED_LOCK as $c) {
                     if (array_key_exists($c, $changes) && (string) $changes[$c] !== (string) ($old[$c] ?? '')) {
@@ -66,6 +66,7 @@ class SstPpe
             // Assinatura: a data e a hora são as do servidor
             if (! empty($changes['signature_url']) && empty($old['signed_at'])) {
                 $changes['signed_at'] = now()->toDateTimeString();
+                $changes['signed_via'] = SstPortal::$signingFromPortal ? 'portal' : 'painel';
             } elseif (empty($old['signed_at'])) {
                 unset($changes['signed_at']);
             }

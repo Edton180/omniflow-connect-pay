@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.138.0] - 2026-12-26
+
+### Adicionado
+- **Segurança do Trabalho, fase 9: portais da empresa e do funcionário** (nova tela **Portais**). O funcionário
+  entra em `/portal` com um código de 10 letras, sem senha, mandado pelo WhatsApp, e vê ASO, certificados, fichas
+  de EPI, programas e laudos (inclusive os de insalubridade e periculosidade), assina a entrega de EPI no celular,
+  responde questionários, manda atestado com foto e conversa com a clínica. A empresa cliente recebe um link
+  próprio com resumo, documentos, exames vencendo, funcionários, eventos do eSocial, pedidos e conversa, e pede o
+  cadastro de setor, cargo e funcionário ou o agendamento de exame (até de quem não foi cadastrado), que a clínica
+  aprova ou recusa com motivo. Documentos da clínica (GED) com versões e escolha do que cada portal vê.
+- **Clínica de SST** (Integrações): a empresa cliente que também usa o sistema liga a própria conta à da clínica
+  com um código de convite e vê o mesmo portal sem outro login; qualquer lado pode desligar.
+- ASO emitido ganha código de autenticidade e QR code no PDF, conferido na página pública de validação.
+
 ## [12.137.0] - 2026-12-26
 
 ### Adicionado

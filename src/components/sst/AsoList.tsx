@@ -126,7 +126,7 @@ export function AsoList({ companyId, tenantId, defaultDoctor }: { companyId: str
     if (!w) { toast.error("Libere as janelas pop-up para imprimir."); return; }
     const { data } = await db.from("tenants").select("name, logo_url").eq("id", tenantId).maybeSingle();
     w.document.open();
-    printAso(w, a, { name: (data as any)?.name ?? "", logo_url: (data as any)?.logo_url ?? null });
+    await printAso(w, a, { name: (data as any)?.name ?? "", logo_url: (data as any)?.logo_url ?? null });
   };
 
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin" /></div>;
