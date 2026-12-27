@@ -53,6 +53,8 @@ interface NavGroupDef {
 
 const ADMIN = ["super_admin", "tenant_admin"];
 const SUPER = ["super_admin"];
+// Quem gerencia a equipe: administrador, gerente e supervisor
+const MANAGE = ["super_admin", "tenant_admin", "manager", "supervisor"];
 
 /** Fica fora dos grupos, no topo do menu. */
 const homeItem: NavItem = { titleKey: "navigation.dashboard", href: "/dashboard", icon: Home };
@@ -153,10 +155,10 @@ const companyGroups: NavGroupDef[] = [
   {
     label: "Vendas e CRM",
     items: [
-      { titleKey: "navigation.crm", href: "/crm", icon: Target, roles: ADMIN },
-      { titleKey: "navigation.products", href: "/products", icon: Package, roles: ADMIN },
-      { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList, roles: ADMIN },
-      { titleKey: "navigation.accountsReceivable", href: "/financeiro", icon: Wallet, roles: ADMIN },
+      { titleKey: "navigation.crm", href: "/crm", icon: Target },
+      { titleKey: "navigation.products", href: "/products", icon: Package },
+      { titleKey: "navigation.serviceOrders", href: "/service-orders", icon: ClipboardList },
+      { titleKey: "navigation.accountsReceivable", href: "/financeiro", icon: Wallet, roles: MANAGE },
     ],
   },
   {
@@ -194,7 +196,7 @@ const companyGroups: NavGroupDef[] = [
     label: "Relatórios",
     items: [
       { titleKey: "navigation.analytics", href: "/advanced-analytics", icon: BarChart2, roles: ["tenant_admin"] },
-      { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, roles: ADMIN },
+      { titleKey: "navigation.evaluations", href: "/evaluation-ranking", icon: TrendingUp, roles: MANAGE },
       { titleKey: "navigation.whatsappCosts", href: "/whatsapp-costs", icon: Coins, roles: ADMIN },
       { titleKey: "navigation.fiscalReports", href: "/fiscal-reports", icon: Receipt, roles: ["tenant_admin"] },
       { titleKey: "navigation.transactions", href: "/transactions", icon: Receipt, roles: ["tenant_admin"], tenantOnly: true },
