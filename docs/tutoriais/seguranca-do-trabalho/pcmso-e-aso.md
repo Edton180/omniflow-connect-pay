@@ -40,6 +40,15 @@ Abra **Segurança do Trabalho › Empresas atendidas**, clique na empresa e na a
 
 Embaixo, **Situação dos exames periódicos** mostra cada funcionário com os exames que ele deve fazer: em dia (verde), vencendo em 30 dias (amarelo), vencido (vermelho) ou pendente (nunca feito). O vencimento de cada exame é calculado sozinho pela menor periodicidade das regras que valem para o funcionário.
 
+## IA no PCMSO
+
+Na aba **PCMSO**, dois botões adiantam o trabalho:
+
+- **Sugerir exames do cargo**: escolha o cargo; a IA lê os riscos do inventário e sugere os exames pela NR-7, com periodicidade e motivo. Marque os que quer e clique em **Incluir no PCMSO do cargo**.
+- **Rascunho do PCMSO**: a IA escreve o texto do programa a partir dos riscos e das regras de exame. Use **Copiar** para levar ao documento.
+
+Usa a IA que a empresa já cadastrou em **Chatbot › Provedores de IA** (não há chave separada para o SST). A janela mostra qual IA vai responder e, se a empresa ainda não tiver uma, o botão **Configurar IA** abre essa tela. Tudo é **sugestão** para conferir; nomes e CPF não vão para a IA.
+
 ## ASO
 
 Na aba **ASO** ficam os atestados da empresa, com o tipo, a data, o resultado e se já foram emitidos.

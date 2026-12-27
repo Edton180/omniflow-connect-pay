@@ -37,6 +37,12 @@ Para registrar um risco:
 
 A nota e o nível são calculados pelo sistema, a partir da matriz desta empresa (ou da padrão da clínica). Veja o tutorial **Matriz de risco**.
 
+## Riscos pela foto (IA)
+
+Em **Riscos pela foto**, escolha o setor e mande a foto do ambiente. A IA aponta os perigos que aparecem, já na escala da matriz de risco da empresa, com medidas de controle e EPI. Marque os que quer e clique em **Incluir no inventário de riscos**. Para ler fotos, a IA precisa ser da OpenAI, da Anthropic ou do Google.
+
+Usa a IA que a empresa já cadastrou em **Chatbot › Provedores de IA** (não há chave separada para o SST). A janela mostra qual IA vai responder e, se a empresa ainda não tiver uma, o botão **Configurar IA** abre essa tela. Tudo é **sugestão** para conferir; nomes e CPF não vão para a IA.
+
 ## Plano de ação
 
 A aba **Plano de ação** mostra as ações abertas, com as atrasadas em vermelho. Troque a situação direto na lista: A fazer, Em andamento, Concluída ou Cancelada.

@@ -9,6 +9,22 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   (nome da conta + botão "Voltar"), sem cobrir nenhum botão da tela. No celular aparecem só os ícones. Nas telas
   sem cabeçalho (pagamento pendente, assistente inicial) o mesmo selo fica pequeno no canto de cima.
 
+## [12.171.0] - 2026-12-27
+
+### Alterado
+- **IA da Segurança do Trabalho dentro de cada tela, sem tela própria:** a aba "Assistente de IA" saiu e a tela volta a
+  se chamar **Indicadores**. **Sugerir exames do cargo** e **Rascunho do PCMSO** ficam na aba PCMSO da empresa atendida,
+  **Riscos pela foto** na aba Riscos, **Preencher pelo atestado** no Novo afastamento e **Resumo para a diretoria** em
+  Indicadores. O **Histórico da IA** virou um botão no alto dos Indicadores.
+
+### Adicionado
+- **De onde vem a IA:** cada janela de IA do SST mostra qual IA da empresa vai responder (a mesma de Chatbot ›
+  Provedores de IA, sem chave separada). Quando a empresa ainda não tem uma, o botão **Configurar IA** abre direto os
+  provedores (o link `/chatbot-settings?tab=ai-providers` agora abre a aba certa).
+- **Ligar e desligar a IA do SST:** o super admin desliga no sistema todo (Configurações › Geral › IA da Segurança do
+  Trabalho), numa empresa (Empresas › Funcionalidades) ou num plano (Planos › Módulos). Desligada, os botões somem e o
+  servidor recusa os pedidos. Vem ligada: cada empresa usa a própria chave de IA.
+
 ## [12.170.0] - 2026-12-27
 
 ### Corrigido

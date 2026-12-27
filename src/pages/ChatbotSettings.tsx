@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -64,7 +65,9 @@ export default function ChatbotSettings() {
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, TestResult | null>>({});
   const [intents, setIntents] = useState<ChatbotIntent[]>([]);
-  const [activeTab, setActiveTab] = useState("settings");
+  // ?tab=ai-providers abre direto os provedores (link "Configurar IA" das outras telas)
+  const [params] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(params.get("tab") || "settings");
   const [settings, setSettings] = useState<ChatbotSettingsData>({
     is_active: false,
     default_confidence_threshold: 0.7,

@@ -605,7 +605,7 @@ module.exports = [
         login: 'admin',
         inicio: '/sst/indicadores',
         passos: [
-            { legenda: 'Em Indicadores e IA você acompanha os números de cada empresa atendida, ou de todas juntas, no período escolhido.', foto: true,
+            { legenda: 'Em Indicadores você acompanha os números de cada empresa atendida, ou de todas juntas, no período escolhido.', foto: true,
                 acao: (h) => h.mostrar('aside a[href="/sst/indicadores"]') },
             { legenda: 'Exames em dia, exames vencendo, absenteísmo, acidentes, ASO, certificados, EPI e plano de ação, com os gráficos mês a mês.', foto: true,
                 acao: async (h) => {
@@ -614,16 +614,13 @@ module.exports = [
                 } },
             { legenda: 'Em Saúde da população: idade e sexo, resultado dos ASO, exames alterados e afastamentos por grupo de doença da CID, sem nomes.', foto: true,
                 acao: (h) => h.clicar(h.page.getByRole('tab', { name: 'Saúde da população' }), 1500) },
-            { legenda: 'O assistente de IA sugere os exames do cargo, escreve o rascunho do PCMSO, aponta riscos numa foto, lê atestados e resume a situação. Tudo é sugestão para conferir.', foto: true,
+            { legenda: 'O Resumo para a diretoria usa a IA que a empresa já cadastrou em Chatbot, Provedores de IA. A janela mostra qual IA responde e, se faltar, leva para configurar.', foto: true,
+                acao: (h) => h.clicar(h.page.getByRole('button', { name: 'Resumo para a diretoria' }), 1800) },
+            { legenda: 'No Histórico da IA fica cada uso feito nas telas do SST, com quem pediu. Aqui, os riscos que a IA viu na foto da usinagem.', foto: true,
                 acao: async (h) => {
-                    await h.clicar(h.page.getByRole('tab', { name: 'Assistente de IA' }), 800);
-                    await h.clicar(h.page.getByRole('combobox', { name: 'Cargo' }), 600);
-                    await h.clicar(h.page.locator('[role=option]').filter({ hasText: 'Torneiro' }).first(), 800);
-                } },
-            { legenda: 'No Histórico da IA fica cada uso, com quem pediu. Aqui, os riscos que a IA viu na foto da usinagem, já na matriz de risco da empresa.', foto: true,
-                acao: async (h) => {
-                    await h.clicar(h.page.getByRole('tab', { name: 'Histórico da IA' }), 1200);
-                    await h.clicar(h.page.locator('main tr').filter({ hasText: 'Foto do setor' }).first(), 1500);
+                    await h.tecla('Escape', 600);
+                    await h.clicar(h.page.getByRole('button', { name: 'Histórico da IA' }), 1200);
+                    await h.clicar(h.page.locator('[role=dialog] tr').filter({ hasText: 'Foto do setor' }).first(), 1500);
                 } },
         ],
     },

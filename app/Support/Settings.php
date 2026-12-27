@@ -48,6 +48,8 @@ class Settings
         'welcome_whatsapp_text' => ['text', ''],  // vazio = texto padrão (WelcomeMessage::WHATSAPP_TEXT)
         'welcome_email_subject' => ['string', ''],
         'welcome_email_text' => ['text', ''],
+        // IA da Segurança do Trabalho oferecida no sistema (desligada: some de todas as empresas)
+        'sst_ai_enabled' => ['bool', true],
     ];
 
     private const CACHE = 'omniflow.system_settings';
