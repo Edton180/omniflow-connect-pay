@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.157.0] - 2026-12-27
+## [12.158.0] - 2026-12-27
 
 ### Corrigido
 - **Pessoa em mais de uma empresa:** o acesso aos dados vale só para a empresa ativa (a escolhida em Trocar de empresa). Antes, quem trabalhava em duas empresas conseguia ler e mudar dados das duas ao mesmo tempo, e o papel de uma (ex.: administrador) valia na outra. O administrador do sistema continua vendo todas.
