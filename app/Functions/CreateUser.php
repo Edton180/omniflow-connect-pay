@@ -59,7 +59,8 @@ class CreateUser extends ServerFunction
             if (! $tenant) {
                 $this->fail('Empresa não encontrada.');
             }
-            $limit = (int) ($tenant->max_users ?? 0);
+            // A empresa do dono do sistema não tem limite de usuários
+            $limit = \App\Support\MasterTenant::is((string) $tenantId) ? 0 : (int) ($tenant->max_users ?? 0);
             if ($limit > 0 && DB::table('profiles')->where('tenant_id', $tenantId)->count() >= $limit) {
                 $this->fail("Limite de {$limit} usuários do plano atingido.");
             }

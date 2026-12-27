@@ -16,6 +16,20 @@ Os tickets de todas as empresas, com contato, empresa, canal e situação. Busqu
 
 ![Todos os atendimentos](midia/super-admin/visao-de-todas-as-empresas-1.jpg)
 
+## Dar suporte numa conversa de outra empresa
+
+Clique num atendimento da lista, ou em **Atendimentos** escolha a empresa no seletor ao lado do título. Você lê a conversa inteira e pode responder para testar ou ajudar.
+
+Na conversa de outra empresa aparece **Modo suporte** ao lado da caixa de mensagem. Nesse modo a sua resposta:
+
+- não assume a conversa (o atendente continua o mesmo, e a conversa sem atendente continua na fila);
+- não manda a saudação de quem assumiu;
+- sai sem a sua assinatura, mesmo que a empresa obrigue assinatura.
+
+Assim o cliente e a equipe da empresa não veem que o suporte entrou. Para falar só com a equipe, use **Nota interna**.
+
+![Modo suporte na conversa de outra empresa](midia/super-admin/visao-de-todas-as-empresas-4.jpg)
+
 ## Todos os Canais
 
 As conexões de todas as empresas, com o total, quantas estão conectadas e por tipo. Filtre por tipo, situação e empresa. **Desativar** e **Ativar** ligam ou desligam um canal.

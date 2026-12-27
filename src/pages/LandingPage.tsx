@@ -191,19 +191,29 @@ const Index = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const [settings, setSettings] = useState<any>(null);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [allowSignups, setAllowSignups] = useState(true);
+
+  // "Ver site" do editor abre /?ver=site: mostra a página mesmo logado
+  const verSite = new URLSearchParams(window.location.search).has("ver");
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && user && !verSite) {
       if (!profile) {
         navigate('/setup');
       } else {
         navigate('/dashboard');
       }
     }
-  }, [user, profile, loading, navigate]);
+  }, [user, profile, loading, navigate, verSite]);
 
   useEffect(() => {
     fetchSettings();
+    // Planos ativos (seção Planos) e se o cadastro de novas empresas está aberto
+    db.functions.invoke("public-plans").then(({ data }) => setPlans(data?.plans || [])).catch(() => setPlans([]));
+    db.functions.invoke("app-settings").then(({ data }) => {
+      if (data?.success) setAllowSignups(data.allow_signups !== false);
+    }).catch(() => {});
   }, []);
 
   // Aplicar favicon e meta tags dinamicamente
@@ -304,22 +314,69 @@ const Index = () => {
   const Feature2Icon = getIcon(settings.feature_2_icon);
   const Feature3Icon = getIcon(settings.feature_3_icon);
   const Feature4Icon = getIcon(settings.feature_4_icon || 'Bot');
+  // Rodapé: só aparecem os links com endereço (link sem destino parecia botão quebrado)
+  const has = (url?: string | null) => Boolean(url && url.trim() && url.trim() !== '#');
+  const pick = (items: { url?: string | null; text?: string | null }[]) =>
+    items.filter((l) => has(l.url) && l.text).map((l) => ({ url: String(l.url).trim(), text: String(l.text) }));
+  const socials = [
+    { url: settings.social_twitter_url, label: 'X (Twitter)', icon: <svg className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24"><path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z"/></svg> },
+    { url: settings.social_github_url, label: 'GitHub', icon: <svg className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg> },
+    { url: settings.social_linkedin_url, label: 'LinkedIn', icon: <svg className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg> },
+  ].filter((sl) => has(sl.url));
+  const usefulLinks = pick([1, 2, 3, 4].map((n) => ({ url: settings[`footer_link_${n}_url`], text: settings[`footer_link_${n}_text`] })));
+  const supportLinks = [
+    ...pick([
+      { url: settings.support_help_url, text: t('landing.footer.helpCenter') },
+      { url: settings.support_docs_url, text: t('landing.footer.documentation') },
+    ]),
+    // Página pública de status do sistema: sempre existe
+    { url: has(settings.support_status_url) ? settings.support_status_url : '/status', text: t('landing.footer.systemStatus') },
+    ...pick([{ url: settings.support_contact_url, text: t('landing.footer.contact') }]),
+    { url: '/auth', text: t('landing.nav.login') },
+  ];
+  const legalLinks = pick([
+    { url: settings.legal_terms_url, text: t('landing.footer.termsOfUse') },
+    { url: settings.legal_privacy_url, text: t('landing.footer.privacy') },
+    { url: settings.legal_cookies_url, text: t('landing.footer.cookies') },
+  ]);
   const hasTestimonials = Boolean(settings.testimonial_1_text || settings.testimonial_2_text || settings.testimonial_3_text);
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
       <ScrollToTop />
-      {/* Language Selector - Fixed Position */}
-      <div className="fixed top-2 right-2 sm:top-4 sm:right-4 z-50">
-        <LanguageSelector variant="outline" />
-      </div>
+      {/* Topo do site: logo, atalhos das seções, idioma e o acesso ao sistema */}
+      <header className="sticky top-0 z-50 border-b bg-background/85 backdrop-blur-md">
+        <nav className="container mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 px-4 sm:px-6 lg:px-8" aria-label="Site">
+          <a href="/" className="flex shrink-0 items-center gap-2" aria-label={settings.hero_title || "OmniFlow"}>
+            <img src={settings.logo_url || omniflowLogo} alt="" className="h-8 sm:h-9 w-auto" />
+            <span className="hidden sm:inline font-bold">{settings.hero_title || "OmniFlow"}</span>
+          </a>
+          <div className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
+            <a href="#features" className="hover:text-primary transition-colors">{t('landing.nav.features')}</a>
+            {plans.length > 0 && <a href="#planos" className="hover:text-primary transition-colors">{t('landing.nav.plans')}</a>}
+          </div>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <LanguageSelector variant="ghost" />
+            {user ? (
+              <Button size="sm" onClick={() => navigate('/dashboard')}>{t('landing.nav.dashboard')}</Button>
+            ) : (
+              <>
+                <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>{t('landing.nav.login')}</Button>
+                {allowSignups && (
+                  <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/signup')}>{t('landing.nav.signup')}</Button>
+                )}
+              </>
+            )}
+          </div>
+        </nav>
+      </header>
 
       {/* Hero Section - Image first */}
       <section className="relative overflow-hidden gradient-hero">
         <div className="absolute inset-0 bg-grid-white/5 bg-size-[20px_20px] sm:bg-size-[40px_40px]" />
         <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent" />
         
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-24 lg:py-32 relative">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 md:py-20 lg:py-24 relative">
           <div className="max-w-6xl mx-auto">
             <div className="grid gap-6 sm:gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center animate-fade-in">
               <div className="space-y-4 sm:space-y-6 md:space-y-8 text-center lg:text-left">
@@ -395,8 +452,8 @@ const Index = () => {
                           </div>
                           <div className="space-y-3 sm:space-y-4">
                             <div>
-                              <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] opacity-80">Workspace visual</p>
-                              <h3 className="mt-1 sm:mt-2 text-lg sm:text-xl md:text-2xl font-bold leading-tight text-balance">Um hero com imagem dominante e visual de produto real.</h3>
+                              <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] opacity-80">{t('landing.heroCardKicker')}</p>
+                              <h3 className="mt-1 sm:mt-2 text-lg sm:text-xl md:text-2xl font-bold leading-tight text-balance">{t('landing.heroCardTitle')}</h3>
                             </div>
                             <div className="grid grid-cols-2 gap-2 sm:gap-3">
                               <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
@@ -459,7 +516,7 @@ const Index = () => {
           {/* Direct Chat Floating Button — large, stable, visible on all devices */}
           {(settings.support_chat_mode === 'direct' || settings.support_chat_mode === 'both' || !settings.support_chat_mode) && (
             <a
-              href="/internal-chat?context=support"
+              href={user ? "/internal-chat?context=support" : "/auth"}
               className="fixed bottom-6 right-6 z-9998 flex items-center justify-center group"
               title="Chat com Suporte"
             >
@@ -485,7 +542,7 @@ const Index = () => {
       </section>
 
       {/* Features Section - Responsive */}
-      <section id="features" className="py-12 sm:py-16 md:py-24 relative">
+      <section id="features" className="py-12 sm:py-16 md:py-24 relative scroll-mt-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12 md:mb-16 animate-fade-in">
             <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{t('landing.features')}</Badge>
@@ -740,6 +797,42 @@ const Index = () => {
         </div>
       </section>}
 
+      {/* Planos ativos do sistema (Planos e preços do super admin) */}
+      {plans.length > 0 && (
+        <section id="planos" className="py-12 sm:py-16 md:py-24 scroll-mt-16">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-8 sm:mb-12 max-w-2xl mx-auto">
+              <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{t('landing.nav.plans')}</Badge>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3">{settings.pricing_title || t('landing.pricingTitle')}</h2>
+              {settings.pricing_subtitle && <p className="text-muted-foreground text-base sm:text-lg">{settings.pricing_subtitle}</p>}
+            </div>
+            <div className="flex flex-wrap justify-center gap-4 sm:gap-6 max-w-6xl mx-auto">
+              {plans.map((plan) => (
+                <Card key={plan.id} className="flex w-full flex-col sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]">
+                  <CardContent className="flex flex-1 flex-col gap-4 p-6">
+                    <div>
+                      <h3 className="text-xl font-bold">{plan.name}</h3>
+                      {plan.description && <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>}
+                    </div>
+                    <p className="text-3xl font-bold">
+                      {Number(plan.price || 0).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}
+                      <span className="text-base font-normal text-muted-foreground">{plan.billing_period === "yearly" ? t('landing.pricingYear') : t('landing.pricingMonth')}</span>
+                    </p>
+                    <ul className="space-y-2 text-sm">
+                      <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_users ? `${plan.max_users} ${t('landing.pricingUsers')}` : t('landing.pricingUsersUnlimited')}</li>
+                      <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_tickets ? `${Number(plan.max_tickets).toLocaleString("pt-BR")} ${t('landing.pricingTickets')}` : t('landing.pricingTicketsUnlimited')}</li>
+                    </ul>
+                    <Button className="mt-auto w-full" onClick={() => navigate(allowSignups ? `/signup?plano=${plan.id}` : '/auth')}>
+                      {t('landing.pricingChoose')}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* CTA Section - Responsive */}
       <section className="py-12 sm:py-16 md:py-24 relative overflow-hidden bg-linear-to-br from-primary/10 via-secondary/5 to-accent/10">
         <div className="absolute inset-0 bg-grid-white/5 bg-size-[20px_20px] sm:bg-size-[40px_40px]" />
@@ -813,115 +906,37 @@ const Index = () => {
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                 {settings.footer_company_description}
               </p>
-              <div className="flex gap-2 sm:gap-3 pt-2">
-                <a 
-                  href={settings.social_twitter_url || '#'} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className={settings.social_twitter_url && settings.social_twitter_url !== '#' ? '' : 'pointer-events-none opacity-50'}
-                >
-                  <Button size="icon" variant="outline" className="rounded-full hover-scale h-9 w-9 sm:h-10 sm:w-10">
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z"/></svg>
-                  </Button>
-                </a>
-                <a 
-                  href={settings.social_github_url || '#'} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className={settings.social_github_url && settings.social_github_url !== '#' ? '' : 'pointer-events-none opacity-50'}
-                >
-                  <Button size="icon" variant="outline" className="rounded-full hover-scale h-9 w-9 sm:h-10 sm:w-10">
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                  </Button>
-                </a>
-                <a 
-                  href={settings.social_linkedin_url || '#'} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className={settings.social_linkedin_url && settings.social_linkedin_url !== '#' ? '' : 'pointer-events-none opacity-50'}
-                >
-                  <Button size="icon" variant="outline" className="rounded-full hover-scale h-9 w-9 sm:h-10 sm:w-10">
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
-                  </Button>
-                </a>
-              </div>
+              {socials.length > 0 && (
+                <div className="flex gap-2 sm:gap-3 pt-2">
+                  {socials.map((sl) => (
+                    <a key={sl.label} href={sl.url} target="_blank" rel="noopener noreferrer" aria-label={sl.label}
+                      className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border hover-scale hover:text-primary">
+                      {sl.icon}
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Links Úteis */}
-            <div>
-              <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{t('landing.footer.usefulLinks')}</h3>
-              <ul className="space-y-2 sm:space-y-3">
-                <li>
-                  <a 
-                    href={settings.footer_link_1_url || '#'} 
-                    className={`text-sm sm:text-base text-muted-foreground hover:text-primary transition-colors ${!settings.footer_link_1_url || settings.footer_link_1_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {settings.footer_link_1_text}
-                  </a>
-                </li>
-                <li>
-                  <a 
-                    href={settings.footer_link_2_url || '#'} 
-                    className={`text-sm sm:text-base text-muted-foreground hover:text-primary transition-colors ${!settings.footer_link_2_url || settings.footer_link_2_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {settings.footer_link_2_text}
-                  </a>
-                </li>
-                <li>
-                  <a 
-                    href={settings.footer_link_3_url || '#'} 
-                    className={`text-sm sm:text-base text-muted-foreground hover:text-primary transition-colors ${!settings.footer_link_3_url || settings.footer_link_3_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {settings.footer_link_3_text}
-                  </a>
-                </li>
-                <li>
-                  <a 
-                    href={settings.footer_link_4_url || '#'} 
-                    className={`text-sm sm:text-base text-muted-foreground hover:text-primary transition-colors ${!settings.footer_link_4_url || settings.footer_link_4_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {settings.footer_link_4_text}
-                  </a>
-                </li>
-              </ul>
-            </div>
+            {/* Links Úteis (só os que têm endereço) */}
+            {usefulLinks.length > 0 && (
+              <div>
+                <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{t('landing.footer.usefulLinks')}</h3>
+                <ul className="space-y-2 sm:space-y-3">
+                  {usefulLinks.map((l) => (
+                    <li key={l.url + l.text}><a href={l.url} className="text-sm sm:text-base text-muted-foreground hover:text-primary transition-colors">{l.text}</a></li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Suporte */}
             <div>
               <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{t('landing.footer.support')}</h3>
               <ul className="space-y-2 sm:space-y-3 text-muted-foreground">
-                <li>
-                  <a 
-                    href={settings.support_help_url || '#'} 
-                    className={`text-sm sm:text-base hover:text-primary transition-colors ${!settings.support_help_url || settings.support_help_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {t('landing.footer.helpCenter')}
-                  </a>
-                </li>
-                <li>
-                  <a 
-                    href={settings.support_docs_url || '#'} 
-                    className={`text-sm sm:text-base hover:text-primary transition-colors ${!settings.support_docs_url || settings.support_docs_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {t('landing.footer.documentation')}
-                  </a>
-                </li>
-                <li>
-                  <a 
-                    href={settings.support_status_url || '#'} 
-                    className={`text-sm sm:text-base hover:text-primary transition-colors ${!settings.support_status_url || settings.support_status_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {t('landing.footer.systemStatus')}
-                  </a>
-                </li>
-                <li>
-                  <a 
-                    href={settings.support_contact_url || '#'} 
-                    className={`text-sm sm:text-base hover:text-primary transition-colors ${!settings.support_contact_url || settings.support_contact_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    {t('landing.footer.contact')}
-                  </a>
-                </li>
+                {supportLinks.map((l) => (
+                  <li key={l.text}><a href={l.url} className="text-sm sm:text-base hover:text-primary transition-colors">{l.text}</a></li>
+                ))}
               </ul>
             </div>
           </div>
@@ -929,29 +944,16 @@ const Index = () => {
           {/* Bottom Bar - Responsive */}
           <div className="border-t mt-8 sm:mt-10 md:mt-12 pt-6 sm:pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs sm:text-sm text-muted-foreground">
             <div className="text-center sm:text-left space-y-1">
-              <p>{settings.footer_text}</p>
+              <p>{String(settings.footer_text || "").replace(/©\s*\d{4}/, `© ${new Date().getFullYear()}`)}</p>
               <AuthorCredit />
             </div>
-            <div className="flex flex-wrap justify-center gap-4 sm:gap-6">
-              <a 
-                href={settings.legal_terms_url || '#'} 
-                className={`hover:text-primary transition-colors ${!settings.legal_terms_url || settings.legal_terms_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-              >
-                {t('landing.footer.termsOfUse')}
-              </a>
-              <a 
-                href={settings.legal_privacy_url || '#'} 
-                className={`hover:text-primary transition-colors ${!settings.legal_privacy_url || settings.legal_privacy_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-              >
-                {t('landing.footer.privacy')}
-              </a>
-              <a 
-                href={settings.legal_cookies_url || '#'} 
-                className={`hover:text-primary transition-colors ${!settings.legal_cookies_url || settings.legal_cookies_url === '#' ? 'pointer-events-none opacity-50' : ''}`}
-              >
-                {t('landing.footer.cookies')}
-              </a>
-            </div>
+            {legalLinks.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-4 sm:gap-6">
+                {legalLinks.map((l) => (
+                  <a key={l.text} href={l.url} className="hover:text-primary transition-colors">{l.text}</a>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </footer>

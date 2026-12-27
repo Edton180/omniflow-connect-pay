@@ -21,7 +21,15 @@ A página inicial da plataforma (o site de vendas) é editada aqui, com a prévi
 - **Links**: redes sociais, central de ajuda, termos de uso e política de privacidade.
 - **Estilo**: as cores. **SEO**: a descrição para o Google, o favicon e a imagem de compartilhamento.
 
-Clique em **Salvar** e em **Ver Site** para conferir.
+Clique em **Salvar** e em **Ver Site** para conferir. O site abre numa aba nova mesmo com você logado no sistema.
+
+## O que o visitante vê no site
+
+- **Barra no topo**: a logo, o atalho **Recursos** (e **Planos**, quando há planos ativos), o idioma e os botões **Entrar** (login do sistema, para você, sua equipe e os clientes) e **Criar conta**. Quem já está logado vê **Ir para o painel**.
+- **Planos**: os planos ativos de Planos e preços aparecem sozinhos, com preço, usuários e atendimentos. **Escolher Plano** abre o cadastro com o plano já marcado.
+- **Rodapé**: só aparecem os links que você preencheu na aba **Links**. **Status do Sistema** (página /status) e **Entrar** aparecem sempre.
+
+![Topo do site com Entrar e Criar conta](midia/super-admin/site-e-temas-4.jpg)
 
 ![Editor da landing page](midia/super-admin/site-e-temas-1.jpg)
 
