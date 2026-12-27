@@ -216,7 +216,8 @@ class AuthController extends Controller
         if (DB::table('tenants')->where('slug', $slug)->exists()) {
             $slug .= '-'.Str::lower(Str::random(4));
         }
-        $planId = ! empty($data['plan_id']) && DB::table('plans')->where('id', $data['plan_id'])->where('is_active', true)->whereNull('tenant_id')->exists() ? $data['plan_id'] : null;
+        $planId = ! empty($data['plan_id']) && DB::table('plans')->where('id', $data['plan_id'])->where('is_active', true)->whereNull('tenant_id')
+            ->where(fn ($q) => $q->whereNull('features->custom')->orWhere('features->custom', false))->exists() ? $data['plan_id'] : null;
         $plan = $planId ? DB::table('plans')->where('id', $planId)->first(['max_users', 'max_tickets']) : null;
         $digits = fn ($v) => ($v = preg_replace('/\D/', '', (string) $v)) !== '' ? $v : null;
         $tenant = array_filter([

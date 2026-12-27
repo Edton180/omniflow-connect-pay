@@ -50,6 +50,9 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
   const [modules, setModules] = useState<Record<string, boolean>>({});
   // Inativo: some do site e do Criar conta, mas quem já assina continua no plano
   const [active, setActive] = useState(true);
+  // Sob consulta: o site mostra "Sob consulta" e o botão de contato; o Criar conta não oferece o plano
+  const [custom, setCustom] = useState(false);
+  const [contactUrl, setContactUrl] = useState("");
 
   useEffect(() => {
     if (plan) {
@@ -67,6 +70,8 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
       });
       setModules(plan.features?.modules || {});
       setActive(plan.is_active !== false);
+      setCustom(!!plan.features?.custom);
+      setContactUrl(plan.features?.contact_url || "");
     } else {
       setFormData({
         name: "",
@@ -82,11 +87,13 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
       });
       setModules({});
       setActive(true);
+      setCustom(false);
+      setContactUrl("");
     }
   }, [plan]);
 
   const handleSave = async () => {
-    if (!formData.name.trim() || !formData.price) {
+    if (!formData.name.trim() || (!formData.price && !custom)) {
       toast({
         title: t('common.error'),
         description: t('plans.nameAndPriceRequired'),
@@ -100,11 +107,12 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
       const planData = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
-        price: parseFloat(formData.price),
+        price: formData.price ? parseFloat(formData.price) : 0,
         billing_period: formData.billing_period,
         max_users: formData.max_users ? parseInt(formData.max_users) : null,
         max_tickets: formData.max_tickets ? parseInt(formData.max_tickets) : null,
         features: {
+          ...(custom ? { custom: true, contact_url: contactUrl.trim() || null } : {}),
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
           // Espaço para documentos de Segurança do Trabalho (laudos, fotos, atestados); vazio = sem limite
           sst_storage_mb: formData.sst_storage_mb ? parseInt(formData.sst_storage_mb) : null,
@@ -156,7 +164,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{plan ? t('plans.editPlan') : t('plans.newPlan')}</DialogTitle>
           <DialogDescription>
@@ -172,6 +180,22 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
             </div>
             <Switch id="plan-active" checked={active} onCheckedChange={setActive} />
           </div>
+          <div className="space-y-3 rounded-lg border p-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="plan-custom">Sob consulta (plano personalizado)</Label>
+                <p className="text-xs text-muted-foreground">O site mostra "Sob consulta" e um botão de contato no lugar do preço. Não aparece no cadastro: você coloca a empresa neste plano em Empresas e lança as faturas com o valor combinado.</p>
+              </div>
+              <Switch id="plan-custom" checked={custom} onCheckedChange={setCustom} />
+            </div>
+            {custom && (
+              <div className="space-y-2">
+                <Label htmlFor="plan-contact">Link do botão de contato</Label>
+                <Input id="plan-contact" value={contactUrl} onChange={(e) => setContactUrl(e.target.value)} placeholder="https://wa.me/5511999999999" />
+                <p className="text-xs text-muted-foreground">Vazio usa o link de Contato do rodapé do site.</p>
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>{t('plans.name')} *</Label>
@@ -182,7 +206,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
               />
             </div>
             <div className="space-y-2">
-              <Label>{t('plans.price')} (R$) *</Label>
+              <Label>{t('plans.price')} *</Label>
               <Input
                 type="number"
                 step="0.01"

@@ -38,7 +38,7 @@ export const LANDING_TEXTS: { group: string; keys: { key: string; label: string 
     { key: "modulesBadge", label: "Funções: selo" }, { key: "modulesTitle", label: "Funções: título" }, { key: "modulesSubtitle", label: "Funções: subtítulo" },
     { key: "whyChoose", label: "Benefícios: selo" }, { key: "whyChooseExcellence", label: "Benefícios: título" }, { key: "excellenceService", label: "Benefícios: destaque do título" },
     { key: "testimonials", label: "Depoimentos: selo" }, { key: "testimonialsTitle", label: "Depoimentos: título" }, { key: "testimonialsTitleHighlight", label: "Depoimentos: destaque" },
-    { key: "pricingChoose", label: "Planos: botão" },
+    { key: "pricingChoose", label: "Planos: botão" }, { key: "pricingCustom", label: "Planos: preço do plano sob consulta" }, { key: "pricingContact", label: "Planos: botão do plano sob consulta" },
     { key: "faqBadge", label: "Perguntas: selo" }, { key: "faqTitle", label: "Perguntas: título" },
   ] },
   { group: "Chamada final", keys: [

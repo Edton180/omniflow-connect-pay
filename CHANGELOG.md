@@ -2,6 +2,16 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.176.0] - 2026-12-27
+
+### Adicionado
+- **Plano Personalizado, sob consulta:** o sistema já traz o plano Personalizado. No site ele mostra "Sob consulta" e o
+  botão "Fale com a gente" (link de contato do plano ou o Contato do rodapé) e não aparece no Criar conta. Qualquer
+  plano pode virar sob consulta pela chave nova ao editar. Os textos do preço e do botão são editáveis no Editor do site.
+
+### Corrigido
+- **Janela de editar plano:** cabia só em parte na tela; agora rola. O campo de preço mostrava "(R$)" duas vezes.
+
 ## [12.175.0] - 2026-12-27
 
 ### Adicionado
