@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\TwoFactorController;
 use App\Models\User;
 use App\Support\Accounts;
 use App\Support\Audit;
+use App\Support\PlatformTeam;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,10 +49,14 @@ class CreateUser extends ServerFunction
         if ($data['role'] === 'super_admin') {
             $this->requireSuperAdmin($viewer);
         }
-        if (! $viewer->isSuperAdmin) {
+        if (! $viewer->canPlatform('empresas')) {
             if (! $tenantId) {
                 $this->fail('Informe a empresa do usuário.');
             }
+            $this->requireAdmin($viewer, $tenantId);
+        }
+        // Equipe da Empresa Master: só quem administra a Empresa Master cadastra nela
+        if ($tenantId && \App\Support\MasterTenant::is((string) $tenantId)) {
             $this->requireAdmin($viewer, $tenantId);
         }
         if ($tenantId) {
@@ -182,11 +187,16 @@ class CreateUser extends ServerFunction
             $this->fail('Para alterar o próprio e-mail ou senha, use a tela Perfil (pede a senha atual).', 403);
         }
         $roles = DB::table('user_roles')->where('user_id', $userId)->get(['role', 'tenant_id']);
-        if ($roles->contains(fn ($r) => $r->role === 'super_admin')) {
+        if ($roles->contains(fn ($r) => $r->role === 'super_admin' || PlatformTeam::isRole($r->role))) {
             $this->fail('Somente o administrador do sistema altera esta conta.', 403);
         }
         $tenants = $roles->pluck('tenant_id')->push(DB::table('profiles')->where('id', $userId)->value('tenant_id'))
             ->filter()->unique()->values()->all();
+        // Equipe da plataforma com a área Empresas: cuida dos usuários das empresas clientes (a Empresa Master, não)
+        $master = \App\Support\MasterTenant::id();
+        if ($viewer->canPlatform('empresas') && ! in_array($master, $tenants, true)) {
+            return;
+        }
         if (! $tenants || array_diff($tenants, $viewer->adminTenantIds)) {
             $this->fail('Apenas administradores da empresa do usuário podem fazer isso.', 403);
         }

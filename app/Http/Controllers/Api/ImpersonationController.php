@@ -10,6 +10,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\AuthUser;
+use App\Support\MasterTenant;
+use App\Support\PlatformTeam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,8 +38,8 @@ class ImpersonationController extends Controller
         if ($request->session()->has(self::KEY)) {
             return DataController::error('Volte ao super admin antes de entrar em outra conta.', 409, 'already_impersonating');
         }
-        if (! self::isSuperAdmin((string) $admin->id)) {
-            return DataController::error('Só o super admin pode entrar como outro usuário.', 403, 'forbidden');
+        if (! self::canEnter((string) $admin->id)) {
+            return DataController::error('Só o super admin (ou quem ele liberou para o suporte) pode entrar como outro usuário.', 403, 'forbidden');
         }
 
         $targetId = $data['user_id'] ?? self::tenantUser($data['tenant_id']);
@@ -50,6 +52,10 @@ class ImpersonationController extends Controller
         }
         if ((string) $target->id === (string) $admin->id || self::isSuperAdmin((string) $target->id)) {
             return DataController::error('Não é possível entrar como outro super admin.', 422, 'invalid_target');
+        }
+        // Equipe do suporte: só nas empresas clientes, nunca na conta de outra pessoa da Empresa Master
+        if (! self::isSuperAdmin((string) $admin->id) && self::inMaster((string) $target->id)) {
+            return DataController::error('Só o super admin entra na conta de quem é da Empresa Master.', 403, 'forbidden');
         }
         if (! $target->is_active) {
             return DataController::error('Este usuário está desativado. Ative-o antes de entrar como ele.', 422, 'user_banned');
@@ -75,7 +81,7 @@ class ImpersonationController extends Controller
         $targetId = (string) Auth::id();
         $request->session()->forget(self::KEY);
         // O super admin foi desativado ou perdeu o papel enquanto isso: encerra tudo
-        if (! $admin || ! $admin->is_active || ! self::isSuperAdmin((string) $admin->id)) {
+        if (! $admin || ! $admin->is_active || ! self::canEnter((string) $admin->id)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -106,6 +112,21 @@ class ImpersonationController extends Controller
     private static function isSuperAdmin(string $userId): bool
     {
         return DB::table('user_roles')->where('user_id', $userId)->where('role', 'super_admin')->exists();
+    }
+
+    /** Super admin ou pessoa da Empresa Master com a área Suporte às empresas. */
+    private static function canEnter(string $userId): bool
+    {
+        return self::isSuperAdmin($userId) || DB::table('user_roles')->where('user_id', $userId)
+            ->where('role', PlatformTeam::role('suporte'))->where('tenant_id', MasterTenant::id())->exists();
+    }
+
+    private static function inMaster(string $userId): bool
+    {
+        $master = MasterTenant::id();
+
+        return $master !== null && (DB::table('profiles')->where('id', $userId)->where('tenant_id', $master)->exists()
+            || DB::table('user_roles')->where('user_id', $userId)->where('tenant_id', $master)->exists());
     }
 
     /** Usuário de entrada da empresa: o administrador mais antigo; sem ele, o usuário ativo mais antigo. */

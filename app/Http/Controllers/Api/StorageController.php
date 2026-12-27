@@ -225,7 +225,7 @@ class StorageController extends Controller
      */
     private function authorizePath(Viewer $viewer, string $bucket, string $path): void
     {
-        if ($viewer->isSuperAdmin) {
+        if ($viewer->isSuperAdmin || ($bucket === 'branding' && $viewer->canPlatform('site'))) {
             return;
         }
         if ($bucket === 'branding') {
@@ -247,7 +247,8 @@ class StorageController extends Controller
      */
     private function authorizeOwnedPath(Viewer $viewer, string $path): void
     {
-        if ($viewer->isSuperAdmin) {
+        // Pastas comuns (logo do sistema, site): também quem tem a área Aparência e site
+        if ($viewer->isSuperAdmin || $viewer->canPlatform('site')) {
             return;
         }
         $owned = array_merge([$viewer->id], $viewer->tenantIds);

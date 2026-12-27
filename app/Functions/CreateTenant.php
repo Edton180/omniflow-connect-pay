@@ -25,7 +25,7 @@ class CreateTenant extends ServerFunction
 {
     public function handle(Request $request, Viewer $viewer): array|Response
     {
-        $this->requireSuperAdmin($viewer);
+        $this->requirePlatform($viewer, 'empresas');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
             'slug' => ['nullable', 'string', 'max:190'],
