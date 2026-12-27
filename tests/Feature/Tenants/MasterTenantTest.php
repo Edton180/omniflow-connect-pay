@@ -95,4 +95,21 @@ class MasterTenantTest extends TestCase
         Store::system()->insert('messages', ['ticket_id' => $ticket['id'], 'sender_id' => $agent, 'content' => 'Olá', 'is_from_contact' => false, 'status' => 'sent']);
         $this->assertSame($agent, DB::table('tickets')->where('id', $ticket['id'])->value('assigned_to'));
     }
+
+    public function test_limite_de_canais_da_empresa_vale_antes_do_plano(): void
+    {
+        $loja = Schema::newId();
+        $plan = Schema::newId();
+        DB::table('plans')->insert(['id' => $plan, 'name' => 'P', 'price' => 1, 'currency' => 'BRL', 'billing_period' => 'monthly', 'features' => json_encode(['num_connections' => 5]), 'is_active' => true]);
+        DB::table('tenants')->insert(['id' => $loja, 'name' => 'Loja', 'slug' => 'loja', 'is_active' => true, 'plan_id' => $plan, 'max_connections' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $admin = $this->user('adm@loja.dev', $loja, 'tenant_admin');
+        $viewer = new Viewer;
+        $viewer->id = $admin;
+        $viewer->tenantIds = [$loja];
+        $viewer->adminTenantIds = [$loja];
+        $db = Store::as($viewer);
+        $db->insert('channels', ['tenant_id' => $loja, 'name' => 'Um', 'type' => 'telegram', 'status' => 'inactive', 'config' => []]);
+        $this->expectExceptionMessage('Limite de 1 canais');
+        $db->insert('channels', ['tenant_id' => $loja, 'name' => 'Dois', 'type' => 'telegram', 'status' => 'inactive', 'config' => []]);
+    }
 }

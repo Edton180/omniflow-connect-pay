@@ -80,9 +80,58 @@ class PartnerWallet
             if ($fee > 0) {
                 self::move($partner->id, 'fee', -$fee, "Taxa da plataforma ({$partner->partner_fee_percent}%) · {$client}", $invoice->id);
             }
+        } else {
+            self::recordSplitFee($invoice);
         }
 
         return false;
+    }
+
+    /**
+     * Divisão automática: o gateway já separou a parte do parceiro; a parte da plataforma (taxa do
+     * parceiro na hora do pagamento) fica anotada na fatura para os ganhos da revenda.
+     */
+    private static function recordSplitFee(object $invoice): void
+    {
+        $parentId = DB::table('tenants')->where('id', $invoice->tenant_id)->value('parent_tenant_id');
+        $parent = $parentId ? DB::table('tenants')->where('id', $parentId)->first(['partner_payout_mode', 'partner_fee_percent']) : null;
+        if (! $parent || ($parent->partner_payout_mode ?? null) !== 'split' || (float) $parent->partner_fee_percent <= 0) {
+            return;
+        }
+        $meta = json_decode((string) DB::table('invoices')->where('id', $invoice->id)->value('metadata'), true) ?: [];
+        $meta['partner_id'] = $parentId;
+        $meta['platform_fee'] = round((float) $invoice->amount * (float) $parent->partner_fee_percent / 100, 2);
+        DB::table('invoices')->where('id', $invoice->id)->update(['metadata' => json_encode($meta, JSON_UNESCAPED_UNICODE)]);
+    }
+
+    /**
+     * Ganhos da plataforma com cada parceiro (taxa debitada da carteira + parte da divisão automática).
+     *
+     * @return array<string, array{month: float, total: float}>
+     */
+    public static function earnings(): array
+    {
+        $since = now()->utc()->startOfMonth()->format('Y-m-d H:i:s.u');
+        $out = [];
+        $add = function (string $partner, float $amount, bool $thisMonth) use (&$out) {
+            $out[$partner] ??= ['month' => 0.0, 'total' => 0.0];
+            $out[$partner]['total'] = round($out[$partner]['total'] + $amount, 2);
+            if ($thisMonth) {
+                $out[$partner]['month'] = round($out[$partner]['month'] + $amount, 2);
+            }
+        };
+        foreach (DB::table('partner_wallet_entries')->where('kind', 'fee')->get(['tenant_id', 'amount', 'created_at']) as $e) {
+            $add((string) $e->tenant_id, -(float) $e->amount, (string) $e->created_at >= $since);
+        }
+        // shortcut: lê as faturas pagas com taxa anotada em PHP; com muitas faturas, guardar a taxa numa coluna própria
+        foreach (DB::table('invoices')->where('status', 'paid')->where('metadata', 'like', '%platform_fee%')->get(['metadata', 'paid_at']) as $inv) {
+            $meta = json_decode((string) $inv->metadata, true) ?: [];
+            if (! empty($meta['partner_id']) && isset($meta['platform_fee'])) {
+                $add((string) $meta['partner_id'], (float) $meta['platform_fee'], (string) $inv->paid_at >= $since);
+            }
+        }
+
+        return $out;
     }
 
     /** Ajuste manual do super admin (positivo ou negativo). */

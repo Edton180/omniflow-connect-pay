@@ -256,4 +256,20 @@ class PartnerBillingTest extends TestCase
             $this->assertSame(0.0, (float) DB::table('tenants')->where('id', $this->partner)->value('partner_wallet_balance'));
         }
     }
+
+    public function test_ganhos_da_plataforma_somam_divisao_automatica_e_taxa_da_carteira(): void
+    {
+        $client = $this->tenant('Cliente Split', ['parent_tenant_id' => $this->partner]);
+        DB::table('tenants')->where('id', $this->partner)->update(['partner_payout_mode' => 'split', 'partner_fee_percent' => 10]);
+        $inv = Store::system()->insert('invoices', ['tenant_id' => $client, 'amount' => 200, 'currency' => 'BRL', 'status' => 'pending', 'due_date' => now()->addDays(3)]);
+        app(PaymentManager::class)->markPaid($inv['id'], 'manual');
+        $meta = json_decode((string) DB::table('invoices')->where('id', $inv['id'])->value('metadata'), true);
+        $this->assertSame(20.0, (float) $meta['platform_fee']);
+
+        // taxa já debitada da carteira (modo gateway do parceiro) entra junto
+        DB::table('partner_wallet_entries')->insert(['id' => Schema::newId(), 'tenant_id' => $this->partner, 'kind' => 'fee', 'amount' => -5.5, 'balance_after' => 0, 'description' => 'Taxa', 'created_at' => now()->utc()->format('Y-m-d H:i:s.u')]);
+        $e = \App\Services\Payments\PartnerWallet::earnings()[$this->partner];
+        $this->assertSame(25.5, $e['total']);
+        $this->assertSame(25.5, $e['month']);
+    }
 }
