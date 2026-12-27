@@ -19,7 +19,9 @@ O módulo é **opcional** e vem desligado. O super admin liga no cadastro do pla
 
 ## Painel SST
 
-Mostra quantas empresas, funcionários ativos, afastados e profissionais você tem e, em **Pendências de cadastro**, o que falta para os próximos passos: empresa sem funcionários, sem médico coordenador do PCMSO ou sem responsável pelos registros ambientais, funcionário sem setor, cargo ou admissão e cargo sem CBO. Clique numa pendência para ir ao cadastro.
+No alto, **Hoje na clínica** mostra os agendados do dia, quem está na fila, em atendimento e já atendido, com atalhos para a **Sala de atendimento** e a **Agenda de exames**. **Saúde da carteira** dá a porcentagem de exames em dia, os vencidos, os que vencem em 30 dias e as vacinas atrasadas; **Acesso rápido** leva a cada área do SST.
+
+Abaixo, o painel mostra quantas empresas, funcionários ativos, afastados e profissionais você tem e, em **Pendências de cadastro**, o que falta para os próximos passos: empresa sem funcionários, sem médico coordenador do PCMSO ou sem responsável pelos registros ambientais, funcionário sem setor, cargo ou admissão e cargo sem CBO. Clique numa pendência para ir ao cadastro.
 
 ![Painel e pendências](midia/seguranca-do-trabalho/empresas-atendidas-2.jpg)
 
