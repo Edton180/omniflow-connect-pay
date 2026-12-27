@@ -4,7 +4,7 @@ import {
   Zap, Lightbulb, ChevronLeft, ChevronDown, Star, TrendingUp, Building2, Shield, ShieldCheck, ClipboardCheck, Brain,
   Keyboard, Link2, DoorOpen, Bot, Send, FileCode, Webhook, Receipt, Plug,
   BarChart2, Database, Menu, X, ClipboardList, CalendarDays, Target, Package,
-  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap, FileCheck2 } from "lucide-react";
+  HelpCircle, Wallet, Blocks, Layers, Radio, Smartphone, CalendarClock, KeyRound, CloudDownload, ListChecks, BookOpen, Coins, HeartPulse, FormInput, Sparkles, PhoneCall, Wand2, Store, UtensilsCrossed, ChefHat, Bike, GitFork, SlidersHorizontal, HardHat, Stethoscope, Grid3x3, Ambulance, GraduationCap, FileCheck2, Syringe, Building } from "lucide-react";
 import { useCustomActions } from "@/components/integrations/CustomActionsMenu";
 import { NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -179,9 +179,12 @@ const companyGroups: NavGroupDef[] = [
       { titleKey: "navigation.sstCompanies", href: "/sst/empresas", icon: Building2 },
       { titleKey: "navigation.sstEmployees", href: "/sst/funcionarios", icon: HardHat },
       { titleKey: "navigation.sstProfessionals", href: "/sst/profissionais", icon: Stethoscope },
+      { titleKey: "navigation.sstProviders", href: "/sst/credenciados", icon: Building },
       { titleKey: "navigation.sstRiskMatrix", href: "/sst/matriz", icon: Grid3x3 },
       { titleKey: "navigation.sstExams", href: "/sst/exames", icon: Stethoscope },
+      { titleKey: "navigation.sstVaccines", href: "/sst/vacinas", icon: Syringe },
       { titleKey: "navigation.sstExamSchedules", href: "/sst/agenda", icon: CalendarClock },
+      { titleKey: "navigation.sstClinic", href: "/sst/atendimento", icon: HeartPulse },
       { titleKey: "navigation.sstLeaves", href: "/sst/afastamentos", icon: Ambulance },
       { titleKey: "navigation.sstPpe", href: "/sst/epi", icon: HardHat },
       { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap },

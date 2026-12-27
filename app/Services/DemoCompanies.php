@@ -31,7 +31,7 @@ class DemoCompanies
      * Versão dos dados de demonstração. Subir sempre que o DemoSeeder ganhar dados novos: na próxima
      * atualização (db:seed), quem está com a demonstração ligada recebe as empresas recriadas.
      */
-    public const DATA_VERSION = 4;
+    public const DATA_VERSION = 5;
 
     private const VERSION_KEY = 'demo_companies_version';
 

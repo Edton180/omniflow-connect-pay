@@ -127,6 +127,15 @@ class SstAiTest extends TestCase
         $r = $fn(['action' => 'atestado', 'image' => self::PNG])->assertOk()->json('result');
         $this->assertSame(['M545', 3, '2026-12-20', null], [$r['cid'], $r['days'], $r['starts_on'], $r['issued_on']]);
 
+        // Laudo de audiometria: limiares validados e resultado recalculado pela NR-7 (40 dB em 4 kHz = alterado)
+        $answer = ['result' => 'normal', 'findings' => 'Entalhe em 4 kHz.', 'measurements' => ['right' => ['500' => 15, '4000' => 40, '9999' => 10], 'left' => ['500' => 'x']], 'performed_on' => '2026-12-20'];
+        $r = $fn(['action' => 'exam', 'image' => self::PNG, 'exam_name' => 'Audiometria', 'type' => 'audiometria'])->assertOk()->json('result');
+        $this->assertSame(['alterado', 'Entalhe em 4 kHz.', '2026-12-20'], [$r['result'], $r['notes'], $r['performed_on']]);
+        $this->assertEquals(['500' => 15, '4000' => 40], $r['measurements']['right']);
+        $answer = ['result' => 'talvez', 'measurements' => ['cvf' => 4]];
+        $r = $fn(['action' => 'exam', 'image' => self::PNG, 'exam_name' => 'Hemograma'])->assertOk()->json('result');
+        $this->assertSame([null, null], [$r['result'], $r['measurements']]);
+
         // Resumo e PCMSO; resposta fora do formato
         $answer = ['headline' => 'Exames em atraso', 'text' => 'Metade em dia.', 'actions' => ['Agendar audiometria', 3]];
         $r = $fn(['action' => 'summary', 'company_id' => $company])->assertOk()->json('result');
@@ -138,7 +147,7 @@ class SstAiTest extends TestCase
         $this->assertStringContainsString('fora do formato', $fn(['action' => 'pcmso', 'company_id' => $company])->json('error'));
 
         $runs = $fn(['action' => 'history'])->assertOk()->json('runs');
-        $this->assertCount(5, $runs);
+        $this->assertCount(7, $runs);
         $this->assertSame('openai', $runs[0]['provider']);
         $fn(['action' => 'history'], $stranger)->assertStatus(404);
 

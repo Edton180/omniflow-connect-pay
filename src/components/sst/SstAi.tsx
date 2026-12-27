@@ -24,16 +24,17 @@ import { blobToDataUrl, shrinkPhoto } from "@/lib/sst-portal";
 import { toast } from "sonner";
 import { AlertTriangle, Copy, History, Loader2, Settings2, Sparkles } from "lucide-react";
 
-export type SstAiKind = "exams" | "pcmso" | "photo" | "atestado" | "summary";
+export type SstAiKind = "exams" | "pcmso" | "photo" | "atestado" | "summary" | "exam";
 type Provider = { provider: string; name: string; model: string };
 export type SstAiStatus = { enabled: boolean; blocked_by: "system" | "company" | "plan" | null; configured: boolean; text: Provider | null; vision: Provider | null; providers: Provider[] };
 type Opt = { id: string; name: string };
 type ExamSug = { exam_id: string | null; name: string; periodic_months: number; on_admission: boolean; on_return: boolean; on_change: boolean; on_dismissal: boolean; reason: string; exists: boolean };
 type RiskSug = { hazard_type: string; hazard: string; source: string; damage: string; probability: number | null; severity: number | null; controls: string; epi: string };
+export type ExamReading = { result: "normal" | "alterado" | null; measurements: Record<string, unknown> | null; notes: string; performed_on: string | null; legible: boolean };
 export type Atestado = { cid: string | null; days: number | null; starts_on: string | null; issued_on: string | null; doctor: string | null; crm: string | null; legible: boolean; notes: string };
 type Run = { id: string; kind: SstAiKind; title: string; company: string | null; output: any; provider: string | null; model: string | null; author: string | null; created_at: string };
 
-export const SST_AI_LABEL: Record<SstAiKind, string> = { exams: "Sugerir exames do cargo", pcmso: "Rascunho do PCMSO", photo: "Riscos pela foto", atestado: "Ler atestado", summary: "Resumo para a diretoria" };
+export const SST_AI_LABEL: Record<SstAiKind, string> = { exams: "Sugerir exames do cargo", pcmso: "Rascunho do PCMSO", photo: "Riscos pela foto", atestado: "Ler atestado", summary: "Resumo para a diretoria", exam: "Ler laudo de exame" };
 const SETTINGS_URL = "/chatbot-settings?tab=ai-providers";
 
 export async function sstAi<T>(body: Record<string, unknown>): Promise<T> {
@@ -86,7 +87,7 @@ export function AiSource({ tenant, vision = false }: { tenant: string; vision?: 
 
 /** Botão que abre a janela da IA para exames do cargo, rascunho do PCMSO, riscos pela foto ou resumo. */
 export function SstAiButton({ tenant, kind, companyId, months = 12, roleId, size = "sm", variant = "outline", onApplied }: {
-  tenant: string; kind: Exclude<SstAiKind, "atestado">; companyId: string; months?: number; roleId?: string;
+  tenant: string; kind: Exclude<SstAiKind, "atestado" | "exam">; companyId: string; months?: number; roleId?: string;
   size?: "sm" | "default"; variant?: "outline" | "default" | "secondary"; onApplied?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -99,7 +100,7 @@ export function SstAiButton({ tenant, kind, companyId, months = 12, roleId, size
 }
 
 function SstAiDialog({ tenant, kind, companyId, months, roleId, onClose, onApplied }: {
-  tenant: string; kind: Exclude<SstAiKind, "atestado">; companyId: string; months: number; roleId?: string; onClose: () => void; onApplied?: () => void;
+  tenant: string; kind: Exclude<SstAiKind, "atestado" | "exam">; companyId: string; months: number; roleId?: string; onClose: () => void; onApplied?: () => void;
 }) {
   const status = useSstAiStatus(tenant);
   const [roles, setRoles] = useState<Opt[]>([]);
@@ -203,6 +204,27 @@ export function AtestadoAiInput({ tenant, onRead }: { tenant: string; onRead: (a
   );
 }
 
+/** Botão do exame na consulta: lê a foto ou o PDF do laudo e preenche resultado, medidas e observações. */
+export function ExamAiButton({ tenant, examName, type, onRead }: { tenant: string; examName: string; type: string | null; onRead: (r: ExamReading) => void }) {
+  const status = useSstAiStatus(tenant);
+  const [busy, setBusy] = useState(false);
+  if (!status?.enabled || !status.vision) return null;
+  const read = async (file: File) => {
+    setBusy(true);
+    try {
+      const image = file.type === "application/pdf" ? await blobToDataUrl(file) : await shrinkPhoto(file);
+      const r = await sstAi<{ result: ExamReading }>({ action: "exam", tenant_id: tenant, image, exam_name: examName, type });
+      onRead(r.result);
+      toast.success(r.result.legible ? "Laudo lido. Confira antes de salvar." : "Leitura difícil: confira os campos com atenção.");
+    } catch (e) { toast.error(msg(e)); } finally { setBusy(false); }
+  };
+  return <Button variant="outline" size="sm" asChild disabled={busy} title="Ler o laudo com a IA">
+    <label className="cursor-pointer">{busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1 text-primary" />}Ler laudo
+      <input type="file" accept="image/*,application/pdf" className="sr-only" aria-label={`Laudo de ${examName}`} disabled={busy}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) read(f); }} /></label>
+  </Button>;
+}
+
 /** Lista do que a IA já fez na empresa, com o resultado de cada uso. */
 export function SstAiHistoryButton({ tenant }: { tenant: string }) {
   const [runs, setRuns] = useState<Run[] | null>(null);
@@ -260,6 +282,8 @@ function SstAiResult({ kind, data: d, picked, toggle }: { kind: SstAiKind; data:
     <Button variant="outline" size="sm" onClick={() => copyText(`${d.headline}\n\n${d.text}\n\n${(d.actions as string[]).map((a) => `- ${a}`).join("\n")}`)}><Copy className="h-4 w-4 mr-1" />Copiar</Button></div>
     <p className="text-sm whitespace-pre-wrap">{d.text}</p>
     {(d.actions as string[]).length > 0 && <div><h4 className="font-semibold text-sm">Ações prioritárias</h4><ul className="list-disc pl-5 text-sm">{(d.actions as string[]).map((a, i) => <li key={i}>{a}</li>)}</ul></div>}</div>;
+  if (kind === "exam") return <div className="space-y-1 text-sm"><div><span className="text-muted-foreground">Resultado: </span><b>{d.result === "alterado" ? "Alterado" : d.result === "normal" ? "Normal" : "—"}</b></div>
+    {d.notes && <p>{d.notes}</p>}{d.measurements && <pre className="text-xs bg-muted rounded p-2 overflow-x-auto">{JSON.stringify(d.measurements, null, 1)}</pre>}</div>;
   const a = d as Atestado;
   return <div className="grid sm:grid-cols-3 gap-3 text-sm">{([["CID", a.cid], ["Dias", a.days], ["A partir de", a.starts_on && fmtDate(a.starts_on)], ["Emitido em", a.issued_on && fmtDate(a.issued_on)], ["Médico", a.doctor], ["CRM", a.crm]] as [string, unknown][])
     .map(([l, v]) => <div key={l}><div className="text-muted-foreground">{l}</div><div className="font-medium">{(v as string) ?? "—"}</div></div>)}</div>;

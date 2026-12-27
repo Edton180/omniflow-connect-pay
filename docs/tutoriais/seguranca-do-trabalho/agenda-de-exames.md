@@ -1,6 +1,6 @@
 ---
 titulo: Agenda de exames
-resumo: Agendar exames ocupacionais, avisar o funcionário pelo WhatsApp na véspera e acompanhar realizados e faltas.
+resumo: Agendar exames ocupacionais, convocar vários funcionários de uma vez, avisar pelo WhatsApp na véspera e acompanhar realizados e faltas.
 categoria: Segurança do Trabalho
 ordem: 20
 telas: /sst/agenda
@@ -48,3 +48,9 @@ Nas colunas Realizados, Faltaram e Cancelados, **Voltar para agendados** desfaz 
 Em **Segurança do Trabalho › Exames**, cada exame vencido ou que vence em 30 dias tem o botão **Agendar**, que abre o agendamento já com o funcionário escolhido.
 
 ![Agendar pelos vencimentos](midia/seguranca-do-trabalho/agenda-de-exames-4.jpg)
+
+## Convocar vários funcionários de uma vez
+
+Em **Segurança do Trabalho › Exames**, marque os exames vencidos ou a vencer (ou **Selecionar todos**) e clique em **Convocar selecionados**. Informe o **Dia**, o **Primeiro horário**, os **Minutos por pessoa** e o **Local**: cada funcionário ganha um agendamento, um depois do outro, com o lembrete no WhatsApp na véspera. Quem tem mais de um exame vencido recebe um horário só, com os exames na observação. Quem já tem exame agendado aparece com **já agendado** ao lado do nome.
+
+![Convocação em massa](midia/seguranca-do-trabalho/agenda-de-exames-5.jpg)

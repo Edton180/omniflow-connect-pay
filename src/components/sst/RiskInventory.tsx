@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { printRiskMap } from "@/lib/sst-reports";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +19,7 @@ import { MatrixGrid, LevelBadge } from "@/components/sst/MatrixGrid";
 import { db } from "@/lib/db";
 import { SstAiButton } from "@/components/sst/SstAi";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { fmtDate, type SstCompany, type StructureItem } from "@/lib/sst";
 import { EXPOSURES, HAZARD_TYPES, INSALUBRITY, NR15_ANNEXES, NR16_ANNEXES, evaluate, pickMatrix, toMatrix, type RiskMatrixData, type SstRisk } from "@/lib/sst-risk";
 
@@ -149,6 +150,7 @@ export function RiskInventory({ company, tenantId, onCompanyChanged }: { company
               <SelectContent><SelectItem value={NONE}>Padrão da clínica</SelectItem>{matrices.map((m) => <SelectItem key={m.id!} value={m.id!}>{m.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          <Button size="sm" variant="outline" onClick={() => printRiskMap({ tenant: tenantId, companyId: company.id })}><MapIcon className="h-4 w-4 mr-1" />Mapa de riscos</Button>
           <SstAiButton tenant={tenantId} kind="photo" companyId={company.id} onApplied={load} />
           <Button size="sm" onClick={() => setEdit({ hazard_type: "fisico", assessment: "qualitativa", exposure: "habitual", is_active: true, assessed_at: new Date().toISOString().slice(0, 10) })}><Plus className="h-4 w-4 mr-1" />Novo risco</Button>
         </div>

@@ -3,7 +3,8 @@
  *
  * Segurança do Trabalho › Painel: números das empresas atendidas e pendências de cadastro que
  * travam os próximos passos (PCMSO, laudos e eSocial precisam de setor, cargo e responsáveis),
- * programas e laudos vencidos ou a vencer em 60 dias e os que aguardam revisão.
+ * programas e laudos vencidos ou a vencer em 60 dias e os que aguardam revisão. No alto, o dia da clínica
+ * (agenda, fila e atendimentos), a saúde da carteira (exames e vacinas em dia) e atalhos para cada área.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { compliance } from "@/lib/sst-trainings";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
-import { AlertTriangle, Building2, CheckCircle2, ChevronRight, FileClock, HardHat, Loader2, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, Building, Building2, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, DoorOpen, FileClock, GraduationCap, HardHat, Loader2, Receipt, ShieldCheck, Stethoscope, Syringe, Users } from "lucide-react";
 import { fmtDate } from "@/lib/sst";
 import { todayIso } from "@/lib/sst-leaves";
 import { PROGRAM_KINDS, validity, type SstProgram } from "@/lib/sst-programs";
@@ -31,6 +32,9 @@ interface Data {
   training: { missing: number; expired: number };
   cipa: { noMinutes: number; ending: number };
   occ: { reports: number; uninvestigated: number; psy: number };
+  today: { schedules: number; waiting: number; attending: number; done: number };
+  exams: { employee_id: string; exam_id: string; next_due: string | null }[];
+  vaccinesLate: number;
   docs: Pick<SstProgram, "id" | "company_id" | "kind" | "title" | "version" | "status" | "valid_until" | "previous_id">[];
 }
 
@@ -58,9 +62,20 @@ export default function SstDashboard() {
       db.from("sst_reports").select("id").eq("tenant_id", effectiveTenantId).in("status", ["received", "investigating"]),
       db.from("sst_accidents").select("id").eq("tenant_id", effectiveTenantId).neq("kind", "trajeto").or("investigation_status.is.null,investigation_status.eq.open"),
       db.from("sst_psy_surveys").select("id").eq("tenant_id", effectiveTenantId).eq("status", "closed").is("pgr_at", null).gt("response_count", 0),
-    ]).then(([c, e, r, p, g, l, pp, ch, ep, rq, tr, tp, cm, ct, rp, ac, ps]) => {
+      db.from("sst_exam_schedules").select("id").eq("tenant_id", effectiveTenantId).neq("status", "canceled").gte("scheduled_at", `${todayIso()} 00:00:00`).lte("scheduled_at", `${todayIso()} 23:59:59`),
+      db.from("sst_consultations").select("status").eq("tenant_id", effectiveTenantId).eq("day", todayIso()),
+      db.from("sst_employee_exams").select("employee_id, exam_id, next_due").eq("tenant_id", effectiveTenantId).order("performed_at", { ascending: false }).limit(50000),
+      db.from("sst_employee_vaccines").select("employee_id, vaccine_id, next_due").eq("tenant_id", effectiveTenantId).order("applied_on", { ascending: false }).limit(50000),
+    ]).then(([c, e, r, p, g, l, pp, ch, ep, rq, tr, tp, cm, ct, rp, ac, ps, sc, cs, ex, vc]) => {
       const st = compliance((e.data as any[]) || [], (rq.data as any[]) || [], (tr.data as any[]) || [], (tp.data as any[]) || []);
+      const q = ((cs.data as { status: string }[]) || []).map((x) => x.status);
+      const alive = new Set(((e.data as any[]) || []).map((x) => x.id));
+      // Vacina atrasada: a dose mais recente de cada vacina pede reforço até hoje
+      const lastVac = new Map<string, string | null>();
+      for (const v of (vc.data as any[]) || []) { const k = `${v.employee_id}:${v.vaccine_id}`; if (!lastVac.has(k) && alive.has(v.employee_id)) lastVac.set(k, v.next_due); }
       setD({
+      today: { schedules: ((sc.data as any[]) || []).length, waiting: q.filter((x) => x === "waiting" || x === "called").length, attending: q.filter((x) => x === "in_progress").length, done: q.filter((x) => x === "done").length },
+      exams: (ex.data as any[]) || [], vaccinesLate: [...lastVac.values()].filter((n) => n && n.slice(0, 10) < todayIso()).length,
       companies: (c.data as any[]) || [], employees: (e.data as any[]) || [], roles: (r.data as any[]) || [], pros: ((p.data as any[]) || []).length, docs: (g.data as any[]) || [], leaves: (l.data as any[]) || [],
       ppe: (pp.data as any[]) || [], changes: ((ch.data as any[]) || []).length, epcLate: ((ep.data as any[]) || []).length,
       training: { missing: st.filter((x) => x.state === "missing").length, expired: st.filter((x) => x.state === "expired").length },
@@ -99,7 +114,16 @@ export default function SstDashboard() {
     const inReview = d.docs.filter((x) => x.status === "review");
     const companyName = (id: string) => { const c = d.companies.find((x) => x.id === id); return c?.trade_name || c?.name || ""; };
     const top = active.map((c) => ({ name: c.trade_name || c.name, id: c.id, n: perCompany[c.id] || 0 })).sort((a, b) => b.n - a.n).slice(0, 8);
+    // Exames em dia: último exame de cada tipo por funcionário ativo
+    const lastExam = new Map<string, string | null>();
+    const alive = new Set(d.employees.map((e) => e.id));
+    for (const x of d.exams) { const k = `${x.employee_id}:${x.exam_id}`; if (!lastExam.has(k) && alive.has(x.employee_id)) lastExam.set(k, x.next_due); }
+    const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const dues = [...lastExam.values()].filter(Boolean).map((n) => n!.slice(0, 10));
+    const late = dues.filter((n) => n < todayIso()).length;
+    const health = { total: dues.length, late, soon: dues.filter((n) => n >= todayIso() && n <= soon).length, pct: dues.length ? Math.round(((dues.length - late) / dues.length) * 100) : 100 };
     return {
+      health,
       kpis: [
         { label: "Empresas ativas", value: active.length, icon: Building2, to: "/sst/empresas" },
         { label: "Funcionários ativos", value: d.employees.filter((e) => e.status === "active").length, icon: HardHat, to: "/sst/funcionarios" },
@@ -118,6 +142,24 @@ export default function SstDashboard() {
           actions={<><Button variant="outline" asChild><Link to="/sst/funcionarios">Funcionários</Link></Button><Button asChild><Link to="/sst/empresas">Empresas atendidas</Link></Button></>} />
         {!view ? <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin" /></div> : (
           <>
+            <Card className="bg-gradient-to-br from-primary/10 via-background to-background">
+              <CardContent className="p-4 grid gap-4 md:grid-cols-[1fr_auto] items-center">
+                <div>
+                  <p className="text-sm font-semibold flex items-center gap-2"><CalendarDays className="h-4 w-4 text-primary" />Hoje na clínica</p>
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {([["Agendados", d!.today.schedules, "/sst/agenda", "text-foreground"], ["Na fila", d!.today.waiting, "/sst/atendimento", "text-amber-600"],
+                      ["Em atendimento", d!.today.attending, "/sst/atendimento", "text-blue-600"], ["Atendidos", d!.today.done, "/sst/atendimento", "text-emerald-600"]] as const).map(([l, v, to, c]) => (
+                      <Link key={l} to={to} className="rounded-lg border bg-background/70 px-3 py-2 hover:border-primary/50 transition-colors">
+                        <p className={`text-2xl font-bold leading-none ${c}`}>{v}</p><p className="text-xs text-muted-foreground mt-1">{l}</p>
+                      </Link>))}
+                  </div>
+                </div>
+                <div className="flex md:flex-col gap-2">
+                  <Button asChild><Link to="/sst/atendimento"><DoorOpen className="h-4 w-4 mr-2" />Sala de atendimento</Link></Button>
+                  <Button variant="outline" asChild><Link to="/sst/agenda"><CalendarDays className="h-4 w-4 mr-2" />Agenda de exames</Link></Button>
+                </div>
+              </CardContent>
+            </Card>
             <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
               {view.kpis.map((k) => (
                 <Link key={k.label} to={k.to}>
@@ -129,6 +171,33 @@ export default function SstDashboard() {
                   </Card>
                 </Link>
               ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Card className="lg:col-span-1">
+                <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Stethoscope className="h-4 w-4" />Saúde da carteira</CardTitle></CardHeader>
+                <CardContent className="flex items-center gap-4">
+                  <div className="relative h-24 w-24 shrink-0" role="img" aria-label={`${view.health.pct}% dos exames em dia`}>
+                    <svg viewBox="0 0 36 36" className="h-24 w-24 -rotate-90"><circle cx="18" cy="18" r="15.9" fill="none" strokeWidth="3.5" className="stroke-muted" />
+                      <circle cx="18" cy="18" r="15.9" fill="none" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${view.health.pct} 100`}
+                        className={view.health.pct >= 90 ? "stroke-emerald-500" : view.health.pct >= 70 ? "stroke-amber-500" : "stroke-destructive"} /></svg>
+                    <span className="absolute inset-0 flex flex-col items-center justify-center"><b className="text-xl leading-none">{view.health.pct}%</b><span className="text-[10px] text-muted-foreground">em dia</span></span>
+                  </div>
+                  <div className="space-y-1 text-sm">
+                    <Link to="/sst/exames" className="block hover:underline"><b className="text-destructive">{view.health.late}</b> exame(s) vencido(s)</Link>
+                    <Link to="/sst/exames" className="block hover:underline"><b className="text-amber-600">{view.health.soon}</b> vencem em 30 dias</Link>
+                    <Link to="/sst/vacinas" className="block hover:underline"><b className={d!.vaccinesLate ? "text-destructive" : ""}>{d!.vaccinesLate}</b> vacina(s) atrasada(s)</Link>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-2"><CardTitle className="text-base">Acesso rápido</CardTitle></CardHeader>
+                <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {([["PCMSO e ASO", "/sst/empresas", ClipboardList], ["Exames", "/sst/exames", Stethoscope], ["Vacinação", "/sst/vacinas", Syringe], ["EPI e EPC", "/sst/epi", HardHat],
+                    ["Treinamentos", "/sst/treinamentos", GraduationCap], ["Credenciados", "/sst/credenciados", Building], ["Faturamento", "/sst/faturamento", Receipt], ["Indicadores", "/sst/indicadores", BarChart3]] as const).map(([l, to, I]) => (
+                    <Link key={l} to={to} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted hover:border-primary/40 transition-colors">
+                      <I className="h-4 w-4 text-primary shrink-0" /><span className="truncate">{l}</span></Link>))}
+                </CardContent>
+              </Card>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>

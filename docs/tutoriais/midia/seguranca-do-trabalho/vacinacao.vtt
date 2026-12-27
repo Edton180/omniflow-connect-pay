@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.001 --> 00:00:08.791
+A Vacinação mostra a carteira de vacinação dos funcionários, as doses atrasadas, as que vencem em 30 dias e quem está em dia.
+
+2
+00:00:08.791 --> 00:00:19.207
+Na aba Vacinas fica o catálogo, com o número de doses, o intervalo entre elas e o reforço. Adicionar vacinas comuns traz as mais usadas.
+
+3
+00:00:19.207 --> 00:00:41.763
+Para registrar, clique em Registrar vacina, escolha o funcionário e a vacina. A dose já vem com a próxima. Informe a data, o lote e o local.
+
+4
+00:00:41.763 --> 00:00:55.620
+Ao salvar, a carteira mostra a próxima dose ou o reforço. Em vermelho ficam as atrasadas, e Registrar dose já abre a dose seguinte.
