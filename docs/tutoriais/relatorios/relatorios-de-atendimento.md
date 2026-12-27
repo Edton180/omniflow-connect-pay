@@ -20,9 +20,15 @@ A tela **Relatórios** mostra os números do atendimento da empresa. No alto fic
 - **Horários**: os horários de pico, para montar a escala da equipe.
 - **Desempenho**: o tempo até a primeira resposta do atendente e a duração dos atendimentos pela **mediana** (metade dos atendimentos foi mais rápida que o número mostrado, sem a distorção dos atendimentos esquecidos abertos), a **capacidade** (atendimentos novos x encerrados por dia; um saldo positivo mostra que a fila está crescendo), o CSAT e a **qualidade por equipe** e **por atendente**.
 - **WhatsApp oficial**: as mensagens do WhatsApp oficial contadas pela Meta, quantas foram cobradas e o custo estimado, por categoria (marketing, utilidade, autenticação, atendimento), por número, por equipe e por autor. "Automático" reúne disparos, chatbot e IA.
-- **Anúncios**: as conversas e os cards do CRM por campanha e por anúncio (Meta Ads, Google Ads, site), com investimento, custo por conversa, custo por card (CPL), vendas e retorno (ROAS). Em **Contas de anúncio**, conecte o Meta Ads e o Google Ads para trazer o investimento (atualiza a cada 3 horas).
+- **Anúncios**: as conversas e os cards do CRM por campanha e por anúncio (Meta Ads, Google Ads, site), com investimento, custo por conversa, custo por card (CPL), vendas e retorno (ROAS). Em **Contas de anúncio**, conecte o Meta Ads e o Google Ads para trazer o investimento (atualiza a cada 3 horas). Veja [Anúncios e origem dos clientes](#relatorios/anuncios-e-origem).
 - **Exportar**: relatórios em PDF e Excel e as ações em massa (veja [Exportar relatórios e ações em massa](#relatorios/exportar-e-acoes-em-massa)).
 
 ![Desempenho por agente](midia/relatorios/relatorios-de-atendimento-2.jpg)
+
+![Desempenho](midia/relatorios/relatorios-de-atendimento-3.jpg)
+
+![WhatsApp oficial](midia/relatorios/relatorios-de-atendimento-4.jpg)
+
+![Anúncios](midia/relatorios/relatorios-de-atendimento-5.jpg)
 
 O Dashboard mostra um resumo do dia. Para os números de vendas, use os relatórios do PDV e do CRM.

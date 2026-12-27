@@ -14,21 +14,79 @@ module.exports = [
         video: 'integracoes/api-e-tokens',
         login: 'admin',
         inicio: '/api-tokens',
+        // Página de exemplo que faz o papel do sistema da empresa, aberta pela ação personalizada
+        preparar: async (h) => {
+            const fs = require('fs'), path = require('path');
+            fs.copyFileSync(path.join(__dirname, 'amostras', 'sistema-pedidos.html'), path.join(process.cwd(), 'public', 'demo-sistema-pedidos.html'));
+            await h.ir('/api-tokens');
+        },
         passos: [
             { legenda: 'API e tokens liga o sistema ao seu site, ERP, N8N ou Make: enviar mensagens, cadastrar contatos e consultar tickets.', foto: true,
                 acao: (h) => h.mostrar('main :text("Tokens ativos")') },
             { legenda: 'Dê um nome ao token, de acordo com quem vai usá-lo.',
                 acao: (h) => h.digitar('main input[placeholder="Ex.: N8N, site, ERP"]', 'Loja virtual') },
+            { legenda: 'Em IPs autorizados (opcional), informe de onde o seu sistema chama a API, um por linha. De outros endereços, o token não funciona.',
+                acao: (h) => h.digitar('#token-ips', '200.150.10.5') },
+            { legenda: 'Ligue Login integrado para o seu sistema gerar um link que entra no Omniflow sem digitar a senha.',
+                acao: (h) => h.clicar('main button[aria-label="Login integrado"]', 900) },
             { legenda: 'Clique em Criar token.',
                 acao: (h) => h.clicar('main button:has-text("Criar token")', 1500) },
             { legenda: 'Copie o token agora: por segurança ele não aparece de novo. Guarde-o no sistema que vai usar a API.', foto: true,
                 acao: (h) => h.mostrar('main :text("Token criado")') },
-            { legenda: 'Clique em Já copiei. O token fica na lista e pode ser revogado a qualquer momento.',
-                acao: (h) => h.clicar('main button:has-text("Já copiei")', 1200) },
+            { legenda: 'Clique em Já copiei. O token fica na lista. Ajustar muda os IPs e o login integrado; o token pode ser revogado a qualquer momento.',
+                acao: async (h) => { await h.clicar('main button:has-text("Já copiei")', 1200); await h.mostrar('main button:has-text("Ajustar")', 1200); } },
             { legenda: 'Como usar: o endereço base, o cabeçalho Authorization: Bearer e todas as rotas, com o que cada uma faz.', foto: true,
                 acao: (h) => h.mostrar('main :text("Como usar")') },
-            { legenda: 'Em Testar a API, cole um token para conferir os canais e enviar uma mensagem de teste sem programar nada.', foto: true,
+            { legenda: 'Em Testar a API, cole um token para conferir os canais e enviar uma mensagem de teste sem programar nada.',
                 acao: (h) => h.mostrar('main :text("Testar a API")') },
+            { legenda: 'Ações e menus personalizados criam botões que abrem telas do seu sistema dentro do Omniflow. Clique em Nova ação.', foto: true,
+                acao: async (h) => { await h.mostrar('main :text("Ações e menus personalizados")', 900); await h.clicar('main button:has-text("Nova ação")', 1200); } },
+            { legenda: 'Dê o nome do botão e cole o endereço da tela do seu sistema.',
+                acao: async (h) => { await h.digitar('#act-name', 'Pedidos do cliente'); await h.digitar('#act-url', 'http://127.0.0.1:8000/demo-sistema-pedidos.html'); } },
+            { legenda: 'Onde aparece: na conversa (botão Ações) ou no menu lateral. Como abre: dentro do Omniflow ou em nova aba. Marque quem vê e salve.', foto: true,
+                acao: async (h) => { await h.mostrar(dialogo(h).locator('button[aria-label="Como abre"]'), 1500); await h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500); } },
+            { legenda: 'O endereço recebe o omniflow_token, assinado com este segredo. Com ele, o seu sistema sabe quem clicou e de qual conversa.',
+                acao: (h) => h.clicar('main button:has-text("Mostrar")', 1500) },
+            { legenda: 'Veja o botão funcionando: abra uma conversa.',
+                acao: async (h) => {
+                    const id = require('child_process').execFileSync('php', ['artisan', 'tinker', '--execute', "echo DB::table('tickets')->join('contacts', 'contacts.id', '=', 'tickets.contact_id')->where('contacts.name', 'Henrique Duarte')->where('tickets.status', 'open')->value('tickets.id');"], { encoding: 'utf8' }).trim();
+                    await h.ir(`/view-tickets?ticket=${id}`);
+                } },
+            { legenda: 'No topo da conversa, o raio Ações mostra os botões criados.',
+                acao: (h) => h.clicar('button[aria-label="Ações"]', 1000) },
+            { legenda: 'A tela do seu sistema abre ao lado da conversa, já sabendo quem é o cliente.', foto: true,
+                acao: async (h) => { await h.clicar('[role=menuitem]:has-text("Pedidos do cliente")', 2500); } },
+        ],
+    },
+    {
+        video: 'integracoes/webhooks',
+        login: 'admin',
+        inicio: '/webhook-config',
+        passos: [
+            { legenda: 'Webhooks de saída avisam outro sistema (ERP, N8N, Make) na hora em que algo acontece no Omniflow.', foto: true,
+                acao: (h) => h.mostrar('main :text("Como funciona")', 1500) },
+            { legenda: 'Clique em Novo webhook.',
+                acao: (h) => h.clicar('main button:has-text("Novo webhook")', 1200) },
+            { legenda: 'Dê um nome e informe o endereço que vai receber os avisos.', foto: true,
+                acao: async (h) => {
+                    await h.digitar(dialogo(h).locator('input[placeholder="Ex.: ERP da loja"]'), 'ERP da loja');
+                    await h.digitar(dialogo(h).locator('input[placeholder^="https://seu-sistema.com"]'), 'https://erp.bellamoda.com.br/webhooks/omniflow');
+                } },
+            { legenda: 'O token de assinatura já vem gerado. Com ele o seu sistema confere que o aviso veio mesmo do Omniflow.',
+                acao: (h) => h.mostrar(dialogo(h).locator('button:has-text("Gerar")')) },
+            { legenda: 'Marque os eventos: conversas, mensagens, contatos, cards do CRM e modelos de mensagem.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('label:has-text("Card ganho")'), 700);
+                    await h.clicar(dialogo(h).locator('label:has-text("Card mudou de etapa")'), 700);
+                } },
+            { legenda: 'Para receber só parte das conversas, marque os canais e as filas. Sem nenhum marcado, chegam todos.', foto: true,
+                acao: async (h) => { await h.mostrar(dialogo(h).locator(':text("Só destas filas")'), 900); await h.clicar(dialogo(h).locator('label:has-text("Vendas")').last(), 900); } },
+            { legenda: 'Clique em Salvar.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500) },
+            { legenda: 'Cada webhook mostra os eventos e o último envio. Testar manda um aviso de teste; o botão liga e desliga.', foto: true,
+                acao: (h) => h.mostrar('main button:has-text("Testar")', 1500) },
+            { legenda: 'Para conferir a origem, o seu sistema calcula a assinatura do corpo com o token e compara com o cabeçalho X-OmniFlow-Signature.',
+                acao: (h) => h.mostrar('main :text("X-OmniFlow-Signature")', 1800) },
         ],
     },
     {
