@@ -40,6 +40,18 @@ Abra **Segurança do Trabalho › Empresas atendidas**, clique na empresa e na a
 
 Embaixo, **Situação dos exames periódicos** mostra cada funcionário com os exames que ele deve fazer: em dia (verde), vencendo em 30 dias (amarelo), vencido (vermelho) ou pendente (nunca feito). O vencimento de cada exame é calculado sozinho pela menor periodicidade das regras que valem para o funcionário.
 
+## Relatório analítico
+
+**Relatório analítico**, na aba PCMSO, imprime o relatório anual da NR-7 da empresa. Escolha o ano e o sistema monta, com o que já está cadastrado:
+
+1. o resumo do ano, com a comparação com o ano anterior;
+2. os ASO emitidos por tipo e resultado (apto, apto com restrição e inapto);
+3. cada exame com o total de realizados e de alterados, e a porcentagem do ano anterior;
+4. os resultados por setor, com o exame que mais alterou;
+5. os acidentes, as CAT e os afastamentos do ano.
+
+O espaço **Análise e conclusões do médico** fica em branco para o médico do PCMSO escrever e assinar.
+
 ## IA no PCMSO
 
 Na aba **PCMSO**, dois botões adiantam o trabalho:

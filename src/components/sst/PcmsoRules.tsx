@@ -16,7 +16,9 @@ import { db } from "@/lib/db";
 import { SstAiButton } from "@/components/sst/SstAi";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileBarChart, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { printAnalytic } from "@/lib/sst-reports";
+import { YearReportButton } from "@/components/sst/YearReportButton";
 import { fmtDate } from "@/lib/sst";
 import { dueState, ruleMatches, type SstEmployeeExam, type SstExam, type SstExamRule } from "@/lib/sst-pcmso";
 
@@ -93,6 +95,7 @@ export function PcmsoRules({ companyId, tenantId }: { companyId: string; tenantI
         <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-base">Exames do PCMSO</CardTitle>
           <div className="flex flex-wrap gap-2">
+            <YearReportButton icon={FileBarChart} label="Relatório analítico" onPick={(y) => printAnalytic({ tenant: tenantId, companyId }, y)} />
             <SstAiButton tenant={tenantId} kind="exams" companyId={companyId} onApplied={load} />
             <SstAiButton tenant={tenantId} kind="pcmso" companyId={companyId} />
             <Button size="sm" onClick={() => setEdit({ on_admission: true, periodic_months: 12 })} disabled={!exams.length}><Plus className="h-4 w-4 mr-1" />Adicionar exame</Button>

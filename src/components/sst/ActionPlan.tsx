@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { YearReportButton } from "@/components/sst/YearReportButton";
+import { printSchedule } from "@/lib/sst-reports";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +22,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { CalendarClock, ListTodo, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarRange, ListTodo, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { fmtDate } from "@/lib/sst";
 import { ACTION_STATUS, CONTROLS, type SstAction, type SstRisk } from "@/lib/sst-risk";
 
@@ -108,7 +110,8 @@ export function ActionPlan({ companyId, companyName, tenantId }: { companyId: st
           </Select>
           {late > 0 && <span className="text-sm text-destructive">{late} atrasada{late > 1 ? "s" : ""}</span>}
         </div>
-        <Button size="sm" onClick={() => setEdit({ status: "pending", makeTask: true })}><Plus className="h-4 w-4 mr-1" />Nova ação</Button>
+        <div className="flex gap-2"><YearReportButton icon={CalendarRange} label="Cronograma" onPick={(y) => printSchedule({ tenant: tenantId, companyId }, y)} />
+        <Button size="sm" onClick={() => setEdit({ status: "pending", makeTask: true })}><Plus className="h-4 w-4 mr-1" />Nova ação</Button></div>
       </div>
 
       {loading ? (
