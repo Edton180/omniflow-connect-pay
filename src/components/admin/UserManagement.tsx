@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { db, ownFolder } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
-import { Users, Plus, Pencil, Trash2, Mail, Shield, Loader2, Upload, Search, MoreHorizontal } from "lucide-react";
+import { Users, Plus, Pencil, Trash2, Mail, Shield, Loader2, Upload, Search, MoreHorizontal, LogIn } from "lucide-react";
+import { enterAs } from "./Impersonation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -665,6 +666,9 @@ export const UserManagement = () => {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => handleEdit(user)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
+                        {isSuperAdmin && user.id !== currentUser?.id && !user.roles.some((r) => r.role === "super_admin") && (
+                          <DropdownMenuItem onSelect={() => enterAs({ user_id: user.id })}><LogIn className="mr-2 h-4 w-4" />Entrar como este usuário</DropdownMenuItem>
+                        )}
                         {user.id !== currentUser?.id && (
                           <>
                             <DropdownMenuSeparator />

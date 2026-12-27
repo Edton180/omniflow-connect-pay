@@ -27,6 +27,7 @@ type Log = {
 const ACTION_LABEL: Record<string, string> = {
   INSERT: "Criou", UPDATE: "Alterou", DELETE: "Excluiu", STATUS_CHANGE: "Mudou status",
   "auth.login": "Entrou no sistema", "auth.logout": "Saiu do sistema", "auth.login_failed": "Errou a senha",
+  "auth.impersonate_start": "Super admin entrou como o usuário", "auth.impersonate_stop": "Super admin voltou à própria conta",
   "auth.login_blocked": "Login bloqueado (tentativas)", "auth.account_changed": "Mudou e-mail/senha",
   "backup.created": "Gerou backup", "backup.downloaded": "Baixou backup", "backup.uploaded": "Enviou backup",
   "backup.deleted": "Apagou backup", "backup.restore_started": "Iniciou restauração", "backup.restored": "Restaurou backup",

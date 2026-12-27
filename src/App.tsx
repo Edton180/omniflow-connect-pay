@@ -19,6 +19,7 @@ import Auth from "./pages/Auth";
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 import { MaintenanceNotice } from "./components/MaintenanceNotice";
 import { PaymentRequiredListener } from "./components/PaymentRequiredListener";
+import { ImpersonationBar } from "./components/admin/Impersonation";
 const Signup = lazy(() => import("./pages/Signup"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const TicketsImproved = lazy(() => import("./pages/TicketsImproved"));
@@ -194,6 +195,7 @@ const App = () => (
           <TaskReminders />
           <MaintenanceNotice />
           <PaymentRequiredListener />
+          <ImpersonationBar />
           <ErrorBoundary>
           <Suspense fallback={<PageFallback />}>
           <Routes>

@@ -27,7 +27,8 @@ class RequireTwoFactor
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (! $user || ! TwoFactorController::setupRequired($user)) {
+        // Super admin usando "Entrar como": ele já passou pela própria verificação
+        if (! $user || $request->session()->has(\App\Http\Controllers\Api\ImpersonationController::KEY) || ! TwoFactorController::setupRequired($user)) {
             return $next($request);
         }
         $fn = $request->route('name');

@@ -203,6 +203,8 @@ Route::middleware('web')->group(function () {
 // ------------------------------------------------------------------ telas (login)
 Route::middleware(['web', 'auth'])->group(function () {
     Route::put('auth/user', [AuthController::class, 'update']);
+    // Voltar ao super admin funciona mesmo com a empresa assumida vencida ou sem verificação em duas etapas
+    Route::post('auth/impersonate/stop', [\App\Http\Controllers\Api\ImpersonationController::class, 'stop'])->middleware('throttle:30,1');
     Route::prefix('auth/2fa')->controller(\App\Http\Controllers\Api\TwoFactorController::class)->middleware('throttle:30,1')->group(function () {
         Route::get('/', 'status');
         Route::post('setup', 'setup');
@@ -214,6 +216,8 @@ Route::middleware(['web', 'auth'])->group(function () {
 
 // Empresa vencida sem pagamento recebe 402 aqui (SubscriptionGate); os canais seguem conectados.
 Route::middleware(['web', 'auth', SubscriptionGate::class, RequireTwoFactor::class])->group(function () {
+    // Super admin: entrar como um usuário ou como o administrador de uma empresa
+    Route::post('auth/impersonate', [\App\Http\Controllers\Api\ImpersonationController::class, 'start'])->middleware('throttle:30,1');
     Route::post('rpc/{name}', RpcController::class)->where('name', '[a-z_]+')->middleware(MaintenanceMode::class);
     Route::get('realtime', RealtimeController::class);
     Route::get('realtime/token', \App\Http\Controllers\Api\RealtimeTokenController::class);

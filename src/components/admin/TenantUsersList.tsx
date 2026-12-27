@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
-import { Loader2, Users as UsersIcon, Pencil } from "lucide-react";
+import { Loader2, Users as UsersIcon, Pencil, LogIn } from "lucide-react";
+import { enterAs } from "./Impersonation";
 import { UserEditDialog } from "./UserEditDialog";
 
 interface TenantUser {
@@ -157,6 +158,9 @@ export const TenantUsersList = ({ tenantId, tenantName }: TenantUsersListProps) 
                       <Badge variant="outline">Sem Papel</Badge>
                     )}
                   </div>
+                  <Button size="icon" variant="ghost" title="Entrar como este usuário" aria-label={`Entrar como ${user.full_name}`} onClick={() => enterAs({ user_id: user.id })}>
+                    <LogIn className="h-4 w-4" />
+                  </Button>
                   <Button 
                     size="icon" 
                     variant="ghost"

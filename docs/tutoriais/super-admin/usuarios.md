@@ -14,7 +14,7 @@ A tela **Usuários** mostra as pessoas de todas as empresas, com o e-mail, a emp
 
 ## Encontrar um usuário
 
-Busque por nome, e-mail ou empresa. Filtre por **papel** e por **empresa**. No menu **⋯** de cada pessoa dá para **Editar** (dados, função, filas, conexões e senha) e **Excluir**.
+Busque por nome, e-mail ou empresa. Filtre por **papel** e por **empresa**. No menu **⋯** de cada pessoa dá para **Editar** (dados, função, filas, conexões e senha), **Entrar como este usuário** (veja [Entrar como um usuário ou empresa](#super-admin/entrar-como-usuario)) e **Excluir**.
 
 ## Criar um usuário
 

@@ -19,6 +19,8 @@ class AuthUser
     {
         $meta = is_array($u->meta) ? $u->meta : (json_decode((string) $u->meta, true) ?: []);
         $meta['full_name'] = $meta['full_name'] ?? $u->name;
+        // "Entrar como" do super admin: a tela mostra a faixa para voltar e não pede a verificação em duas etapas
+        $by = \App\Http\Controllers\Api\ImpersonationController::impersonator();
 
         return [
             'id' => (string) $u->id,
@@ -31,7 +33,8 @@ class AuthUser
             'updated_at' => Schema::isoDate($u->updated_at),
             'app_metadata' => ['provider' => 'email', 'providers' => ['email'], 'two_factor' => $u->hasTwoFactor()],
             'two_factor_enabled' => $u->hasTwoFactor(),
-            'two_factor_setup_required' => \App\Http\Controllers\Api\TwoFactorController::setupRequired($u),
+            'two_factor_setup_required' => ! $by && \App\Http\Controllers\Api\TwoFactorController::setupRequired($u),
+            'impersonated_by' => $by ? ['id' => (string) $by->id, 'name' => $by->name, 'email' => $by->email] : null,
             'user_metadata' => $meta,
         ];
     }

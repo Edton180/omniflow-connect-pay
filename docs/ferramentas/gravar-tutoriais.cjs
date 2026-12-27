@@ -38,6 +38,8 @@ const LOGINS = {
     agente: [process.env.AGENTE_LOGIN || 'atendente@demo.omniflow', process.env.AGENTE_SENHA || 'demo12345'],
     parceiro: [process.env.PARCEIRO_LOGIN || 'parceiro@demo.omniflow', process.env.PARCEIRO_SENHA || 'demo12345'],
 };
+// "Entrar como" troca a sessão: o roteiro dele usa um login só dele para não derrubar os outros vídeos do super admin
+LOGINS.superProprio = LOGINS.super;
 const OUT = path.join(__dirname, '..', 'tutoriais', 'midia');
 const VIEW = { width: 1440, height: 900 };
 const FPS = 25;

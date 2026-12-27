@@ -24,6 +24,7 @@ A primeira empresa (a sua, marcada como **dono do sistema**) não tem limite: us
 
 No menu **⋯** de cada linha:
 
+- **Entrar na empresa**: abre o sistema como o administrador da empresa vê. Veja [Entrar como um usuário ou empresa](#super-admin/entrar-como-usuario).
 - **Editar**: nome, WhatsApp, vencimento, plano, situação da assinatura e limites.
 
 ## Limites de cada empresa

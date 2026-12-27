@@ -460,6 +460,19 @@ const auth = {
     return { error: null };
   },
 
+  /**
+   * Super admin: entrar como um usuário (ou como o administrador de uma empresa) e voltar.
+   * A página recarrega inteira para que menu, permissões e dados sejam os da conta assumida.
+   */
+  async impersonate(target: { user_id?: string; tenant_id?: string }) {
+    const { ok, status, json } = await request("/auth/impersonate", { body: target });
+    return { data: ok ? json : null, error: ok ? null : toError(status, json) };
+  },
+  async stopImpersonating() {
+    const { ok, status, json } = await request("/auth/impersonate/stop", { body: {} });
+    return { data: ok ? json : null, error: ok ? null : toError(status, json) };
+  },
+
   async updateUser(attrs: { email?: string; password?: string; data?: Record<string, any>; current_password?: string }) {
     const { ok, status, json } = await request("/auth/user", { method: "PUT", body: attrs });
     if (!ok) return authResult({ user: null }, toError(status, json));
