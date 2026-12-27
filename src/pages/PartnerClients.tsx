@@ -9,11 +9,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { usePartner } from "@/hooks/usePartner";
 import { useAuth } from "@/hooks/useAuth";
-import { useTenantAccess } from "@/hooks/useTenantAccess";
+import { enterAs } from "@/components/admin/Impersonation";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,13 +46,8 @@ const NO_PLAN = "none";
 export default function PartnerClients() {
   const { partner: own, enterPartnerClient } = usePartner();
   const { isSuperAdmin } = useAuth();
-  const { setSelectedTenantId } = useTenantAccess();
-  // Super admin entra no cliente pela troca de empresa dele (a de parceiro não vale para o super admin)
-  const enter = (id: string) => {
-    if (!isSuperAdmin) return enterPartnerClient(id);
-    setSelectedTenantId(id);
-    window.location.assign("/dashboard");
-  };
+  // Super admin entra no cliente como o administrador dele (a troca de empresa abria o painel do próprio super admin)
+  const enter = (id: string) => (isSuperAdmin ? enterAs({ tenant_id: id }) : enterPartnerClient(id));
   // Super admin abre o painel de qualquer parceiro por Revenda › Abrir painel (?parceiro=<id>)
   const [params] = useSearchParams();
   const asAdmin = isSuperAdmin ? params.get("parceiro") : null;
@@ -187,7 +182,7 @@ export default function PartnerClients() {
           <Info className="h-4 w-4" />
           <AlertTitle>Como funciona</AlertTitle>
           <AlertDescription className="text-sm space-y-1">
-            <p>Cada cliente recebe a sua logo e as suas cores (Marca Branca). Use <b>Entrar</b> para configurar a empresa dele como se fosse o administrador. Para voltar, clique em <b>Voltar para minha empresa</b> no topo.</p>
+            <p>Cada cliente recebe a sua logo e as suas cores (Marca Branca). Use <b>Entrar</b> para configurar a empresa dele como se fosse o administrador. Para voltar, clique em <b>{isSuperAdmin ? "Voltar ao super admin" : "Voltar para minha empresa"}</b> no topo.</p>
             <p>{max !== null ? `Você usa ${clients.length} de ${max} clientes do seu contrato.` : `Você tem ${clients.length} cliente(s).`} Suspender bloqueia o acesso da empresa do cliente até você reativar.</p>
           </AlertDescription>
         </Alert>
@@ -201,7 +196,7 @@ export default function PartnerClients() {
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-lg">{c.name}</CardTitle>
-                    <Badge variant={c.is_active ? "default" : "destructive"}>{c.is_active ? "Ativo" : "Suspenso"}</Badge>
+                    <StatusBadge status={c.is_active ? "active" : "inactive"} label={c.is_active ? "Ativo" : "Suspenso"} />
                   </div>
                   <CardDescription>{c.admin_email ?? "sem administrador"} · desde {new Date(c.created_at).toLocaleDateString("pt-BR")}</CardDescription>
                 </CardHeader>
@@ -212,7 +207,8 @@ export default function PartnerClients() {
                     {c.plan_name && c.expiry_date && <span className="text-muted-foreground"> · {c.subscription_status === "trial" ? "teste até" : "vence"} {new Date(c.expiry_date).toLocaleDateString("pt-BR")}</span>}
                   </p>
                   <div className="flex gap-2 flex-wrap">
-                    <Button size="sm" onClick={() => enter(c.id)} disabled={!c.is_active}><LogIn className="h-4 w-4 mr-1" /> Entrar</Button>
+                    {/* Cores fixas: com temas de cor clara o botão primário ficava branco e sem texto visível */}
+                    <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => enter(c.id)} disabled={!c.is_active}><LogIn className="h-4 w-4 mr-1" /> Entrar</Button>
                     <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => run(c.id, { action: "set_active", client_id: c.id, is_active: !c.is_active })}>
                       {busy === c.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : c.is_active ? <Pause className="h-4 w-4 mr-1" /> : <Play className="h-4 w-4 mr-1" />}
                       {c.is_active ? "Suspender" : "Reativar"}
