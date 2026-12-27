@@ -23,7 +23,7 @@ No alto da tela ficam **Seus ganhos com a revenda neste mês**, o **total** e qu
 
 Cada linha mostra a empresa, os clientes (usados e o limite), a taxa da plataforma, como a parceira recebe dos clientes, o saldo da carteira, **seus ganhos** com ela (no mês e no total) e a situação.
 
-- **Abrir painel**: abre a tela Meus clientes da parceira.
+- **Abrir painel**: abre a tela Meus clientes da parceira. Em cada cliente, **Entrar** abre o sistema como o administrador daquela empresa (a faixa roxa embaixo mostra de quem é a conta) e **Voltar ao super admin** traz você de volta.
 - O lápis edita o limite e a taxa.
 - **Desligar** tira a revenda da empresa.
 
