@@ -1852,7 +1852,7 @@ export default function ServiceOrders() {
                 )}
               </ScrollArea>
 
-              <div className="sticky bottom-0 z-20 border-t bg-card p-3 space-y-2 lg:static">
+              <div className="sticky bottom-0 z-20 border-t bg-card p-3 space-y-2 lg:static lg:max-h-[70%] lg:shrink-0 lg:overflow-y-auto">
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
                   <span className="hidden text-muted-foreground sm:inline">Itens: <b className="text-foreground">{items.reduce((s, i) => s + Number(i.quantity || 0), 0)}</b></span>
                   <span className="text-muted-foreground">Subtotal: <b className="text-foreground">{brl(subtotal)}</b></span>
