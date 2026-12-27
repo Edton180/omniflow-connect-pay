@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { brl } from "@/lib/rtc";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -228,12 +229,12 @@ export default function ProductCatalog() {
       {sheetKind && <SheetImportDialog kind={sheetKind} tenantId={tenantId} open onOpenChange={(o) => !o && setSheetKind(null)}
         onDone={refreshStock} />}
       <div className="p-4 md:p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><Package className="h-6 w-6 text-primary" /> {t("products.title")}</h1>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="shrink-0">
+            <h1 className="text-2xl font-bold flex items-center gap-2 whitespace-nowrap"><Package className="h-6 w-6 text-primary" /> {t("products.title")}</h1>
             <p className="text-muted-foreground text-sm">{t("products.subtitle")}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 xl:justify-end">
             <Button variant="outline" onClick={() => setNfImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Entrada de nota (XML)</Button>
             {isAdmin && (
               <DropdownMenu>
@@ -271,7 +272,7 @@ export default function ProductCatalog() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
+          <TabsList className="h-auto w-full flex-wrap justify-start">
             <TabsTrigger value="products"><Package className="h-4 w-4 mr-1" /> Produtos</TabsTrigger>
             <TabsTrigger value="stores"><Store className="h-4 w-4 mr-1" /> Lojas</TabsTrigger>
             <TabsTrigger value="restock"><ShoppingCart className="h-4 w-4 mr-1" /> Repor e validade</TabsTrigger>
@@ -309,7 +310,7 @@ export default function ProductCatalog() {
                         <Badge variant={p.is_active ? "default" : "secondary"}>{p.is_active ? t("products.active") : t("products.inactive")}</Badge>
                       </div>
                       <div className="flex items-center justify-between mt-3">
-                        <span className="text-lg font-bold text-primary">R$ {Number(p.unit_price || 0).toFixed(2)}</span>
+                        <span className="text-lg font-bold text-primary">{brl(Number(p.unit_price || 0))}</span>
                         <div className="flex items-center gap-1">
                           {p.product_type === "kit" ? (
                             <span className="text-xs text-muted-foreground">Dá para montar: {overview?.kits?.[p.id] ?? "—"}</span>
@@ -616,7 +617,7 @@ export default function ProductCatalog() {
                 )}
                 {pricing && parseFloat(formData.cost_price) > 0 && suggestedPrice(parseFloat(formData.cost_price), pricing) > 0 && (
                   <div className="p-3 rounded-lg border text-sm flex flex-wrap items-center gap-2">
-                    <span><strong>Preço sugerido:</strong> R$ {suggestedPrice(parseFloat(formData.cost_price), pricing).toFixed(2)}</span>
+                    <span><strong>Preço sugerido:</strong> {brl(suggestedPrice(parseFloat(formData.cost_price), pricing))}</span>
                     <span className="text-xs text-muted-foreground">pela formação de preço da empresa (aba Preços)</span>
                     <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setFormData({ ...formData, unit_price: suggestedPrice(parseFloat(formData.cost_price), pricing).toFixed(2) })}>Usar este preço</Button>
                   </div>
