@@ -61,6 +61,10 @@ const TYPE: Record<string, string> = { docker: "Docker", git: "VPS (git)", pacot
 const EVO_SOURCE: Record<string, string> = { omniflow: "pelo seu projeto", oficial: "último código oficial", "oficial-versao": "versão oficial publicada", manual: "versão escolhida à mão" };
 const quando = (d: string | null | undefined) => (d ? new Date(d).toLocaleString("pt-BR") : "");
 
+// Selos da Evolution Go com cor própria: com a cor da marca clara o selo e o botão ficavam brancos sem texto
+const EVO_NOVA = "border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+const EVO_EM_DIA = "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+
 export default function SystemUpdate() {
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
@@ -267,8 +271,8 @@ export default function SystemUpdate() {
                     <div className="rounded-md border p-3 space-y-2">
                       <p className="text-sm font-medium">Pelo seu projeto</p>
                       <p className="text-xs text-muted-foreground">Usa a Evolution Go definida no seu repositório ({s.repo}): {evo.repo_version || "—"}.</p>
-                      <Badge variant={evo.repo_update ? "default" : "secondary"}>{evo.repo_update ? `Nova: ${evo.repo_version}` : "Em dia com o seu projeto"}</Badge>
-                      <Button size="sm" onClick={() => updateEvolution("omniflow")} disabled={busy || running || (evo.source === "omniflow" && !evo.repo_update)}>
+                      <Badge variant="outline" className={evo.repo_update ? EVO_NOVA : EVO_EM_DIA}>{evo.repo_update ? `Nova: ${evo.repo_version}` : "Em dia com o seu projeto"}</Badge>
+                      <Button size="sm" variant="outline" onClick={() => updateEvolution("omniflow")} disabled={busy || running || (evo.source === "omniflow" && !evo.repo_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar pelo meu projeto
                       </Button>
                     </div>
@@ -277,7 +281,7 @@ export default function SystemUpdate() {
                       <p className="text-xs text-muted-foreground">
                         Último código do GitHub da Evolution Foundation{evo.official ? `: ${evo.official.short}, ${quando(evo.official.date)} (${evo.official.message})` : ""}. Compila no servidor (alguns minutos) com a versão atual no ar.
                       </p>
-                      <Badge variant={evo.official_update ? "default" : "secondary"}>
+                      <Badge variant="outline" className={evo.official_update ? EVO_NOVA : EVO_EM_DIA}>
                         {evo.official_update ? (evo.official_changes ? `${evo.official_changes.ahead_by} mudança(s), ${evo.official_changes.files} arquivo(s)` : "Há código novo") : "Em dia com o oficial"}
                       </Badge>
                       {evo.official_changes && evo.official_changes.commits.length > 0 && (

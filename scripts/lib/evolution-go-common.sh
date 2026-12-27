@@ -179,24 +179,44 @@ official_head() {
   printf '%s %s' "${branch:-main}" "$sha"
 }
 
-# Versão da Evolution Go fixada no SEU repositório do OmniFlow, lida direto do GitHub (assim a
-# Evolution Go acompanha o repositório mesmo sem atualizar o sistema). Sem acesso: a da pasta local.
-remote_pinned_version() {
-  local repo branch token t v url auth
+# Arquivo do SEU repositório do OmniFlow, lido direto do GitHub (assim a Evolution Go acompanha o
+# repositório mesmo sem atualizar o sistema). Com o token (privado) e sem ele (público, ou token
+# vencido); pela API e, no limite de 60 consultas por hora, pelo raw.githubusercontent.com.
+remote_repo_file() {
+  local path="$1" repo branch token t url auth
   repo="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_REPO)"; repo="${repo:-Edton180/omniflow-connect-pay}"
   branch="$(env_get "$OMNIFLOW_ENV" OMNIFLOW_UPDATE_BRANCH)"; branch="${branch:-main}"
   token="$(token_github | tr -d " \"'\r")"; [[ "$token" != "SEU_TOKEN" ]] || token=""
-  # Com o token (privado) e sem ele (público, ou token vencido); pela API e, no limite de 60 consultas
-  # por hora, pelo raw.githubusercontent.com
   for t in ${token:+"$token"} ""; do
-    for url in "https://api.github.com/repos/${repo}/contents/infra/evolution-go/VERSION?ref=${branch}" \
-               "https://raw.githubusercontent.com/${repo}/${branch}/infra/evolution-go/VERSION"; do
+    for url in "https://api.github.com/repos/${repo}/contents/${path}?ref=${branch}" \
+               "https://raw.githubusercontent.com/${repo}/${branch}/${path}"; do
       auth=(); [[ -z "$t" ]] || auth=(-H "Authorization: Bearer ${t}")
-      v="$(curl -fsSL --max-time 15 ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github.raw' "$url" 2>/dev/null | tr -d ' \n\r' || true)"
-      if [[ "$v" =~ ^v?[0-9]+(\.[0-9]+)*([.-][0-9A-Za-z.-]+)?$ ]]; then printf '%s' "$v"; return 0; fi
+      curl -fsSL --max-time 15 ${auth[@]+"${auth[@]}"} -H 'Accept: application/vnd.github.raw' "$url" 2>/dev/null && return 0
     done
   done
+  return 1
+}
+
+# Versão da Evolution Go fixada no SEU repositório. Sem acesso: a da pasta local.
+remote_pinned_version() {
+  local v
+  v="$(remote_repo_file infra/evolution-go/VERSION | tr -d ' \n\r' || true)"
+  if [[ "$v" =~ ^v?[0-9]+(\.[0-9]+)*([.-][0-9A-Za-z.-]+)?$ ]]; then printf '%s' "$v"; return 0; fi
   pinned_version
+}
+
+# Receita de compilação (Dockerfile e override do compose) do SEU repositório: uma instalação que ainda
+# não atualizou o sistema compila com a receita atual (ex.: Go novo que a Evolution Go passou a pedir).
+# Sem acesso ou arquivo estranho, fica a da pasta local.
+refresh_build_recipe() {
+  local f tmp
+  for f in Dockerfile docker-compose.build.yml; do
+    tmp="$(mktemp)"
+    if remote_repo_file "infra/evolution-go/${f}" > "$tmp" && grep -qE '^(FROM golang|services:)' "$tmp"; then
+      cmp -s "$tmp" "${EVO_DIR}/${f}" || { cp "$tmp" "${EVO_DIR}/${f}"; ok "Receita de compilação atualizada pelo seu repositório: ${f}"; }
+    fi
+    rm -f "$tmp"
+  done
 }
 
 # Confere se a imagem/tag existe no registro (Docker Hub).

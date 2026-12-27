@@ -235,6 +235,7 @@ ok "Volumes: app (sessões), logs, postgres, backups"
 # -----------------------------------------------------------------------------
 # 5. Contêineres
 # -----------------------------------------------------------------------------
+[[ "$EVO_USE_BUILD" != "1" ]] || refresh_build_recipe
 compose config -q || fail "docker-compose.yml inválido com o .env atual"
 # A imagem nova é preparada com a atual ainda rodando: o WhatsApp só fica fora no instante da troca
 # (segundos) e as sessões, mensagens e instâncias ficam nos volumes, que não são tocados.
