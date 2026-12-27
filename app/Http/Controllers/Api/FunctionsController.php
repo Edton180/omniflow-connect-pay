@@ -33,6 +33,7 @@ class FunctionsController extends Controller
         'app-settings' => Functions\AppSettings::class,
         'system-settings' => Functions\SystemSettings::class,
         'mail-settings' => Functions\MailSettingsFunction::class,
+        'demo-companies' => Functions\DemoCompaniesFunction::class,
         'public-plans' => Functions\PublicPlans::class,
         'system-backup' => Functions\SystemBackup::class,
         'broadcast' => Functions\Broadcast::class,

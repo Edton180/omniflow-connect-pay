@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MailSettingsTab } from '@/components/settings/MailSettingsTab';
 import { WelcomeSettingsTab } from '@/components/settings/WelcomeSettingsTab';
+import { DemoCompaniesCard } from '@/components/settings/DemoCompaniesCard';
 import { useLanguage } from '@/hooks/useLanguage';
 import { languages } from '@/i18n/languages';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -208,6 +209,7 @@ export default function Settings() {
           <TabsContent value="general" className="space-y-6">
             {isSuperAdmin && (
               <>
+                <DemoCompaniesCard />
                 <Card>
                   <CardHeader>
                     <CardTitle>Webhook URL</CardTitle>

@@ -66,6 +66,8 @@ module.exports = [
         passos: [
             { legenda: 'Configurações do sistema valem para a plataforma inteira.', foto: true,
                 acao: (h) => h.mostrar('main :text("Configurações do Sistema")') },
+            { legenda: 'Empresas de demonstração: empresas fictícias com dados de todo o sistema para testar. Desligue para apagar só elas; ligue para criar de novo.',
+                acao: (h) => h.mostrar('main :text("Usar empresas de demonstração")') },
             { legenda: 'Geral: domínio e marca, gateways de pagamento, landing page, modo manutenção, dias de teste, fatura de renovação e tolerância.',
                 acao: (h) => h.mostrar('main :text("Modo Manutenção")') },
             { legenda: 'Autenticação: permitir cadastros, verificação de e-mail, duas etapas obrigatórias para administradores e tempo de sessão.', foto: true,

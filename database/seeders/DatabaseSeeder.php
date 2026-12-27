@@ -7,9 +7,11 @@
 namespace Database\Seeders;
 
 use App\Data\Schema;
+use App\Services\DemoCompanies;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Dados iniciais do sistema. Pode rodar quantas vezes quiser: só inclui o que
@@ -41,6 +43,19 @@ class DatabaseSeeder extends Seeder
         if ($email !== '' && $password !== '' && ! SuperAdmin::exists()) {
             SuperAdmin::create($email, $password, (string) env('OMNIFLOW_ADMIN_NAME', 'Administrador'));
             $this->command?->info("Super administrador criado: {$email}");
+        }
+
+        // Instalação nova já vem com empresas de demonstração (desligáveis em Configurações).
+        // OMNIFLOW_DEMO_COMPANIES=0 instala sem elas. Uma falha aqui nunca trava a instalação.
+        if (! app()->runningUnitTests() && filter_var(env('OMNIFLOW_DEMO_COMPANIES', true), FILTER_VALIDATE_BOOLEAN) && Schema::hasColumn('tenants', 'is_demo')) {
+            try {
+                if (DemoCompanies::installOnFirstRun()) {
+                    $this->command?->info('Empresas de demonstração criadas (senha demo12345). Desligue em Configurações.');
+                }
+            } catch (Throwable $e) {
+                report($e);
+                $this->command?->warn('Empresas de demonstração não foram criadas: '.$e->getMessage());
+            }
         }
     }
 
