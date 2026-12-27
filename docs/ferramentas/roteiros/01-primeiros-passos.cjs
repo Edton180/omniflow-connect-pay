@@ -55,6 +55,11 @@ module.exports = [
         video: 'primeiros-passos/meu-perfil',
         login: 'agente',
         inicio: '/dashboard',
+        // A atendente passa a trabalhar também na Loja do Centro, para o menu da conta mostrar Trocar de empresa
+        preparar: async (h) => {
+            require('child_process').execFileSync('php', ['artisan', 'tinker', '--execute', "DB::table('user_roles')->insert(['id' => (string) Str::uuid(), 'user_id' => DB::table('users')->where('email', 'atendente@demo.omniflow')->value('id'), 'tenant_id' => DB::table('tenants')->where('name', 'Loja do Centro')->value('id'), 'role' => 'agent', 'created_at' => now()]);"], { stdio: 'pipe' });
+            await h.ir('/dashboard');
+        },
         passos: [
             { legenda: 'Clique no seu nome, no canto de cima, e em Meu perfil.',
                 acao: async (h) => { await h.clicar('header button[aria-label="Minha conta"]'); await h.clicar('[role=menuitem]:has-text("Meu perfil")', 1500); } },
