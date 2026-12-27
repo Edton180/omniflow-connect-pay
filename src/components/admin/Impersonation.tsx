@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { ShieldAlert, Undo2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { useAuth, PARTNER_CLIENT_KEY } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -26,13 +25,16 @@ export async function enterAs(target: { user_id?: string; tenant_id?: string }) 
   reloadAs("/dashboard");
 }
 
-/** Aviso flutuante enquanto o super admin usa a conta de outra pessoa, com o botão para voltar. */
-export function ImpersonationBar() {
+// Quantos cabeçalhos (AppTopBar) mostram o selo: com ele na tela, o aviso flutuante some
+let headerChips = 0;
+const listeners = new Set<() => void>();
+const setHeaderChips = (d: number) => { headerChips += d; listeners.forEach((l) => l()); };
+
+function useImpersonation() {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const by = user?.impersonated_by as { name?: string; email?: string } | null | undefined;
-  if (!by) return null;
-  const who = user?.user_metadata?.full_name || user?.email;
+  const who = (user?.user_metadata?.full_name as string | undefined) || user?.email || "";
 
   const back = async () => {
     setBusy(true);
@@ -46,15 +48,46 @@ export function ImpersonationBar() {
     reloadAs(error ? "/auth" : "/admin/users");
   };
 
+  return { active: !!by, who, email: user?.email, busy, back };
+}
+
+/** Selo pequeno com o botão de voltar; cores fixas para o tema da empresa não deixar ilegível. */
+function Chip({ who, email, busy, back }: { who: string; email?: string; busy: boolean; back: () => void }) {
   return (
-    <div role="status" className="fixed inset-x-0 bottom-3 z-[100] mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-center gap-2 rounded-full border border-white/20 px-4 py-1.5 text-xs font-medium shadow-lg sm:text-sm"
-      // Cores fixas: o tema da empresa (cores, modo escuro) não pode deixar o aviso ilegível
+    <div role="status" title={`Você está usando a conta de ${who} (${email}) como super admin`}
+      className="flex h-8 max-w-[14rem] shrink-0 items-center gap-1 rounded-full pl-2.5 pr-1 text-xs font-medium"
       style={{ backgroundColor: "#4c1d95", color: "#ffffff" }}>
-      <ShieldAlert className="h-4 w-4 shrink-0" />
-      <span>
-        Você está usando a conta de <strong>{who}</strong> ({user?.email}) como super admin.
-      </span>
-      <Button size="sm" onClick={back} disabled={busy} style={{ backgroundColor: "#ffffff", color: "#4c1d95" }} className="font-semibold hover:opacity-90">Voltar ao super admin</Button>
+      <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="sr-only md:not-sr-only md:truncate"><span className="sr-only">Usando a conta de </span>{who}</span>
+      <button type="button" onClick={back} disabled={busy} aria-label="Voltar ao super admin" title="Voltar ao super admin"
+        className="flex h-6 shrink-0 items-center gap-1 rounded-full px-2 font-semibold hover:opacity-90 disabled:opacity-60"
+        style={{ backgroundColor: "#ffffff", color: "#4c1d95" }}>
+        <Undo2 className="h-3.5 w-3.5" aria-hidden /><span className="hidden sm:inline">Voltar</span>
+      </button>
     </div>
   );
+}
+
+/** No cabeçalho das telas do sistema (AppTopBar). */
+export function ImpersonationChip() {
+  const s = useImpersonation();
+  useEffect(() => {
+    if (!s.active) return;
+    setHeaderChips(1);
+    return () => setHeaderChips(-1);
+  }, [s.active]);
+  return s.active ? <Chip {...s} /> : null;
+}
+
+/** Telas sem cabeçalho (pagamento pendente, assistente inicial): o mesmo selo, pequeno, no canto de cima. */
+export function ImpersonationBar() {
+  const s = useImpersonation();
+  const [, render] = useState(0);
+  useEffect(() => {
+    const l = () => render((n) => n + 1);
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  }, []);
+  if (!s.active || headerChips > 0) return null;
+  return <div className="fixed right-3 top-3 z-[100] shadow-lg rounded-full"><Chip {...s} /></div>;
 }
