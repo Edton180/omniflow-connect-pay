@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { TicketChannelBadge } from "@/components/tickets/TicketChannelBadge";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { db } from "@/lib/db";
+import { CustomActionsMenu } from "@/components/integrations/CustomActionsMenu";
 import { DeleteConversationButton, deleteConversation, useCanDeleteConversation } from "@/components/tickets/DeleteConversation";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantAccess } from "@/hooks/useTenantAccess";
@@ -1260,6 +1261,7 @@ export default function TicketsImproved() {
                       }}><Link2 className="mr-2 h-4 w-4" />Copiar link do atendimento</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <CustomActionsMenu ticketId={selectedTicket.id} />
                   <Button
                     variant="ghost"
                     size="icon"

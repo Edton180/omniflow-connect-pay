@@ -72,9 +72,9 @@ export function CommandPalette() {
         
         <CommandGroup heading="Telas">
           {screens.map((item) => (
-            <CommandItem key={item.href} value={`${t(item.titleKey)} ${item.href}`} onSelect={() => runCommand(() => navigate(item.href))}>
+            <CommandItem key={item.href} value={`${(item as { label?: string }).label ?? t(item.titleKey)} ${item.href}`} onSelect={() => runCommand(() => navigate(item.href))}>
               <item.icon className="mr-2 h-4 w-4" />
-              <span>{t(item.titleKey)}</span>
+              <span>{(item as { label?: string }).label ?? t(item.titleKey)}</span>
             </CommandItem>
           ))}
         </CommandGroup>

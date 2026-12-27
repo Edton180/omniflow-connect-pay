@@ -44,6 +44,9 @@ Route::middleware(['auth', \App\Http\Middleware\RequireTwoFactor::class])->group
 });
 
 // O que os buscadores leem: o que podem visitar e a lista de páginas públicas
+// Login integrado: link de uso único criado pela API (POST /api/v1/login-link)
+Route::get('/entrar/link/{token}', \App\Http\Controllers\Public\LoginLinkController::class)->middleware('throttle:30,1');
+
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 

@@ -13,7 +13,9 @@ use App\Services\Sequences\SequenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\Integrations\Integrations;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * API externa v1 (integrações, N8N, Make, sistemas próprios). Tudo fica restrito à empresa do token.
@@ -202,5 +204,43 @@ class ApiController extends Controller
         $rows = $query->forPage($page, $per)->get($columns);
 
         return response()->json(['data' => $rows, 'meta' => ['pagina' => $page, 'por_pagina' => $per, 'total' => $total]]);
+    }
+
+    /**
+     * POST /api/v1/login-link {email, redirect?}: link de uso único (2 minutos) para a pessoa entrar sem senha.
+     * Só com token marcado como "login integrado".
+     */
+    public function loginLink(Request $r): JsonResponse
+    {
+        if (! DB::table('api_tokens')->where('id', $r->attributes->get('api_token_id'))->value('allow_login')) {
+            return response()->json(['error' => 'Este token não tem o login integrado ligado (Integrações › API).'], 403);
+        }
+        try {
+            return response()->json(['data' => Integrations::loginLink($this->tenant($r), (string) $r->input('email'), $r->input('redirect'))]);
+        } catch (RuntimeException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * POST /api/v1/empresas {name, admin_name, admin_email, admin_password, whatsapp?, plan_id?, trial_days?}:
+     * empresa parceira (revenda) cria um cliente, com as mesmas regras de Meus clientes.
+     */
+    public function createClient(Request $r): JsonResponse
+    {
+        $tenant = $this->tenant($r);
+        if (! DB::table('tenants')->where('id', $tenant)->value('is_partner')) {
+            return response()->json(['error' => 'Só empresas parceiras (revenda) criam clientes pela API.'], 403);
+        }
+        $req = Request::create('/', 'POST', ['action' => 'create', 'tenant_id' => $tenant] + $r->only(['name', 'admin_name', 'admin_email', 'admin_password', 'whatsapp', 'plan_id', 'trial_days']));
+        try {
+            $out = app(\App\Functions\PartnerClientsFunction::class)->handle($req, \App\Data\Viewer::service());
+        } catch (\App\Functions\FunctionException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status >= 400 ? $e->status : 422);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['error' => collect($e->errors())->flatten()->first()], 422);
+        }
+
+        return response()->json(['data' => $out['client']], 201);
     }
 }

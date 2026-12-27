@@ -70,6 +70,10 @@ const BroadcastMessages = lazy(() => import("./pages/BroadcastMessages"));
 const Flows = lazy(() => import("./pages/Flows"));
 const ScheduledMessages = lazy(() => import("./pages/ScheduledMessages"));
 const ApiTokens = lazy(() => import("./pages/ApiTokens"));
+const CustomActionPage = lazy(() => import("./pages/CustomActionPage"));
+const WhatsAppLinkGenerator = lazy(() => import("./pages/WhatsAppLinkGenerator"));
+const PublicStatus = lazy(() => import("./pages/PublicStatus"));
+const SuggestionsAdmin = lazy(() => import("./pages/SuggestionsAdmin"));
 const AdvancedAnalytics = lazy(() => import("./pages/AdvancedAnalytics"));
 const ChatbotSettings = lazy(() => import("./pages/ChatbotSettings"));
 const WebChatSetup = lazy(() => import("./pages/WebChatSetup"));
@@ -198,6 +202,8 @@ const App = () => (
             <Route path="/entrar/:slug" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/gerador-de-link-whatsapp" element={<WhatsAppLinkGenerator />} />
+            <Route path="/status" element={<PublicStatus />} />
             <Route path="/setup" element={<SetupWizard />} />
             <Route path="/force-logout" element={<ForceLogout />} />
             <Route path="/system-reset" element={<SystemReset />} />
@@ -224,7 +230,7 @@ const App = () => (
             <Route path="/webhooks" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookDashboard /></AuthGuard>} />
             {/* Relatórios Financeiros agora é a aba "Por mês e gateway" de Receita e Faturamento */}
             <Route path="/financial-reports" element={<Navigate to="/admin/revenue?aba=relatorios" replace />} />
-            <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><WebhookConfig /></AuthGuard>} />
+            <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebhookConfig /></AuthGuard>} />
             <Route path="/branding" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Branding /></AuthGuard>} />
             <Route path="/landing-page-editor" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><LandingPageEditor /></AuthGuard>} />
             <Route path="/admin/tenants" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><TenantManagement /></AuthGuard>} />
@@ -251,6 +257,8 @@ const App = () => (
             <Route path="/flows" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Flows /></AuthGuard>} />
             <Route path="/flows/:id" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Flows /></AuthGuard>} />
             <Route path="/scheduled-messages" element={<AuthGuard requireAuth><ScheduledMessages /></AuthGuard>} />
+            <Route path="/admin/sugestoes-e-status" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuggestionsAdmin /></AuthGuard>} />
+            <Route path="/acoes/:id" element={<AuthGuard requireAuth><CustomActionPage /></AuthGuard>} />
             <Route path="/api-tokens" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ApiTokens /></AuthGuard>} />
             <Route path="/whatsapp-templates" element={<AuthGuard requireAuth><WhatsAppTemplates /></AuthGuard>} />
             <Route path="/whatsapp-costs" element={<AuthGuard requireAuth><WhatsAppCosts /></AuthGuard>} />

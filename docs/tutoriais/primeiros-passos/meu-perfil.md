@@ -50,3 +50,12 @@ Além da senha, o login passa a pedir um código de 6 números do aplicativo aut
 
 - **Baixar meus dados:** gera um arquivo com tudo o que o sistema guarda sobre você.
 - **Pedir exclusão da conta:** envia o pedido à empresa, que tem o prazo da lei para responder.
+
+## Sugerir melhoria
+
+No menu da conta (sua foto, no canto de cima), clique em **Sugerir melhoria**. Escolha o tipo (ideia de melhoria, algo não funciona ou elogio), escreva e clique em **Enviar**. A tela em que você está vai junto. Na aba **Minhas sugestões** você acompanha a situação e a resposta da equipe.
+
+## Trabalhar em mais de uma empresa
+
+Quem faz parte de mais de uma empresa vê, no menu da conta, a lista **Trocar de empresa**. Clique na empresa para trocar: o sistema abre o painel dela, com as conversas, os contatos e os relatórios dessa empresa. Para ser adicionado a outra empresa, peça ao administrador dela para cadastrar você em Usuários com o mesmo e-mail: você continua entrando com a mesma senha.
+

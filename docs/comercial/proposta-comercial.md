@@ -98,6 +98,28 @@ taxa da maquininha por bandeira e parcelas, multa e juros no atraso, ficha finan
 do banco (OFX), DRE gerencial, fluxo de caixa projetado, resumo do negócio e assistente do dono no WhatsApp (#resumo, #saldo). Análises por canal,
 fila e atendente, CSAT e relatórios em PDF, CSV e Excel.
 
+## Ligações, satisfação e anúncios
+
+| Relatório de anúncios | Pesquisa de satisfação |
+|---|---|
+| ![Anúncios](../screenshots/anuncios/anuncios.png) | ![CSAT](../screenshots/avaliacoes/csat-relatorio.png) |
+
+Ligações pelo WhatsApp (API oficial e API WhatsApp BOB) com gravação, transcrição e menu de voz que atende enquanto a
+equipe não pega. Pesquisa de satisfação em carinhas, emojis, estrelas ou nota de 0 a 10, por canal e equipe.
+Origem do anúncio (Meta Ads e Google Ads) em cada conversa e card do CRM, com investimento, custo por card e retorno.
+Relatórios de desempenho (medianas, capacidade, qualidade por equipe) e de custos do WhatsApp oficial.
+
+## Integrações
+
+| Ação na conversa abrindo o ERP | Gerador de link do WhatsApp |
+|---|---|
+| ![Ações](../screenshots/integracoes/conversa-acao-painel.png) | ![Gerador](../screenshots/extras/gerador.png) |
+
+API com tokens limitados por IP e login integrado, webhooks de cards, notas, etiquetas e modelos com filtro por canal e
+fila, botões e menus que abrem o sistema da empresa com token assinado, revenda que cria clientes pela API, troca de
+empresa para quem trabalha em várias, botão Sugerir melhoria, página pública de status e gerador grátis de link do
+WhatsApp para o site.
+
 ## Segurança do Trabalho (módulo opcional)
 
 Para clínicas e consultorias de saúde e segurança do trabalho: empresas atendidas (CNPJ, CPF, CAEPF ou CNO

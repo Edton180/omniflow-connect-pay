@@ -25,6 +25,8 @@ class PublicSeo
     private const PUBLIC_PAGES = [
         'signup' => ['Criar conta', 'Crie sua conta e comece a atender seus clientes pelo WhatsApp, Instagram, Facebook e Telegram em um só lugar.'],
         'auth' => ['Entrar', 'Acesse sua conta para atender clientes, acompanhar conversas e gerenciar sua equipe.'],
+        'gerador-de-link-whatsapp' => ['Gerador de link do WhatsApp grátis', 'Crie grátis um link wa.me do WhatsApp com mensagem pronta e QR Code para o seu site, Instagram, anúncios e cartão de visita.'],
+        'status' => ['Status do sistema', 'Situação de cada módulo em tempo real: painel, canais de WhatsApp, disparos, agentes de IA, pagamentos e API.'],
     ];
 
     /**
@@ -53,6 +55,19 @@ class PublicSeo
             $page['canonical'] = $base.'/'.$path;
             $page['index'] = true;
             $page['body'] = '<h1>'.e($label.' - '.$site).'</h1><p>'.e($description).'</p><p><a href="/">'.e($site).'</a></p>';
+            if ($path === 'gerador-de-link-whatsapp') {
+                $faq = [
+                    ['O que é o link do WhatsApp?', 'É um endereço wa.me que abre a conversa com o seu número no WhatsApp, já com a mensagem escrita, sem o cliente salvar o contato.'],
+                    ['O gerador é grátis?', 'Sim. Digite o número com DDD, escreva a mensagem e copie o link ou baixe o QR Code. Não precisa de cadastro.'],
+                    ['Onde usar o link?', 'Na bio do Instagram, no site, em anúncios, no e-mail, no cartão de visita (pelo QR Code) e em qualquer botão de contato.'],
+                ];
+                $page['jsonld'][] = ['@context' => 'https://schema.org', '@type' => 'WebApplication', 'name' => $label, 'url' => $page['canonical'],
+                    'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web', 'inLanguage' => 'pt-BR',
+                    'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'BRL'], 'description' => $description];
+                $page['jsonld'][] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn ($q) => [
+                    '@type' => 'Question', 'name' => $q[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q[1]]], $faq)];
+                $page['body'] .= implode('', array_map(fn ($q) => '<h2>'.e($q[0]).'</h2><p>'.e($q[1]).'</p>', $faq));
+            }
 
             return $page;
         }
@@ -71,6 +86,8 @@ class PublicSeo
             ['loc' => $base.'/', 'lastmod' => $this->date($landing['updated_at'] ?? null), 'priority' => '1.0'],
             ['loc' => $base.'/signup', 'lastmod' => null, 'priority' => '0.8'],
             ['loc' => $base.'/auth', 'lastmod' => null, 'priority' => '0.3'],
+            ['loc' => $base.'/gerador-de-link-whatsapp', 'lastmod' => null, 'priority' => '0.7'],
+            ['loc' => $base.'/status', 'lastmod' => null, 'priority' => '0.3'],
         ];
         if (is_file(base_path('docs/manual/README.md'))) {
             $urls[] = ['loc' => $base.'/manual', 'lastmod' => date('Y-m-d', (int) filemtime(base_path('docs/manual/README.md'))), 'priority' => '0.6'];

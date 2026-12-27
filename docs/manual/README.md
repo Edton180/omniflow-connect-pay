@@ -1080,6 +1080,8 @@ ações dele. A aba **Documentação** traz os eventos e exemplos.
 | PATCH | `/tickets/{id}` | Muda o status, ex.: `{"status": "closed"}` |
 | GET | `/sequencias` | Lista as sequências (Disparos › Sequências) |
 | POST | `/sequencias/{id}/inscrever` | Inscreve um contato: `{"contact_id": "..."}` ou `{"to": "5511999999999", "name": "Maria"}` (cria o contato se não existir) |
+| POST | `/login-link` | Login integrado: `{"email": "...", "redirect": "/tickets"}` devolve um link de uso único, válido por 2 minutos, para a pessoa entrar sem senha (só com token que tenha **Login integrado** ligado) |
+| POST | `/empresas` | Só para revenda: cria um cliente com `name`, `admin_name`, `admin_email`, `admin_password`, `whatsapp`, `plan_id` e `trial_days` |
 
 ```bash
 curl -X POST https://SEU-DOMINIO/api/v1/mensagens \
@@ -1088,6 +1090,31 @@ curl -X POST https://SEU-DOMINIO/api/v1/mensagens \
 ```
 
 Limite de 120 chamadas por minuto por token. Erros voltam com `error` e o código HTTP 401, 404 ou 422.
+
+![Token com IPs e login integrado](../screenshots/integracoes/token-lista.png)
+
+- **IPs autorizados:** um IP ou faixa (ex.: `200.150.20.0/24`) por linha. O token só funciona a partir
+  desses endereços; de outro IP a API responde 403. Vazio aceita qualquer IP. **Ajustar** muda os IPs
+  e o login integrado de um token que já existe.
+- **Login integrado:** o seu sistema chama `POST /login-link` e manda a pessoa para o link devolvido; ela
+  entra no OmniFlow já na tela escolhida. O link vale uma vez só, por 2 minutos. Não vale para o
+  administrador do sistema nem para quem usa verificação em duas etapas.
+
+#### Ações e menus personalizados
+
+| Cadastro | Na conversa | No menu lateral |
+|---|---|---|
+| ![Ações e menus](../screenshots/integracoes/acoes-lista.png) | ![Ação aberta na conversa](../screenshots/integracoes/conversa-acao-painel.png) | ![Item no menu](../screenshots/integracoes/menu-acao.png) |
+
+Botões que abrem uma tela do sistema da empresa (ERP, loja, financeiro) sem sair do OmniFlow.
+
+- **Nova ação:** nome do botão, endereço, onde aparece (**Na conversa**, no botão de raio **Ações** do
+  topo da conversa, ou **No menu lateral**, no grupo **Seus sistemas**), como abre (dentro do OmniFlow ou
+  em nova aba) e quem vê (administrador, supervisor, atendente; vazio = todos). Até 30 ações.
+- O endereço abre com `?omniflow_token=...` no fim: um JWT (HS256) assinado com o **segredo da
+  assinatura**, válido por 5 minutos, com a empresa, a pessoa, o atendimento e o contato da conversa.
+  O seu sistema confere a assinatura com o segredo e já abre o cliente certo.
+- **Gerar outro** troca o segredo; o anterior para de valer na hora.
 
 **Quem vê:** administrador da empresa.
 
@@ -1099,6 +1126,12 @@ Limite de 120 chamadas por minuto por token. Erros voltam com `error` e o códig
 
 **Para que serve:** o registro de tudo que os canais e os meios de pagamento enviaram ao sistema, com
 reprocessamento, e os endereços para cadastrar em cada provedor.
+
+**Configurar webhooks** (Integrações › Configurar webhooks, também para o administrador da empresa):
+o OmniFlow avisa o seu sistema quando algo acontece. Além de conversa aberta/encerrada e mensagem, há
+os eventos **card criado**, **card mudou de etapa**, **card ganho/perdido**, **nota interna**,
+**etiquetas do contato alteradas** e **modelo de mensagem criado**. Em **Filtros**, marque canais e
+filas para receber só o que interessa; eventos sem canal (ex.: card do CRM) passam sempre.
 
 ### Chat do site
 
@@ -1315,6 +1348,22 @@ Guia completo em [saúde e retenção](../sistema/saude-e-retencao.md). No servi
 `bash instalar.sh --diagnostico` confere a instalação inteira (veja o
 [guia do diagnóstico](../instalacao/diagnostico.md)).
 
+### Sugestões e status
+
+| Sugestões das empresas | Página pública de status |
+|---|---|
+| ![Sugestões](../screenshots/extras/admin-sugestoes.png) | ![Status](../screenshots/extras/status.png) |
+
+**Para que serve:** ler e responder o que as empresas mandam pelo botão **Sugerir melhoria** e publicar
+avisos na página pública **/status**.
+
+- **Sugestões:** cada uma vem com a empresa, a pessoa, a data e a tela em que ela estava. Troque a situação
+  (Recebida, Em análise, Planejada, Feita, Não vamos fazer) e escreva uma resposta; a pessoa vê em
+  Sugerir melhoria › Minhas sugestões.
+- **Página de status:** situação de cada módulo (painel, canais de WhatsApp, disparos, IA, pagamentos, API).
+  O banco, as rotinas agendadas e a fila de envios são conferidos sozinhos; os avisos de instabilidade e
+  manutenção são publicados aqui e ficam no histórico de 30 dias depois de **Resolvido**.
+
 ### Atualização do sistema
 
 ![Atualização do sistema](../screenshots/barra-lateral/atualizacao.png)
@@ -1385,6 +1434,16 @@ restauração e exclusão. Pelo terminal: `php artisan omniflow:backup --arquivo
 
 Nome, foto, telefone, senha e idioma (27 idiomas).
 
+| Menu da conta | Sugerir melhoria |
+|---|---|
+| ![Menu da conta](../screenshots/extras/menu-conta.png) | ![Sugerir melhoria](../screenshots/extras/sugerir.png) |
+
+- **Trocar de empresa:** quem faz parte de mais de uma empresa escolhe a empresa ativa no menu da conta; as
+  conversas, os contatos e os relatórios passam a ser os dela. Para pôr alguém que já tem conta na sua
+  empresa, cadastre em Usuários com o mesmo e-mail: a pessoa continua com a senha que já usa.
+- **Sugerir melhoria:** manda uma ideia, um problema ou um elogio para a equipe do sistema, com a tela em
+  que a pessoa está. A aba **Minhas sugestões** mostra a situação e a resposta.
+
 ## Tema escuro, celular e tablet
 
 ![Tema escuro](../screenshots/12-tema-escuro.png)
@@ -1402,6 +1461,16 @@ Nome, foto, telefone, senha e idioma (27 idiomas).
 | Login | Cadastro |
 |---|---|
 | ![Login](../screenshots/01-login.png) | ![Cadastro](../screenshots/03-cadastro.png) |
+
+## Páginas públicas
+
+| Gerador de link do WhatsApp | Status do sistema |
+|---|---|
+| ![Gerador de link](../screenshots/extras/gerador.png) | ![Status](../screenshots/extras/status.png) |
+
+- **/gerador-de-link-whatsapp:** qualquer pessoa cria grátis o link wa.me com mensagem pronta e baixa o QR
+  Code. A página entra no Google (sitemap, perguntas frequentes) e convida a criar uma conta.
+- **/status:** situação de cada módulo em tempo real e os avisos dos últimos 30 dias.
 
 ---
 

@@ -16,11 +16,16 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import { Copy, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { ApiTester } from "@/components/api/ApiTester";
+import { CustomActionsCard } from "@/components/integrations/CustomActionsCard";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Token = { id: string; name: string; last_four: string; last_used_at: string | null; created_at: string };
+type Token = { id: string; name: string; last_four: string; last_used_at: string | null; created_at: string; allowed_ips: string[]; allow_login: boolean };
 
 const ENDPOINTS: [string, string, string][] = [
   ["GET", "/canais", "Lista os canais da empresa (id, nome, tipo, status)."],
@@ -32,6 +37,8 @@ const ENDPOINTS: [string, string, string][] = [
   ["PATCH", "/tickets/{id}", "Muda o status de um ticket, ex.: {\"status\": \"closed\"}."],
   ["GET", "/sequencias", "Lista as sequências (Disparos › Sequências)."],
   ["POST", "/sequencias/{id}/inscrever", "Inscreve um contato: {\"contact_id\": \"...\"} ou {\"to\": \"5511999999999\", \"name\": \"Maria\"}."],
+  ["POST", "/login-link", "Login integrado (token com a opção ligada): {\"email\": \"...\", \"redirect\": \"/tickets\"} devolve um link de uso único, válido por 2 minutos, para a pessoa entrar sem senha."],
+  ["POST", "/empresas", "Só para revenda: cria um cliente com name, admin_name, admin_email, admin_password, whatsapp, plan_id e trial_days."],
 ];
 
 export default function ApiTokens() {
@@ -42,6 +49,9 @@ export default function ApiTokens() {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const [revoke, setRevoke] = useState<Token | null>(null);
+  const [ips, setIps] = useState("");
+  const [allowLogin, setAllowLogin] = useState(false);
+  const [editing, setEditing] = useState<Token | null>(null);
 
   const call = useCallback(async (body: Record<string, unknown>) => {
     const { data, error } = await db.functions.invoke("api-tokens", { body: { tenant_id: effectiveTenantId, ...body } });
@@ -63,12 +73,24 @@ export default function ApiTokens() {
 
   const create = async () => {
     setBusy(true);
-    const data = await call({ action: "create", name });
+    const data = await call({ action: "create", name, allowed_ips: ips, allow_login: allowLogin });
     setBusy(false);
     if (data) {
       setTokens(data.tokens);
       setCreated(data.token);
       setName("");
+      setIps("");
+      setAllowLogin(false);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    const data = await call({ action: "update", id: editing.id, allowed_ips: editing.allowed_ips.join("\n"), allow_login: editing.allow_login });
+    if (data) {
+      setTokens(data.tokens);
+      setEditing(null);
+      toast.success("Token atualizado");
     }
   };
 
@@ -128,6 +150,17 @@ export default function ApiTokens() {
                 {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />} Criar token
               </Button>
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="token-ips">IPs autorizados (opcional)</Label>
+                <Textarea id="token-ips" rows={2} value={ips} onChange={(e) => setIps(e.target.value)} placeholder={"200.150.10.5\n200.150.20.0/24"} className="font-mono text-xs" />
+                <p className="text-xs text-muted-foreground mt-1">Um por linha. Vazio aceita qualquer IP.</p>
+              </div>
+              <label className="flex items-start gap-2 text-sm pt-6">
+                <Switch checked={allowLogin} onCheckedChange={setAllowLogin} aria-label="Login integrado" />
+                <span><b>Login integrado</b><br /><span className="text-xs text-muted-foreground">Permite que seu sistema gere um link para a pessoa entrar no Omniflow sem senha (POST /login-link).</span></span>
+              </label>
+            </div>
             {!tokens ? (
               <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin" /></div>
             ) : tokens.length === 0 ? (
@@ -141,7 +174,12 @@ export default function ApiTokens() {
                       <div className="text-xs text-muted-foreground">
                         of_…{t.last_four} · criado em {format(new Date(t.created_at), "dd/MM/yyyy")} · {t.last_used_at ? `último uso ${format(new Date(t.last_used_at), "dd/MM/yyyy HH:mm")}` : "nunca usado"}
                       </div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <Badge variant="outline" className="text-[10px]">{t.allowed_ips.length ? `IPs: ${t.allowed_ips.join(", ")}` : "Qualquer IP"}</Badge>
+                        {t.allow_login && <Badge variant="secondary" className="text-[10px]">Login integrado</Badge>}
+                      </div>
                     </div>
+                    <Button size="sm" variant="ghost" onClick={() => setEditing({ ...t })}><Pencil className="h-4 w-4 mr-1" /> Ajustar</Button>
                     <Button size="sm" variant="ghost" onClick={() => setRevoke(t)}><Trash2 className="h-4 w-4 mr-1" /> Revogar</Button>
                   </div>
                 ))}
@@ -174,7 +212,31 @@ export default function ApiTokens() {
         </Card>
 
         <ApiTester key={created || "tester"} baseUrl={baseUrl} initialToken={created} />
+
+        <CustomActionsCard tenantId={effectiveTenantId} />
       </div>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Ajustar o token {editing?.name}</DialogTitle></DialogHeader>
+          {editing && (
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="edit-ips">IPs autorizados</Label>
+                <Textarea id="edit-ips" rows={3} className="font-mono text-xs" value={editing.allowed_ips.join("\n")}
+                  onChange={(e) => setEditing({ ...editing, allowed_ips: e.target.value.split(/\n/) })} placeholder="Vazio aceita qualquer IP" />
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <Switch checked={editing.allow_login} onCheckedChange={(v) => setEditing({ ...editing, allow_login: v })} /> Login integrado
+              </label>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>Cancelar</Button>
+            <Button onClick={saveEdit}>Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!revoke} onOpenChange={(o) => !o && setRevoke(null)}>
         <AlertDialogContent>

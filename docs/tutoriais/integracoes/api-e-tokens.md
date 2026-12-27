@@ -3,7 +3,7 @@ titulo: API e tokens
 resumo: Crie tokens para ligar o sistema ao seu site, ERP, N8N ou Make e teste a API sem programar.
 categoria: Integrações
 ordem: 1
-telas: /api-tokens
+telas: /api-tokens, /acoes/:id
 perfil: admin
 video: integracoes/api-e-tokens
 ---
@@ -33,6 +33,8 @@ O quadro **Como usar** traz o endereço base (terminado em `/api/v1`) e todas as
 - `GET /contatos` e `POST /contatos`: lista, busca, cria ou atualiza contatos.
 - `GET /tickets` e `PATCH /tickets/{id}`: lista os tickets e muda a situação.
 - `GET /sequencias` e `POST /sequencias/{id}/inscrever`: lista as sequências e inscreve um contato.
+- `POST /login-link`: login integrado (veja abaixo).
+- `POST /empresas`: só para revenda, cria uma empresa cliente.
 
 ![Como usar](midia/integracoes/api-e-tokens-3.jpg)
 
@@ -43,3 +45,18 @@ As respostas são JSON. Erros voltam com o código HTTP 401, 404 ou 422 e a mens
 Em **Testar a API**, cole um token e clique em **Conferir token e canais**. Depois, informe um telefone, escolha o canal e envie uma mensagem de teste.
 
 ![Testar a API](midia/integracoes/api-e-tokens-4.jpg)
+
+## Limitar por IP e login integrado
+
+Ao criar o token, preencha **IPs autorizados** (um por linha) para o token só funcionar a partir desses endereços. Ligue **Login integrado** para o seu sistema gerar, pelo `POST /login-link`, um link que faz a pessoa entrar sem digitar a senha. O link vale uma vez, por 2 minutos. Para mudar depois, clique em **Ajustar** no token.
+
+## Ações e menus personalizados
+
+No quadro **Ações e menus personalizados**, clique em **Nova ação** para criar um botão que abre uma tela do seu sistema:
+
+1. Dê um nome (por exemplo, "Pedidos do cliente") e cole o endereço.
+2. Em **Onde aparece**, escolha **Na conversa** (botão de raio **Ações**, no topo da conversa) ou **No menu lateral** (grupo **Seus sistemas**).
+3. Em **Como abre**, escolha dentro do sistema ou em nova aba.
+4. Marque quem vê o botão e clique em **Salvar**.
+
+O endereço recebe `omniflow_token`, assinado com o **segredo da assinatura** mostrado no quadro. Com ele, o seu sistema sabe quem clicou e de qual conversa e contato. **Gerar outro** troca o segredo.

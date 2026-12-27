@@ -421,13 +421,15 @@ export const UserManagement = () => {
         }
 
         if (data?.user_id) await saveUserChannels(data.user_id, formData.tenant_id);
-        if (data?.user_id && formData.access_profile_id) {
+        if (data?.user_id && formData.access_profile_id && !data.linked) {
           await db.from("profiles").update({ access_profile_id: formData.access_profile_id }).eq("id", data.user_id);
         }
 
         toast({
-          title: "Usuário criado",
-          description: "O novo usuário foi criado com sucesso.",
+          title: data?.linked ? "Pessoa adicionada à empresa" : "Usuário criado",
+          description: data?.linked
+            ? "Este e-mail já tinha conta: a pessoa entra com a senha que já usa e troca de empresa pelo menu da conta."
+            : "O novo usuário foi criado com sucesso.",
         });
       }
 

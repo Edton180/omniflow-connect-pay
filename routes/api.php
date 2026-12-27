@@ -76,6 +76,9 @@ Route::prefix('ajuda/{tenant}')->middleware('throttle:webhooks')->where(['tenant
         Route::get('{article}', 'show')->where('article', '[a-z0-9-]{1,150}');
     });
 
+// ------------------------------------------------------------------ página pública de status
+Route::get('status', \App\Http\Controllers\Public\StatusController::class)->middleware('throttle:60,1');
+
 // ------------------------------------------------------------------ login com a marca da empresa
 Route::get('entrar/{tenant}', [\App\Http\Controllers\Public\CompanyLoginController::class, 'show'])
     ->middleware('throttle:webhooks')->where('tenant', '[a-z0-9-]{1,100}');
@@ -168,6 +171,8 @@ Route::prefix('v1')->middleware(['throttle:api-v1', \App\Http\Middleware\Authent
         Route::patch('tickets/{id}', 'updateTicket')->whereUuid('id');
         Route::get('sequencias', 'sequences');
         Route::post('sequencias/{id}/inscrever', 'enrollSequence')->whereUuid('id');
+        Route::post('login-link', 'loginLink')->middleware('throttle:30,1');
+        Route::post('empresas', 'createClient')->middleware('throttle:10,1');
     });
 Route::prefix('v1/sst')->middleware(['throttle:api-v1', \App\Http\Middleware\AuthenticateApiToken::class])
     ->controller(\App\Http\Controllers\ApiV1\SstApiController::class)->group(function () {
