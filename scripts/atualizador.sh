@@ -77,10 +77,12 @@ case "$TARGET" in
       run_artisan evolution-go:reconnect >/dev/null 2>&1 || true
       report "done" "Evolution Go atualizada: $(env_get "$EVO_ENV" EVOLUTION_GO_VERSION) ($([[ "$SOURCE" == "oficial" ]] && echo 'último código oficial' || echo 'pelo seu projeto')). Os números continuam conectados."
     else
+      # O motivo real (ex.: "go: go.mod requires go >= 1.26.0") fica antes do resumo final do Docker
+      motivo="$(grep -E '(^|[[:space:]])go: ' "$LOG" | grep -v 'go: downloading' | tail -n 2 | redigir | tr '\n' ' ' || true)"
       if [[ "$(saude_conteiner "$(evo_container)")" == "healthy" ]]; then
-        report error "A atualização da Evolution Go falhou e a versão que está no ar ($(docker inspect --format '{{.Config.Image}}' "$(evo_container)" 2>/dev/null)) continua funcionando. Veja ${LOG} no servidor: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')"
+        report error "A atualização da Evolution Go falhou e a versão que está no ar ($(docker inspect --format '{{.Config.Image}}' "$(evo_container)" 2>/dev/null)) continua funcionando. Veja ${LOG} no servidor: ${motivo}$(tail -n 3 "$LOG" | redigir | tr '\n' ' ')"
       else
-        report error "A atualização da Evolution Go falhou e ela NÃO está respondendo agora. Os dados (sessões e banco) não foram apagados. Rode no servidor: bash scripts/evolution-go.sh status  e veja ${LOG}: $(tail -n 3 "$LOG" | redigir | tr '\n' ' ')"
+        report error "A atualização da Evolution Go falhou e ela NÃO está respondendo agora. Os dados (sessões e banco) não foram apagados. Rode no servidor: bash scripts/evolution-go.sh status  e veja ${LOG}: ${motivo}$(tail -n 3 "$LOG" | redigir | tr '\n' ' ')"
       fi
       exit 1
     fi

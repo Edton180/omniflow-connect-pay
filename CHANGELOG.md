@@ -2,6 +2,18 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.164.0] - 2026-12-27
+
+### Corrigido
+- **Atualizar a Evolution Go (pelo seu projeto e pelo oficial) parava em "go mod download":** a instalação que ainda
+  tinha a receita antiga compilava com Go 1.25, e a Evolution Go 0.7.3 e o código oficial pedem Go 1.26. Agora a
+  atualização baixa a receita de compilação (Dockerfile) do seu repositório antes de compilar, como já fazia com a
+  versão; o download das dependências tenta de novo, cai para o GitHub se o proxy do Go falhar e limpa o cache
+  corrompido; duas compilações ao mesmo tempo não disputam mais o cache. A mensagem de erro do painel mostra o
+  motivo real (a linha "go: ...") em vez de só o resumo do Docker.
+- **Super Admin › Atualização › Evolution Go:** selos e botão "Atualizar pelo meu projeto" ficavam brancos sem texto
+  com cor de marca clara; agora têm cor própria (verde = em dia, âmbar = há novidade) e o botão segue o do oficial.
+
 ## [12.163.0] - 2026-12-27
 
 ### Adicionado

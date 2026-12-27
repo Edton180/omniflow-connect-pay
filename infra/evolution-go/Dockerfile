@@ -32,16 +32,21 @@ WORKDIR /build
 COPY --from=source /src/go.mod /src/go.sum ./
 # Atualização incremental: os módulos e a compilação ficam em cache no servidor. Numa atualização só
 # baixa as dependências novas e só recompila os pacotes que mudaram desde o último build.
-RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod go mod download
+# Rede instável ou cache corrompido por um build interrompido derrubavam o "go mod download" (exit 1):
+# tenta de novo, com o código direto do GitHub se o proxy do Go falhar, e com o cache limpo no fim.
+ENV GOPROXY=https://proxy.golang.org|direct
+RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod,sharing=locked \
+    for i in 1 2 3; do go mod download && exit 0; echo "go mod download falhou (tentativa $i)"; sleep $((i * 5)); \
+      [ "$i" = 2 ] && go clean -modcache; done; go mod download -x
 COPY --from=source /src/ ./
 ARG EVOLUTION_GO_REF=0.7.3
 # Opcional: biblioteca do WhatsApp Web (whatsmeow) mais nova que a da versão oficial, para quando o
 # WhatsApp muda o protocolo antes de sair uma Evolution Go nova (ex.: c9d56b97bb4c = 09/12/2026).
 ARG WHATSMEOW_REF=""
-RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod \
+RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod,sharing=locked \
     if [ -n "${WHATSMEOW_REF}" ]; then go get "go.mau.fi/whatsmeow@${WHATSMEOW_REF}" && go mod tidy; fi
-RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod \
-    --mount=type=cache,id=evolution-go-build,target=/root/.cache/go-build \
+RUN --mount=type=cache,id=evolution-go-mod,target=/go/pkg/mod,sharing=locked \
+    --mount=type=cache,id=evolution-go-build,target=/root/.cache/go-build,sharing=locked \
     CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X main.version=${EVOLUTION_GO_REF}" -o server ./cmd/evolution-go
 
 FROM alpine:3.20 AS final
