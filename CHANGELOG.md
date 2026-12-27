@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.157.0] - 2026-12-27
+## [12.158.0] - 2026-12-27
 
 ### Adicionado
 - **Site com todas as funções do sistema:** nova seção **Tudo o que o sistema faz** com 16 módulos (atendimento
@@ -18,6 +18,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Começar agora** e o botão da chamada final abrem o cadastro (ou Entrar, se o cadastro estiver fechado).
 - O editor deixou de ter dois formulários iguais (com e sem prévia): agora é um só.
+
+## [12.157.0] - 2026-12-27
 
 ### Adicionado
 - **Site (página inicial):** barra no topo com a logo, Recursos, Planos, idioma, **Entrar** e **Criar conta** (ou
