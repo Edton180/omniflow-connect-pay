@@ -1,21 +1,41 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.552
+00:00:00.000 --> 00:00:05.413
 Avaliações reúne as notas que os clientes dão no fim do atendimento.
 
 2
-00:00:05.552 --> 00:00:12.487
+00:00:05.413 --> 00:00:12.309
 Top 5 agentes e a distribuição das notas mostram quem atende melhor e como as notas se espalham.
 
 3
-00:00:12.487 --> 00:00:18.529
+00:00:12.309 --> 00:00:18.438
 O Ranking de agentes lista todos, com média, quantidade de avaliações e posição.
 
 4
-00:00:18.529 --> 00:00:26.641
-Na aba Painel ficam os gráficos dos últimos 7 dias e as avaliações recentes, com os comentários.
+00:00:18.438 --> 00:00:27.586
+A aba Relatório de CSAT mostra a porcentagem de clientes satisfeitos, a média, as respostas e a taxa de resposta.
 
 5
-00:00:26.641 --> 00:00:29.925
+00:00:27.586 --> 00:00:34.666
+Escolha o período: 7, 30 ou 90 dias, ou os últimos 12 meses.
+
+6
+00:00:34.666 --> 00:00:39.433
+O gráfico CSAT por mês compara os últimos 12 meses.
+
+7
+00:00:39.433 --> 00:00:47.602
+Logo abaixo, o CSAT por equipe, por atendente e por canal, com as respostas, a média e os insatisfeitos.
+
+8
+00:00:47.602 --> 00:00:54.409
+Em Últimos comentários, leia o que os clientes escreveram, com a nota e o atendente.
+
+9
+00:00:54.409 --> 00:01:02.478
+Na aba Painel ficam os gráficos dos últimos 7 dias e as avaliações recentes, com os comentários.
+
+10
+00:01:02.478 --> 00:01:05.786
 Veja as avaliações mais recentes.

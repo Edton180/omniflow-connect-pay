@@ -25,7 +25,9 @@ A pesquisa de satisfação pergunta ao cliente o que ele achou do atendimento. E
 - **Mensagem de Solicitação**: o texto que pede a nota.
 - **Mensagem de Agradecimento**: enviada depois que o cliente responde.
 
-![Mensagens da avaliação](midia/empresa/avaliacoes-configurar-2.jpg)
+![Estilo da nota com a prévia](midia/empresa/avaliacoes-configurar-2.jpg)
+
+![Mensagens da avaliação](midia/empresa/avaliacoes-configurar-3.jpg)
 
 Clique em **Salvar Configurações**.
 
@@ -37,6 +39,10 @@ No quadro **Pesquisas por canal e equipe**, clique em **Nova pesquisa** para uma
 2. Marque os **Canais** e as **Equipes** (nenhum marcado = todos).
 3. Escolha o **Estilo da nota**, a **Pergunta** e o **Agradecimento** (vazios usam os da configuração geral).
 4. Ligue **Pedir comentário depois da nota**, se quiser, e clique em **Salvar**.
+
+![Nova pesquisa](midia/empresa/avaliacoes-configurar-4.jpg)
+
+![Pesquisas por canal e equipe](midia/empresa/avaliacoes-configurar-5.jpg)
 
 Vale a pesquisa mais específica: a que tem canal e equipe marcados, depois a que tem só um deles. Sem nenhuma que combine, vale a configuração geral. Cabem até 20 pesquisas.
 

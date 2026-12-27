@@ -1,29 +1,65 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:08.329
+00:00:00.000 --> 00:00:08.441
 API e tokens liga o sistema ao seu site, ERP, N8N ou Make: enviar mensagens, cadastrar contatos e consultar tickets.
 
 2
-00:00:08.329 --> 00:00:13.806
+00:00:08.441 --> 00:00:13.930
 Dê um nome ao token, de acordo com quem vai usá-lo.
 
 3
-00:00:13.806 --> 00:00:18.437
-Clique em Criar token.
+00:00:13.930 --> 00:00:24.117
+Em IPs autorizados (opcional), informe de onde o seu sistema chama a API, um por linha. De outros endereços, o token não funciona.
 
 4
-00:00:18.437 --> 00:00:25.631
-Copie o token agora: por segurança ele não aparece de novo. Guarde-o no sistema que vai usar a API.
+00:00:24.117 --> 00:00:31.787
+Ligue Login integrado para o seu sistema gerar um link que entra no Omniflow sem digitar a senha.
 
 5
-00:00:25.631 --> 00:00:32.649
-Clique em Já copiei. O token fica na lista e pode ser revogado a qualquer momento.
+00:00:31.787 --> 00:00:36.425
+Clique em Criar token.
 
 6
-00:00:32.649 --> 00:00:40.138
-Como usar: o endereço base, o cabeçalho Authorization: Bearer e todas as rotas, com o que cada uma faz.
+00:00:36.425 --> 00:00:43.676
+Copie o token agora: por segurança ele não aparece de novo. Guarde-o no sistema que vai usar a API.
 
 7
-00:00:40.138 --> 00:00:47.718
+00:00:43.676 --> 00:00:55.044
+Clique em Já copiei. O token fica na lista. Ajustar muda os IPs e o login integrado; o token pode ser revogado a qualquer momento.
+
+8
+00:00:55.044 --> 00:01:02.509
+Como usar: o endereço base, o cabeçalho Authorization: Bearer e todas as rotas, com o que cada uma faz.
+
+9
+00:01:02.509 --> 00:01:09.921
 Em Testar a API, cole um token para conferir os canais e enviar uma mensagem de teste sem programar nada.
+
+10
+00:01:09.921 --> 00:01:20.127
+Ações e menus personalizados criam botões que abrem telas do seu sistema dentro do Omniflow. Clique em Nova ação.
+
+11
+00:01:20.127 --> 00:01:30.462
+Dê o nome do botão e cole o endereço da tela do seu sistema.
+
+12
+00:01:30.462 --> 00:01:42.463
+Onde aparece: na conversa (botão Ações) ou no menu lateral. Como abre: dentro do Omniflow ou em nova aba. Marque quem vê e salve.
+
+13
+00:01:42.463 --> 00:01:52.202
+O endereço recebe o omniflow_token, assinado com este segredo. Com ele, o seu sistema sabe quem clicou e de qual conversa.
+
+14
+00:01:52.202 --> 00:01:58.845
+Veja o botão funcionando: abra uma conversa.
+
+15
+00:01:58.845 --> 00:02:04.432
+No topo da conversa, o raio Ações mostra os botões criados.
+
+16
+00:02:04.432 --> 00:02:12.614
+A tela do seu sistema abre ao lado da conversa, já sabendo quem é o cliente.
