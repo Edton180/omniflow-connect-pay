@@ -31,7 +31,7 @@ class DemoCompanies
      * Versão dos dados de demonstração. Subir sempre que o DemoSeeder ganhar dados novos: na próxima
      * atualização (db:seed), quem está com a demonstração ligada recebe as empresas recriadas.
      */
-    public const DATA_VERSION = 5;
+    public const DATA_VERSION = 6;
 
     private const VERSION_KEY = 'demo_companies_version';
 
@@ -169,7 +169,7 @@ class DemoCompanies
                     MediaStorage::disk()->deleteDirectory("sst-docs/{$id}");
                 }
             }
-            // Planos de exemplo do super admin (sem empresa, marcados com features.demo); quem ainda usa fica sem plano
+            // Planos de exemplo de versões antigas (features.demo); hoje a demonstração usa os planos reais
             $plans = DB::table('plans')->whereNull('tenant_id')->where('features->demo', true)->pluck('id')->all();
             if ($plans) {
                 DB::table('tenants')->whereIn('plan_id', $plans)->update(['plan_id' => null]);

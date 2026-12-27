@@ -37,6 +37,7 @@ use App\Services\Sst\SstRules;
 use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstTrainings;
 use App\Services\Tickets\TicketDistributor;
+use App\Support\DefaultPlans;
 use App\Support\MasterTenant;
 use App\Support\PlatformTeam;
 use Illuminate\Support\Facades\DB;
@@ -344,6 +345,9 @@ class Hooks
     public static function beforeDelete(string $table, array $old, Viewer $viewer): void
     {
         self::guardOwner($table, $old, $old, $viewer);
+        if ($table === 'plans') {
+            DefaultPlans::beforeDelete($old);
+        }
         if ($table === 'crm_columns') {
             CrmRules::checkColumnDelete($old);
         }

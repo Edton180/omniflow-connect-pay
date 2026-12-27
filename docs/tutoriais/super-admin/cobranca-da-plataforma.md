@@ -13,10 +13,26 @@ Estas telas cuidam do que a plataforma cobra das empresas.
 ## Pagamentos
 
 - **Gateways**: conecte os gateways que recebem das empresas (Asaas, Mercado Pago, Stripe, PayPal, PagBank, Pagar.me, Efí, Woovi, Cryptomus, SumUp, Cakto e Pagamento manual com Pix e comprovante). **Configurar** abre as chaves de cada um.
-- **Planos**: os planos e assinaturas que as empresas contratam.
+- **Planos**: os planos e assinaturas que as empresas contratam. Veja a seção [Planos de assinatura](#planos-de-assinatura).
 - **Cobranças**: o modelo da mensagem de cobrança no WhatsApp, com **Cobrar** para uma empresa ou **Cobrar Todas**.
 
 ![Gateways](midia/super-admin/cobranca-da-plataforma-1.jpg)
+
+## Planos de assinatura
+
+O sistema já vem com 8 planos prontos (não são de demonstração), mensais e anuais. O anual custa 12 meses com 20% de desconto:
+
+| Plano | Mensal | Anual | Usuários | Atendimentos/mês | Conexões |
+|---|---|---|---|---|---|
+| Start | R$ 147 | R$ 1.410 | 3 | 3.000 | 1 |
+| Profissional | R$ 297 | R$ 2.850 | 8 | 15.000 | 2 |
+| Empresarial | R$ 547 | R$ 5.250 | 20 | Ilimitados | 4 |
+| Completo + Segurança do Trabalho | R$ 897 | R$ 8.610 | 40 | Ilimitados | 6 |
+
+- O Start traz atendimento, filas, contatos, CRM, agenda, chat interno, avaliações e WebChat. O Profissional soma chatbot, disparos, funil de vendas, produtos, ordens de serviço e relatórios. O Empresarial soma as integrações (N8N/Webhooks) e atendimentos ilimitados. Só o Completo inclui Segurança do Trabalho.
+- **Editar** muda nome, preço, período (mensal ou anual), limites e módulos. A chave **Plano ativo** tira o plano do site e do cadastro de novas empresas sem mexer em quem já assina.
+- **Excluir** (lixeira) apaga o plano. Se alguma empresa real estiver nele, o sistema avisa quantas são: troque o plano delas em **Empresas** antes, ou desative o plano. As empresas de demonstração passam sozinhas para outro plano.
+- Plano excluído não volta nas atualizações do sistema.
 
 ## Faturas
 

@@ -13,6 +13,7 @@ use App\Services\Sst\RiskMatrix;
 use App\Services\Sst\SstPcmso;
 use App\Services\Sst\SstPrograms;
 use App\Services\Sst\SstSchedule;
+use App\Support\DefaultPlans;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -116,22 +117,10 @@ class DemoSeeder extends Seeder
         foreach ([['revenda2@demo.omniflow', 'Fernanda Rocha', 4], ['padaria@demo.omniflow', 'Sérgio Batista', 3], ['academia@demo.omniflow', 'Camila Torres', 5], ['autocenter@demo.omniflow', 'José Silva', 6]] as [$email, $name, $t]) {
             $this->user($email, $name, $demoTenants[$t], 'tenant_admin');
         }
-        // Planos de exemplo do super admin (marcados com features.demo: a chave apaga só eles). Todas as empresas
-        // de demonstração ficam no plano Completo, com todos os módulos, para testar o sistema inteiro
-        $modules = fn (array $off = []) => array_fill_keys(array_diff(['tickets', 'contacts', 'crm', 'service_orders', 'products', 'sales_funnel', 'calendar', 'broadcast', 'chatbot',
-            'internal_chat', 'analytics', 'queues', 'channels', 'evaluations', 'webchat', 'n8n', 'sst'], $off), true) + array_fill_keys($off, false);
-        $plans = [];
-        foreach ([
-            ['Essencial', 'Atendimento por WhatsApp para equipes pequenas.', 99, 3, 2000, 1, $modules(['broadcast', 'chatbot', 'analytics', 'n8n', 'webchat', 'sst', 'service_orders'])],
-            ['Profissional', 'Atendimento, CRM, PDV, disparos e chatbot.', 299, 10, 20000, 3, $modules(['sst'])],
-            ['Completo + Segurança do Trabalho', 'Todos os módulos, inclusive Segurança do Trabalho.', 599, 50, null, 10, $modules()],
-            ['Anual Profissional', 'Plano Profissional pago por ano (2 meses grátis).', 2990, 10, 20000, 3, $modules(['sst']), 'yearly'],
-        ] as $plan) {
-            [$name, $desc, $price, $users, $tickets, $connections, $mods] = $plan;
-            $plans[$name] = $this->row('plans', ['tenant_id' => null, 'name' => $name, 'description' => $desc.' (plano de exemplo da demonstração)', 'price' => $price, 'currency' => 'BRL',
-                'billing_period' => $plan[7] ?? 'monthly', 'max_users' => $users, 'max_tickets' => $tickets, 'is_active' => true,
-                'features' => json_encode(['demo' => true, 'num_connections' => $connections, 'sst_storage_mb' => $mods['sst'] ? 2048 : null, 'modules' => $mods])]);
-        }
+        // As empresas de demonstração usam os planos reais do sistema (não há planos de demonstração):
+        // ficam no plano com mais recursos, para testar o sistema inteiro
+        DefaultPlans::install();
+        $fullPlan = DefaultPlans::fullest();
         // Planos que cada revenda vende aos seus clientes (Meus clientes › Planos)
         $resale = [];
         foreach ([[0, 'Loja Start', 149, 15], [0, 'Loja Plus', 249, 30], [4, 'Conecta Básico', 129, 15], [4, 'Conecta Pro', 279, 40]] as [$t, $name, $price, $users]) {
@@ -139,7 +128,7 @@ class DemoSeeder extends Seeder
                 'billing_period' => 'monthly', 'max_users' => $users, 'max_tickets' => null, 'is_active' => true]);
         }
         foreach ([$tenant, $demoTenants[0], $demoTenants[2], $demoTenants[4]] as $t) {
-            DB::table('tenants')->where('id', $t)->update(['plan_id' => $plans['Completo + Segurança do Trabalho'], 'max_users' => 50]);
+            DB::table('tenants')->where('id', $t)->update(['plan_id' => $fullPlan, 'max_users' => 50]);
         }
         foreach ([1 => 'Loja Plus', 3 => 'Loja Start', 5 => 'Conecta Pro', 6 => 'Conecta Básico'] as $t => $name) {
             DB::table('tenants')->where('id', $demoTenants[$t])->update(['plan_id' => $resale[$name], 'max_users' => DB::table('plans')->where('id', $resale[$name])->value('max_users')]);
@@ -148,9 +137,9 @@ class DemoSeeder extends Seeder
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
         // Comprovante de Pix aguardando conferência (Super admin › Comprovantes) e uma fatura vencida
-        $this->row('invoices', ['tenant_id' => $demoTenants[0], 'amount' => 149, 'currency' => 'BRL', 'status' => 'pending_verification', 'description' => 'Plano Essencial - dezembro',
+        $this->row('invoices', ['tenant_id' => $demoTenants[0], 'amount' => 149, 'currency' => 'BRL', 'status' => 'pending_verification', 'description' => 'Plano Start Mensal - dezembro',
             'due_date' => $this->now->copy()->subDay(), 'proof_file_url' => '/images/demo-comprovante-pix.png', 'proof_submitted_at' => $this->now->copy()->subHours(5)]);
-        $this->row('invoices', ['tenant_id' => $demoTenants[2], 'amount' => 99, 'currency' => 'BRL', 'status' => 'overdue', 'description' => 'Plano Básico - dezembro',
+        $this->row('invoices', ['tenant_id' => $demoTenants[2], 'amount' => 99, 'currency' => 'BRL', 'status' => 'overdue', 'description' => 'Plano Start Mensal - dezembro',
             'due_date' => $this->now->copy()->subDays(3)]);
 
         $queues = [];

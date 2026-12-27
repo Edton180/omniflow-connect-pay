@@ -5,6 +5,7 @@ import { Package, Plus, Edit, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { PlanDialog } from "./PlanDialog";
+import { ALL_MODULES } from "@/hooks/useFeatureAccess";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useLanguage } from "@/hooks/useLanguage";
 
@@ -26,7 +27,9 @@ export function PlansList() {
       const { data, error } = await db
         .from("plans")
         .select("*")
-        .order("created_at", { ascending: false });
+        // Só os planos do sistema; os planos das revendas ficam em Revenda
+        .is("tenant_id", null)
+        .order("price", { ascending: true });
 
       if (error) throw error;
       setPlans(data || []);
@@ -67,7 +70,8 @@ export function PlansList() {
       fetchPlans();
     } catch (error: any) {
       console.error("Error deleting plan:", error);
-      toast.error(t('errors.deleteError'));
+      // Ex.: plano em uso por empresas (o servidor explica o que fazer)
+      toast.error(error?.message || t('errors.deleteError'));
     } finally {
       setDeleteDialogOpen(false);
       setPlanToDelete(null);
@@ -138,6 +142,7 @@ export function PlansList() {
               <div className="flex items-start justify-between">
                 <div>
                   <CardTitle className="text-xl">{plan.name}</CardTitle>
+                  {plan.is_active === false && <span className="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">Inativo (fora do site)</span>}
                   {plan.description && (
                     <CardDescription className="mt-2">{plan.description}</CardDescription>
                   )}
@@ -147,37 +152,37 @@ export function PlansList() {
             <CardContent className="space-y-4">
               <div>
                 <div className="text-3xl font-bold text-primary">
-                  R$ {plan.price?.toFixed(2) || "0.00"}
+                  {Number(plan.price || 0).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}
                 </div>
-                <div className="text-sm text-muted-foreground">{t('common.perMonth')}</div>
+                <div className="text-sm text-muted-foreground">
+                  {plan.billing_period === "yearly"
+                    ? `por ano (${(Number(plan.price || 0) / 12).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}/mês)`
+                    : t('common.perMonth')}
+                </div>
               </div>
 
               <div className="space-y-2 text-sm">
-                {plan.max_users && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('common.users')}:</span>
-                    <span className="font-medium">{plan.max_users}</span>
-                  </div>
-                )}
-                {plan.max_tickets && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('common.connections')}:</span>
-                    <span className="font-medium">{plan.max_tickets}</span>
-                  </div>
-                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t('common.users')}:</span>
+                  <span className="font-medium">{plan.max_users ?? "Ilimitados"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Atendimentos por mês:</span>
+                  <span className="font-medium">{plan.max_tickets ? Number(plan.max_tickets).toLocaleString("pt-BR") : "Ilimitados"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t('common.connections')}:</span>
+                  <span className="font-medium">{plan.features?.num_connections ?? "Ilimitadas"}</span>
+                </div>
               </div>
 
-              {plan.features && typeof plan.features === 'object' && (
+              {plan.features?.modules && (
                 <div className="space-y-1">
                   <div className="text-sm font-medium">{t('common.resources')}:</div>
                   <div className="flex flex-wrap gap-1">
-                    {Object.entries(plan.features).map(([key, value]) => 
-                      value ? (
-                        <span key={key} className="text-xs px-2 py-1 bg-primary/10 text-primary rounded">
-                          {key}
-                        </span>
-                      ) : null
-                    )}
+                    {ALL_MODULES.filter((m) => plan.features.modules[m.key]).map((m) => (
+                      <span key={m.key} className="text-xs px-2 py-1 bg-primary/10 text-primary rounded">{m.label}</span>
+                    ))}
                   </div>
                 </div>
               )}

@@ -5,6 +5,7 @@ import { PlanModulesConfig } from "@/components/plans/PlanModulesConfig";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +48,8 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
     ticket_limit: "",
   });
   const [modules, setModules] = useState<Record<string, boolean>>({});
+  // Inativo: some do site e do Criar conta, mas quem já assina continua no plano
+  const [active, setActive] = useState(true);
 
   useEffect(() => {
     if (plan) {
@@ -63,6 +66,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         ticket_limit: plan.features?.ticket_limit?.toString() || "",
       });
       setModules(plan.features?.modules || {});
+      setActive(plan.is_active !== false);
     } else {
       setFormData({
         name: "",
@@ -77,6 +81,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         ticket_limit: "",
       });
       setModules({});
+      setActive(true);
     }
   }, [plan]);
 
@@ -107,7 +112,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
           modules: Object.keys(modules).length > 0 ? Object.fromEntries(ALL_MODULES.map((m) => [m.key, modules[m.key] ?? !isOptionalModule(m.key)])) : null,
         },
         currency: "BRL",
-        is_active: true,
+        is_active: active,
         tenant_id: null,
       };
 
@@ -160,6 +165,13 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         </DialogHeader>
 
         <div className="space-y-6">
+          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+            <div>
+              <Label htmlFor="plan-active">Plano ativo</Label>
+              <p className="text-xs text-muted-foreground">Desativado, o plano sai do site e do cadastro de novas empresas; quem já assina continua nele.</p>
+            </div>
+            <Switch id="plan-active" checked={active} onCheckedChange={setActive} />
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>{t('plans.name')} *</Label>
