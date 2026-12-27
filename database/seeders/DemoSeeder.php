@@ -116,6 +116,34 @@ class DemoSeeder extends Seeder
         foreach ([['revenda2@demo.omniflow', 'Fernanda Rocha', 4], ['padaria@demo.omniflow', 'Sérgio Batista', 3], ['academia@demo.omniflow', 'Camila Torres', 5], ['autocenter@demo.omniflow', 'José Silva', 6]] as [$email, $name, $t]) {
             $this->user($email, $name, $demoTenants[$t], 'tenant_admin');
         }
+        // Planos de exemplo do super admin (marcados com features.demo: a chave apaga só eles). Todas as empresas
+        // de demonstração ficam no plano Completo, com todos os módulos, para testar o sistema inteiro
+        $modules = fn (array $off = []) => array_fill_keys(array_diff(['tickets', 'contacts', 'crm', 'service_orders', 'products', 'sales_funnel', 'calendar', 'broadcast', 'chatbot',
+            'internal_chat', 'analytics', 'queues', 'channels', 'evaluations', 'webchat', 'n8n', 'sst'], $off), true) + array_fill_keys($off, false);
+        $plans = [];
+        foreach ([
+            ['Essencial', 'Atendimento por WhatsApp para equipes pequenas.', 99, 3, 2000, 1, $modules(['broadcast', 'chatbot', 'analytics', 'n8n', 'webchat', 'sst', 'service_orders'])],
+            ['Profissional', 'Atendimento, CRM, PDV, disparos e chatbot.', 299, 10, 20000, 3, $modules(['sst'])],
+            ['Completo + Segurança do Trabalho', 'Todos os módulos, inclusive Segurança do Trabalho.', 599, 50, null, 10, $modules()],
+            ['Anual Profissional', 'Plano Profissional pago por ano (2 meses grátis).', 2990, 10, 20000, 3, $modules(['sst']), 'yearly'],
+        ] as $plan) {
+            [$name, $desc, $price, $users, $tickets, $connections, $mods] = $plan;
+            $plans[$name] = $this->row('plans', ['tenant_id' => null, 'name' => $name, 'description' => $desc.' (plano de exemplo da demonstração)', 'price' => $price, 'currency' => 'BRL',
+                'billing_period' => $plan[7] ?? 'monthly', 'max_users' => $users, 'max_tickets' => $tickets, 'is_active' => true,
+                'features' => json_encode(['demo' => true, 'num_connections' => $connections, 'sst_storage_mb' => $mods['sst'] ? 2048 : null, 'modules' => $mods])]);
+        }
+        // Planos que cada revenda vende aos seus clientes (Meus clientes › Planos)
+        $resale = [];
+        foreach ([[0, 'Loja Start', 149, 15], [0, 'Loja Plus', 249, 30], [4, 'Conecta Básico', 129, 15], [4, 'Conecta Pro', 279, 40]] as [$t, $name, $price, $users]) {
+            $resale[$name] = $this->row('plans', ['tenant_id' => $demoTenants[$t], 'name' => $name, 'description' => 'Plano de revenda para os clientes', 'price' => $price, 'currency' => 'BRL',
+                'billing_period' => 'monthly', 'max_users' => $users, 'max_tickets' => null, 'is_active' => true]);
+        }
+        foreach ([$tenant, $demoTenants[0], $demoTenants[2], $demoTenants[4]] as $t) {
+            DB::table('tenants')->where('id', $t)->update(['plan_id' => $plans['Completo + Segurança do Trabalho'], 'max_users' => 50]);
+        }
+        foreach ([1 => 'Loja Plus', 3 => 'Loja Start', 5 => 'Conecta Pro', 6 => 'Conecta Básico'] as $t => $name) {
+            DB::table('tenants')->where('id', $demoTenants[$t])->update(['plan_id' => $resale[$name], 'max_users' => DB::table('plans')->where('id', $resale[$name])->value('max_users')]);
+        }
         // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
@@ -402,9 +430,34 @@ class DemoSeeder extends Seeder
             $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 3], 'contact_id' => $contact, 'name' => $c['people'][$i], 'position' => $i, 'value' => 150 + $i * 230,
                 'notes' => ucfirst($c['item']).' em andamento', 'status' => $i === 5 ? 'won' : 'open', 'closed_at' => $i === 5 ? $this->now->copy()->subDays(2) : null]);
         }
+        $products = [];
         foreach ($c['products'] as $i => [$name, $cat, $price, $stock]) {
-            $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.5, 2), 'stock_quantity' => $stock, 'stock_min' => 5,
-                'sku' => strtoupper(substr($key, 0, 3)).'-'.(101 + $i), 'is_active' => true, 'product_type' => 'product']);
+            $products[] = [$this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.5, 2), 'stock_quantity' => $stock, 'stock_min' => 5,
+                'sku' => strtoupper(substr($key, 0, 3)).'-'.(101 + $i), 'is_active' => true, 'product_type' => 'product']), $name, $price];
+        }
+        // PDV: loja cadastrada, caixa aberto hoje, vendas do dia e dos últimos dias; o atendente opera o caixa
+        // com desconto limitado e o supervisor pode tudo
+        $store = $this->row('stores', ['tenant_id' => $tenant, 'name' => preg_replace('/^WhatsApp /', '', $c['channel']).' · Matriz', 'address' => 'Rua Comercial, '.(100 + strlen($key) * 37), 'phone' => '1132'.($base % 1000000), 'manager_id' => $owner, 'is_active' => true]);
+        if (in_array($key, ['centro', 'padaria'], true)) {
+            $this->row('stores', ['tenant_id' => $tenant, 'name' => preg_replace('/^WhatsApp /', '', $c['channel']).' · Filial Shopping', 'address' => 'Shopping Center Norte, loja 214', 'manager_id' => $team[2], 'is_active' => true]);
+        }
+        $this->row('pdv_permissions', ['tenant_id' => $tenant, 'user_id' => $agent, 'can_create_sale' => true, 'can_cancel_sale' => false, 'can_give_discount' => true, 'can_view_reports' => false,
+            'can_change_payment' => true, 'can_change_price' => false, 'can_card_without_tef' => false, 'max_discount_percent' => 5]);
+        $this->row('pdv_permissions', ['tenant_id' => $tenant, 'user_id' => $team[2], 'can_create_sale' => true, 'can_cancel_sale' => true, 'can_give_discount' => true, 'can_view_reports' => true,
+            'can_change_payment' => true, 'can_change_price' => true, 'can_card_without_tef' => false, 'max_discount_percent' => null]);
+        $this->row('pdv_settings', ['tenant_id' => $tenant, 'pix_key' => "pix@{$key}.exemplo", 'pix_name' => mb_substr($c['channel'], 9, 25), 'pix_city' => 'Sao Paulo']);
+        $register = $this->row('cash_registers', ['tenant_id' => $tenant, 'store_id' => $store, 'opened_by' => $agent, 'opened_at' => $this->now->copy()->startOfDay()->addHours(8), 'opening_balance' => 150, 'status' => 'open']);
+        $methods = ['cash', 'pix_manual', 'debit_card', 'credit_card'];
+        $number = 500;
+        for ($day = 12; $day >= 0; $day--) {
+            foreach (range(0, $day % 2) as $k) {
+                [$pid, $name, $price] = $products[($day + $k) % count($products)];
+                $qty = 1 + ($day + $k) % 2;
+                $total = round($qty * $price, 2);
+                $at = $day ? $this->now->copy()->subDays($day)->setTime(10 + $k * 4, 20) : $this->now->copy()->subHours(2 - $k);
+                $this->demoSale($tenant, $store, $day ? null : $register, $day % 3 ? $agent : $owner, $contacts[($day + $k) % count($contacts)], ++$number, [[$pid, $name, $qty, $price]],
+                    [['method' => $methods[($day + $k) % 4], 'amount' => $total]], $total, null, $at);
+            }
         }
         foreach ($c['events'] as $k => $title) {
             $start = $this->now->copy()->startOfHour()->addHours(3 + $k * 22);
