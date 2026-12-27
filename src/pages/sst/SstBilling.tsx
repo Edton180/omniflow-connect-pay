@@ -24,7 +24,7 @@ import { fmtDate } from "@/lib/sst";
 import { brl } from "@/lib/rtc";
 import { PROGRAM_KINDS, type ProgramKind } from "@/lib/sst-programs";
 import { toast } from "sonner";
-import { Copy, FileSignature, Loader2, Pencil, Plus, Receipt, RefreshCw, Send, Trash2, X } from "lucide-react";
+import { Copy, FileSignature, FileText, Loader2, Pencil, Plus, Receipt, RefreshCw, Send, Trash2, X } from "lucide-react";
 
 type Opt = { id: string; name: string };
 type Company = Opt & { trade_name: string | null };
@@ -34,7 +34,8 @@ type Contract = { id: string; company_id: string; company: string; trade_name: s
   starts_on: string; ends_on: string | null; billing_day: number; due_days: number; category_id: string | null; cost_center_id: string | null; category_name: string | null; cost_center_name: string | null;
   notes: string | null; prices: Price[] };
 type Item = { kind: string; description: string; quantity: number; unit_price: number; total: number; refs?: string[] };
-type Bill = { id: string; status: "draft" | "billed"; items: Item[]; total: string; due_date: string | null; receivable_id: string | null };
+type Bill = { id: string; status: "draft" | "billed"; items: Item[]; total: string; due_date: string | null; receivable_id: string | null;
+  nfse?: { status: string | null; numero: string | null; pdf: string | null; mensagem: string | null } | null };
 type Row = { contract: { id: string; title: string | null; company: string; trade_name: string | null; status: string }; billing: Bill | null; preview: { items: Item[]; total: number; lives: number; due_date: string } | null };
 type Quote = { id: string; number: string; company_id: string | null; company: string | null; prospect_name: string; prospect_document: string | null; contact_name: string | null; phone: string | null; email: string | null;
   lives: number; monthly_fee: string; price_per_life: string; items: Price[]; monthly_total: string; valid_until: string; status: string; viewed_at: string | null; decided_at: string | null; decided_name: string | null;
@@ -157,6 +158,8 @@ function BillingTab({ tenant, setDenied }: { tenant: string; setDenied: (v: bool
                 {!b && <Badge variant="outline">Prévia</Badge>}
                 {b?.status === "draft" && <Badge variant="secondary">Rascunho</Badge>}
                 {b?.status === "billed" && <Badge>Lançada</Badge>}
+                {b?.nfse?.status === "autorizado" && <Badge className="bg-emerald-600 hover:bg-emerald-600">NFS-e {b.nfse.numero ?? ""}</Badge>}
+                {b?.nfse && b.nfse.status !== "autorizado" && <Badge variant="outline" className="border-amber-500 text-amber-600" title={b.nfse.mensagem ?? ""}>NFS-e {b.nfse.status?.startsWith("erro") ? "com erro" : "em processamento"}</Badge>}
                 <b className="text-lg">{brl(num(b?.total ?? r.preview?.total))}</b>
               </div>
             </CardHeader>
@@ -164,6 +167,9 @@ function BillingTab({ tenant, setDenied }: { tenant: string; setDenied: (v: bool
               {items.length ? <ItemsTable items={items} /> : <p className="text-sm text-muted-foreground">Nada a cobrar neste mês.</p>}
               <div className="flex flex-wrap gap-2 justify-end">
                 {!b && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run(r.contract.id, { action: "generate", period, contract_ids: [r.contract.id] }, "Rascunho montado.")}>Montar rascunho</Button>}
+                {b?.status === "billed" && b.nfse?.status !== "autorizado" && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run(b.id, { action: "nfse", id: b.id }, "Nota enviada ao provedor.")}>
+                  {busy === b.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <FileText className="h-4 w-4 mr-1" />}{b.nfse ? "Tentar a NFS-e de novo" : "Emitir NFS-e"}</Button>}
+                {b?.nfse?.pdf && <Button size="sm" variant="outline" asChild><a href={b.nfse.pdf} target="_blank" rel="noreferrer"><FileText className="h-4 w-4 mr-1" />Ver NFS-e</a></Button>}
                 {b?.status === "draft" && <>
                   <Button size="sm" variant="ghost" onClick={() => run(b.id, { action: "billing_cancel", id: b.id }, "Rascunho descartado.")} disabled={!!busy}><X className="h-4 w-4 mr-1" />Descartar</Button>
                   <Button size="sm" variant="outline" onClick={() => setEdit(b)}><Pencil className="h-4 w-4 mr-1" />Ajustar</Button>

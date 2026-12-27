@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
  * sst-billing {action, tenant_id, ...}
  *
  * Contratos: contracts, contract_save, contract_delete. Pré-faturamento: billings (period), generate,
- * billing_save, bill (lança em Contas a receber; send manda o resumo pelo WhatsApp), billing_cancel.
+ * billing_save, bill (lança em Contas a receber; send manda o resumo pelo WhatsApp),  billing_cancel, nfse (emite a NFS-e do faturamento lançado).
  * Repasse aos credenciados: payouts (period), payout (provider_id, period, due_date).
  * Propostas: quotes, quote_save, quote_send, quote_delete. Só administradores e gerentes.
  */
@@ -43,6 +43,7 @@ class SstBillingFunction extends ServerFunction
                 'billing_save' => SstBilling::saveBilling($tenantId, $id, array_values((array) ($in['items'] ?? [])), $in['due_date'] ?? null),
                 'bill' => SstBilling::bill($viewer, $tenantId, $id, (bool) ($in['send'] ?? false)),
                 'billing_cancel' => SstBilling::cancel($tenantId, $id),
+                'nfse' => SstBilling::nfse($viewer, $tenantId, $id),
                 'payouts' => SstProviders::payouts($tenantId, $period),
                 'payout' => SstProviders::payout($viewer, $tenantId, (string) ($in['provider_id'] ?? ''), $period, $in['due_date'] ?? null),
                 'quotes' => ['quotes' => SstQuotes::list($tenantId)],

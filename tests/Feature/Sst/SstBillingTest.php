@@ -105,6 +105,13 @@ class SstBillingTest extends TestCase
         $this->assertTrue((bool) DB::table('sst_trainings')->where('id', $training)->value('billed'));
         $fn(['action' => 'bill', 'id' => $again['id']])->assertStatus(409);
         $fn(['action' => 'billing_save', 'id' => $again['id'], 'items' => []])->assertStatus(409);
+        // NFS-e sem configuração fiscal: a ordem de serviço é montada uma vez só e o erro fiscal volta para a tela
+        $fn(['action' => 'nfse', 'id' => $again['id']])->assertStatus(422);
+        $fn(['action' => 'nfse', 'id' => $again['id']])->assertStatus(422);
+        $os = DB::table('sst_billings')->where('id', $again['id'])->value('service_order_id');
+        $this->assertNotNull($os);
+        $this->assertSame(1, DB::table('service_orders')->where('tenant_id', $t)->count());
+        $this->assertEquals(555, DB::table('service_order_items')->where('service_order_id', $os)->sum('total'));
         $this->assertSame('ended', $fn(['action' => 'contract_delete', 'id' => $k['id']])->json('result'));
 
         // DRE por centro de custo: só o que foi lançado nele

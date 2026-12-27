@@ -32,6 +32,13 @@ Montar o rascunho de novo recalcula as linhas automáticas e mantém as avulsas.
 
 ![Ajustar a fatura](midia/seguranca-do-trabalho/faturamento-2.jpg)
 
+## Nota fiscal de serviço (NFS-e)
+
+Depois de **Lançar**, o cartão da empresa mostra **Emitir NFS-e**. O sistema monta a nota com os mesmos itens do
+faturamento, tendo a empresa atendida como tomadora, e envia pela configuração fiscal da sua empresa
+(**Configurações › Fiscal**). Quando a nota é autorizada, aparece o selo verde com o número e o botão **Ver NFS-e**.
+Se o provedor recusar, o selo fica amarelo com o motivo e o botão vira **Tentar a NFS-e de novo**, sem duplicar a nota.
+
 ## Contratos
 
 Na aba **Contratos**, clique em **Novo contrato** e informe:
