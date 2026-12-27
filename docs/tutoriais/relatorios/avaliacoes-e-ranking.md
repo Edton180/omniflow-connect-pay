@@ -32,10 +32,14 @@ A aba **Relatório de CSAT** mostra a satisfação dos clientes no período esco
 - **Por equipe**, **Por atendente** e **Por canal**: respostas, CSAT, média e insatisfeitos de cada um.
 - **Últimos comentários**: o que os clientes escreveram, com a nota e o atendente.
 
+![Relatório de CSAT](midia/relatorios/avaliacoes-e-ranking-3.jpg)
+
+![CSAT por equipe e por atendente](midia/relatorios/avaliacoes-e-ranking-4.jpg)
+
 ## Painel
 
 A aba **Painel** mostra os números do período (total, média, avaliações boas e ruins), a distribuição das avaliações, o gráfico dos últimos 7 dias e as **Avaliações Recentes**, com o comentário que o cliente deixou.
 
-![Painel de avaliações](midia/relatorios/avaliacoes-e-ranking-3.jpg)
+![Painel de avaliações](midia/relatorios/avaliacoes-e-ranking-5.jpg)
 
 Use as notas baixas com comentário para conversar com a equipe e melhorar o atendimento.
