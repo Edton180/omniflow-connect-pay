@@ -375,7 +375,7 @@ export default function LandingPageEditor() {
               {showPreview ? <PanelLeftClose className="h-4 w-4 mr-1" /> : <PanelLeft className="h-4 w-4 mr-1" />}
               {showPreview ? "Ocultar Preview" : "Mostrar Preview"}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => window.open("/", "_blank")}>
+            <Button variant="outline" size="sm" onClick={() => window.open("/?ver=site", "_blank")}>
               <Eye className="mr-1 h-4 w-4" />
               Ver Site
             </Button>

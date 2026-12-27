@@ -519,6 +519,9 @@ export default function TicketsImproved() {
   };
 
   // hide = "Enviar e encerrar" (atendimento oculto): sai a mensagem e a conversa encerra sem despedida nem pesquisa
+  // Super admin numa conversa de outra empresa: suporte discreto (sem assinatura e sem assumir)
+  const supportMode = !!(isSuperAdmin && selectedTicket?.tenant_id && selectedTicket.tenant_id !== profile?.tenant_id);
+
   const handleSendMessage = async (hide = false) => {
     if ((!messageText.trim() && !mediaUrl) || !selectedTicket || !user) return;
 
@@ -527,7 +530,7 @@ export default function TicketsImproved() {
       // Adicionar assinatura do agente se habilitado
       let finalMessage = messageText.trim();
       
-      if (isSignatureEnabled && profile?.full_name) {
+      if (isSignatureEnabled && profile?.full_name && !supportMode) {
         finalMessage = finalMessage ? `[${profile.full_name}]\n${finalMessage}` : `[${profile.full_name}]`;
       }
 
@@ -1451,7 +1454,13 @@ export default function TicketsImproved() {
                 >
                   <Lock className="h-4 w-4" />
                 </Button>
-                {tenant?.allow_agent_signature && profile?.full_name && canToggleSignature && (
+                {supportMode && (
+                  <div className="flex items-center gap-2 px-3 py-2 bg-muted rounded-md text-xs text-muted-foreground" title="Você responde sem assumir a conversa e sem assinatura: o cliente e a equipe da empresa não veem que o suporte entrou.">
+                    <Eye className="h-3 w-3" />
+                    Modo suporte
+                  </div>
+                )}
+                {!supportMode && tenant?.allow_agent_signature && profile?.full_name && canToggleSignature && (
                   <Button
                     type="button"
                     size="icon"
@@ -1463,7 +1472,7 @@ export default function TicketsImproved() {
                   </Button>
                 )}
                 
-                {tenant?.force_agent_signature && profile?.full_name && (
+                {!supportMode && tenant?.force_agent_signature && profile?.full_name && (
                   <div className="flex items-center gap-2 px-3 py-2 bg-muted rounded-md text-xs text-muted-foreground">
                     <UserCheck className="h-3 w-3" />
                     Assinatura obrigatória

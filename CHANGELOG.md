@@ -6,6 +6,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Corrigido
 - **Pessoa em mais de uma empresa:** o acesso aos dados vale só para a empresa ativa (a escolhida em Trocar de empresa). Antes, quem trabalhava em duas empresas conseguia ler e mudar dados das duas ao mesmo tempo, e o papel de uma (ex.: administrador) valia na outra. O administrador do sistema continua vendo todas.
+## [12.157.0] - 2026-12-27
+
+### Adicionado
+- **Site (página inicial):** barra no topo com a logo, Recursos, Planos, idioma, **Entrar** e **Criar conta** (ou
+  **Ir para o painel** para quem está logado); seção **Planos** com os planos ativos e o botão que abre o cadastro
+  com o plano escolhido.
+- **Modo suporte do super admin:** na conversa de outra empresa ele responde sem assumir a conversa, sem a saudação
+  de quem assumiu e sem assinatura, e o aviso "Modo suporte" aparece ao lado da caixa de mensagem.
+
+### Corrigido
+- **Ver Site** do editor da landing page abria o painel em vez do site para quem estava logado.
+- Rodapé do site: links sem endereço apareciam apagados e sem funcionar; agora só aparecem os preenchidos, e
+  **Status do Sistema** leva para /status. Texto de exemplo da imagem principal trocado e ano do rodapé atualizado.
+- O botão de chat do site levava o visitante a uma tela que pede login; agora leva para Entrar.
+
+### Alterado
+- **Empresa do dono do sistema (Empresa Master):** sem limite de usuários, atendimentos, canais e espaço de
+  Segurança do Trabalho e sem vencimento, mesmo com plano. A lista de Empresas mostra **Ilimitado**. Migração `000148`.
 
 ## [12.156.0] - 2026-12-27
 
