@@ -9,6 +9,7 @@ namespace Tests\Feature\Billing;
 use App\Data\Schema;
 use App\Models\User;
 use App\Support\DefaultPlans;
+use App\Support\Settings;
 use App\Support\SuperAdmin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -27,19 +28,33 @@ class DefaultPlansTest extends TestCase
     public function test_instalacao_traz_planos_mensais_e_anuais_sem_demonstracao(): void
     {
         $plans = DB::table('plans')->whereNull('tenant_id')->get();
-        $this->assertCount(8, $plans);
-        $this->assertSame(4, $plans->where('billing_period', 'monthly')->count());
+        $this->assertCount(9, $plans);
+        $this->assertSame(5, $plans->where('billing_period', 'monthly')->count());
         $this->assertSame(4, $plans->where('billing_period', 'yearly')->count());
         foreach ($plans as $p) {
             $this->assertArrayNotHasKey('demo', json_decode((string) $p->features, true));
         }
+        // Personalizado: sob consulta, último na lista do site
+        $this->assertTrue(json_decode((string) $plans->firstWhere('name', 'Personalizado')->features, true)['custom']);
         // Anual = 12 meses com 20% de desconto
         $this->assertEquals(147, $plans->firstWhere('name', 'Start Mensal')->price);
         $this->assertEquals(1410, $plans->firstWhere('name', 'Start Anual')->price);
         // Só o plano completo tem Segurança do Trabalho
         $this->assertSame(DB::table('plans')->where('name', 'Completo + Segurança do Trabalho Mensal')->value('id'), DefaultPlans::fullest());
         // Aparecem no site e no Criar conta
-        $this->postJson('/api/functions/public-plans')->assertOk()->assertJsonCount(8, 'plans');
+        $public = $this->postJson('/api/functions/public-plans')->assertOk()->assertJsonCount(9, 'plans')->json('plans');
+        $this->assertSame(['Personalizado', true], [end($public)['name'], end($public)['custom']]);
+        $this->assertFalse($public[0]['custom']);
+    }
+
+    public function test_plano_sob_consulta_nao_entra_pelo_criar_conta(): void
+    {
+        SuperAdmin::create('root@teste.dev', 'segredo123', 'Root');
+        Settings::save(['allow_signups' => true]);
+        $custom = DB::table('plans')->where('name', 'Personalizado')->value('id');
+        $this->postJson('/api/auth/signup', ['email' => 'nova@teste.dev', 'password' => 'senha12345', 'company_name' => 'Nova', 'plan_id' => $custom, 'accepted_terms' => true])->assertOk();
+        $this->assertNull(DB::table('tenants')->where('name', 'Nova')->value('plan_id'));
+        $this->assertSame(0, DefaultPlans::installCustom(), 'só entra uma vez');
     }
 
     public function test_plano_apagado_nao_volta_na_atualizacao(): void

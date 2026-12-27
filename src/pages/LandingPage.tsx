@@ -315,6 +315,8 @@ const Index = () => {
   // Tudo editável no Editor: textos fixos (vazio = padrão do idioma), seções visíveis, funções e perguntas
   const tx = landingText(settings, t);
   const show = (key: string) => sectionOn(settings, key);
+  // Texto editável no Editor, com padrão em português quando o idioma não tem a chave
+  const txOr = (key: string, padrao: string) => { const v = tx(key); return v === `landing.${key}` ? padrao : v; };
   const modules = landingModules(settings);
   const faq = landingFaq(settings).filter((q) => q.question && q.answer);
 
@@ -860,17 +862,31 @@ const Index = () => {
                       <h3 className="text-xl font-bold">{plan.name}</h3>
                       {plan.description && <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>}
                     </div>
+                    {plan.custom ? (
+                    <p className="text-3xl font-bold">{txOr('pricingCustom', 'Sob consulta')}</p>
+                    ) : (
                     <p className="text-3xl font-bold">
                       {Number(plan.price || 0).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}
                       <span className="text-base font-normal text-muted-foreground">{plan.billing_period === "yearly" ? tx('pricingYear') : tx('pricingMonth')}</span>
                     </p>
+                    )}
                     <ul className="space-y-2 text-sm">
                       <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_users ? `${plan.max_users} ${tx('pricingUsers')}` : tx('pricingUsersUnlimited')}</li>
                       <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_tickets ? `${Number(plan.max_tickets).toLocaleString("pt-BR")} ${tx('pricingTickets')}` : tx('pricingTicketsUnlimited')}</li>
                     </ul>
+                    {plan.custom ? (
+                      // Sob consulta: leva ao contato (link do plano ou o Contato do rodapé); sem link, ao cadastro sem plano
+                      <Button className="mt-auto w-full" variant="outline" onClick={() => {
+                        const url = plan.contact_url || settings.support_contact_url;
+                        if (url) window.open(url, "_blank", "noopener"); else navigate(allowSignups ? '/signup' : '/auth');
+                      }}>
+                        {txOr('pricingContact', 'Fale com a gente')}
+                      </Button>
+                    ) : (
                     <Button className="mt-auto w-full" onClick={() => navigate(allowSignups ? `/signup?plano=${plan.id}` : '/auth')}>
                       {tx('pricingChoose')}
                     </Button>
+                    )}
                   </CardContent>
                 </Card>
               ))}

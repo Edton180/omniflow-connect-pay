@@ -70,7 +70,7 @@ const Signup = () => {
     try {
       const { data, error } = await db.functions.invoke("public-plans");
       if (error) throw error;
-      setPlans(data?.plans || []);
+      setPlans((data?.plans || []).filter((p: any) => !p.custom));
     } catch (error: any) {
       console.error("Error loading plans:", error);
     }

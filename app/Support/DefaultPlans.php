@@ -19,6 +19,8 @@ class DefaultPlans
 {
     public const INSTALLED = 'default_plans_installed';
 
+    public const CUSTOM_INSTALLED = 'custom_plan_installed';
+
     /** Anual = 12 meses com 20% de desconto. */
     public const YEARLY_DISCOUNT = 0.20;
 
@@ -59,6 +61,36 @@ class DefaultPlans
     /** Grava os planos padrão uma única vez. Devolve quantos entraram. */
     public static function install(): int
     {
+        return self::installTiers() + self::installCustom();
+    }
+
+    /**
+     * Plano Personalizado, sob consulta (features.custom): o site mostra "Sob consulta" com o botão de contato e o
+     * Criar conta não o oferece. O super admin coloca a empresa nele e lança as faturas com o valor combinado.
+     */
+    public static function installCustom(): int
+    {
+        if (! Schema::has('plans') || ! Schema::has('system_settings') || DB::table('system_settings')->where('key', self::CUSTOM_INSTALLED)->exists()) {
+            return 0;
+        }
+        $count = 0;
+        if (! DB::table('plans')->whereNull('tenant_id')->where('name', 'Personalizado')->exists()) {
+            $all = ['tickets', 'contacts', 'crm', 'service_orders', 'products', 'sales_funnel', 'calendar', 'broadcast', 'chatbot',
+                'internal_chat', 'analytics', 'queues', 'channels', 'evaluations', 'webchat', 'n8n', 'sst', 'sst_ai'];
+            DB::table('plans')->insert(['id' => Schema::newId(), 'tenant_id' => null, 'name' => 'Personalizado',
+                'description' => 'Mais de 40 usuários, várias conexões, revenda ou uma necessidade específica: montamos o plano com você.',
+                'price' => 0, 'currency' => 'BRL', 'billing_period' => 'monthly', 'max_users' => null, 'max_tickets' => null, 'is_active' => true,
+                'features' => json_encode(['custom' => true, 'num_connections' => null, 'sst_storage_mb' => null, 'modules' => array_fill_keys($all, true)]),
+                'created_at' => now(), 'updated_at' => now()]);
+            $count = 1;
+        }
+        DB::table('system_settings')->insert(['id' => Schema::newId(), 'key' => self::CUSTOM_INSTALLED, 'value' => 'true', 'created_at' => now(), 'updated_at' => now()]);
+
+        return $count;
+    }
+
+    private static function installTiers(): int
+    {
         if (! Schema::has('plans') || ! Schema::has('system_settings') || DB::table('system_settings')->where('key', self::INSTALLED)->exists()) {
             return 0;
         }
@@ -82,7 +114,8 @@ class DefaultPlans
         $plans = DB::table('plans')->whereNull('tenant_id')->where('is_active', true)->where('billing_period', 'monthly')
             ->orderByDesc('price')->get(['id', 'features']);
         foreach ($plans as $p) {
-            if (! empty(json_decode((string) $p->features, true)['modules']['sst'])) {
+            $f = json_decode((string) $p->features, true);
+            if (! empty($f['modules']['sst']) && empty($f['custom'])) {
                 return (string) $p->id;
             }
         }

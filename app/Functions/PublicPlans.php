@@ -18,7 +18,14 @@ class PublicPlans extends ServerFunction
     public function handle(Request $request, Viewer $viewer): array
     {
         $plans = DB::table('plans')->whereNull('tenant_id')->where('is_active', true)->orderBy('price')
-            ->get(['id', 'name', 'description', 'price', 'currency', 'billing_period', 'max_users', 'max_tickets']);
+            ->get(['id', 'name', 'description', 'price', 'currency', 'billing_period', 'max_users', 'max_tickets', 'features'])
+            // Plano sob consulta (preço combinado com o cliente) vai por último e não entra no Criar conta
+            ->map(function ($p) {
+                $f = json_decode((string) $p->features, true) ?: [];
+
+                return ['custom' => ! empty($f['custom']), 'contact_url' => $f['contact_url'] ?? null] + collect($p)->except('features')->all();
+            })
+            ->sortBy('custom')->values();
 
         return ['success' => true, 'plans' => $plans];
     }

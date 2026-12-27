@@ -32,7 +32,8 @@ export function PlansList() {
         .order("price", { ascending: true });
 
       if (error) throw error;
-      setPlans(data || []);
+      // Plano sob consulta (preço 0) vai por último
+      setPlans((data || []).sort((x: any, y: any) => Number(!!x.features?.custom) - Number(!!y.features?.custom)));
     } catch (error: any) {
       console.error("Error fetching plans:", error);
       toast.error(t('errors.loadError'));
@@ -152,10 +153,10 @@ export function PlansList() {
             <CardContent className="space-y-4">
               <div>
                 <div className="text-3xl font-bold text-primary">
-                  {Number(plan.price || 0).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}
+                  {plan.features?.custom ? "Sob consulta" : Number(plan.price || 0).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  {plan.billing_period === "yearly"
+                  {plan.features?.custom ? "Preço combinado com cada cliente" : plan.billing_period === "yearly"
                     ? `por ano (${(Number(plan.price || 0) / 12).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}/mês)`
                     : t('common.perMonth')}
                 </div>
