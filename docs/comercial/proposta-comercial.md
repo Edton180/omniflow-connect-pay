@@ -138,8 +138,9 @@ Contratado à parte, em qualquer plano.
 
 Várias empresas no mesmo servidor, marca branca (nome, logo, cores, login, e-mails e domínio), planos e
 módulos por empresa, teste grátis e cobrança automática por Pix, boleto ou cartão. O sistema já vem com empresas de
-demonstração completas (conversas, CRM, vendas, financeiro, Segurança do Trabalho) para testar e apresentar; um clique
-em Configurações apaga todas. O dono do sistema entra na conta de qualquer usuário ou empresa com um clique
+demonstração completas (conversas, CRM, vendas, financeiro, Segurança do Trabalho), com equipe fictícia (donos,
+atendentes, médicos e técnicos de segurança com login) e funcionários, para testar e apresentar; um clique em
+Configurações apaga todas. O dono do sistema entra na conta de qualquer usuário ou empresa com um clique
 para dar suporte e conferir tudo, e volta à própria conta sem senha.
 
 ![Marca branca](../screenshots/barra-lateral/marca-branca.png)

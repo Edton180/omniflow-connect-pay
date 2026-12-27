@@ -20,8 +20,8 @@ import { UFS, docChars, formatCbo, onlyDigits, type StructureItem, type Structur
 
 const NONE = "__none";
 
-export const STRUCTURE: Record<StructureTable, { singular: string; plural: string; hint: string }> = {
-  sst_units: { singular: "unidade", plural: "Unidades", hint: "Filiais, obras ou estabelecimentos da empresa." },
+export const STRUCTURE: Record<StructureTable, { singular: string; plural: string; hint: string; feminine?: boolean }> = {
+  sst_units: { singular: "unidade", feminine: true, plural: "Unidades", hint: "Filiais, obras ou estabelecimentos da empresa." },
   sst_sectors: { singular: "setor", plural: "Setores", hint: "Ambientes de trabalho: produção, escritório, almoxarifado..." },
   sst_roles: { singular: "cargo", plural: "Cargos", hint: "Funções com o código CBO e a descrição das atividades (vão para ASO e PPP)." },
   sst_ghes: { singular: "GHE", plural: "GHE", hint: "Grupos Homogêneos de Exposição: quem fica exposto aos mesmos riscos." },
@@ -90,12 +90,12 @@ export function StructureList({ table, companyId, tenantId, units = [], onChange
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{meta.hint}</p>
-        <Button size="sm" onClick={() => setEdit({ is_active: true })}><Plus className="h-4 w-4 mr-1" />Novo {meta.singular}</Button>
+        <Button size="sm" onClick={() => setEdit({ is_active: true })}><Plus className="h-4 w-4 mr-1" />{meta.feminine ? "Nova" : "Novo"} {meta.singular}</Button>
       </div>
       {loading ? (
         <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : items.length === 0 ? (
-        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Nenhum {meta.singular} cadastrado.</CardContent></Card>
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{meta.feminine ? `Nenhuma ${meta.singular} cadastrada.` : `Nenhum ${meta.singular} cadastrado.`}</CardContent></Card>
       ) : (
         <Card><CardContent className="divide-y p-0">
           {items.map((it) => (
@@ -120,7 +120,7 @@ export function StructureList({ table, companyId, tenantId, units = [], onChange
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{edit?.id ? `Editar ${meta.singular}` : `Novo ${meta.singular}`}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{edit?.id ? `Editar ${meta.singular}` : `${meta.feminine ? "Nova" : "Novo"} ${meta.singular}`}</DialogTitle></DialogHeader>
           {edit && (
             <div className="grid gap-3">
               {table === "sst_ghes" && <div className="space-y-1"><Label>Código</Label><Input placeholder="GHE-01" value={edit.code || ""} onChange={(e) => setEdit({ ...edit, code: e.target.value })} /></div>}

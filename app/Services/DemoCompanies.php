@@ -32,8 +32,16 @@ class DemoCompanies
         ['email' => 'dono@demo.omniflow', 'role' => 'Dono da empresa (administrador)'],
         ['email' => 'gerente@demo.omniflow', 'role' => 'Gerente (administradora)'],
         ['email' => 'atendente@demo.omniflow', 'role' => 'Atendente'],
+        ['email' => 'lucas@demo.omniflow', 'role' => 'Atendente'],
+        ['email' => 'patricia@demo.omniflow', 'role' => 'Atendente'],
+        ['email' => 'medica@demo.omniflow', 'role' => 'Médica do trabalho (Segurança do Trabalho)'],
+        ['email' => 'tecnico@demo.omniflow', 'role' => 'Técnica de segurança (Segurança do Trabalho)'],
         ['email' => 'parceiro@demo.omniflow', 'role' => 'Revenda (Loja do Centro)'],
+        ['email' => 'vendas.centro@demo.omniflow', 'role' => 'Atendente da Loja do Centro'],
         ['email' => 'petfeliz@demo.omniflow', 'role' => 'Cliente da revenda (Pet Feliz)'],
+        ['email' => 'atendente.pet@demo.omniflow', 'role' => 'Atendente da Pet Feliz'],
+        ['email' => 'clinica@demo.omniflow', 'role' => 'Dono da Clínica Sorriso (em teste)'],
+        ['email' => 'recepcao@demo.omniflow', 'role' => 'Recepção da Clínica Sorriso'],
     ];
 
     /** @return list<string> */

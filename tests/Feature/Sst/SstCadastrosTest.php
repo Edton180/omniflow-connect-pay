@@ -107,6 +107,13 @@ class SstCadastrosTest extends TestCase
 
         $this->insert($u, 'sst_professionals', ['tenant_id' => $t, 'name' => 'Dra. Lia', 'kind' => 'medico'])->assertStatus(403);
         $this->insert($admin, 'sst_professionals', ['tenant_id' => $t, 'name' => 'Dra. Lia', 'kind' => 'medico', 'council' => 'CRM', 'council_number' => '12345', 'council_state' => 'PA'])->assertOk();
+
+        // Login do profissional: só alguém da própria equipe
+        $other = $this->user($this->tenant('Outra'), 'Estranho');
+        $this->insert($admin, 'sst_professionals', ['tenant_id' => $t, 'name' => 'Eng. Rui', 'kind' => 'engenheiro', 'user_id' => $other->id])->assertStatus(422);
+        $pro = $this->insert($admin, 'sst_professionals', ['tenant_id' => $t, 'name' => 'Téc. Rui', 'kind' => 'tecnico', 'user_id' => $u->id])->assertOk()->json('data.0.id');
+        $this->assertSame($u->id, DB::table('sst_professionals')->where('id', $pro)->value('user_id'));
+        $this->actingAs($admin)->postJson('/api/data', ['table' => 'sst_professionals', 'op' => 'update', 'values' => ['user_id' => $other->id], 'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $pro]]])->assertStatus(422);
     }
 
     public function test_historico_de_lotacao_e_empresa_contratante(): void

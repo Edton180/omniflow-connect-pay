@@ -46,6 +46,19 @@ class DemoCompaniesTest extends TestCase
         $this->assertGreaterThan(0, DB::table('tickets')->whereIn('tenant_id', $demo)->count());
         $this->assertGreaterThan(0, DB::table('sst_employees')->whereIn('tenant_id', $demo)->count());
         $this->assertTrue(DB::table('users')->where('email', 'dono@demo.omniflow')->exists());
+        // Pessoas fictícias em todos os módulos: atendentes nas 4 empresas, médicos e funcionários na Segurança do Trabalho
+        foreach ($demo as $t) {
+            $this->assertGreaterThanOrEqual(2, DB::table('profiles')->where('tenant_id', $t)->count());
+            $this->assertGreaterThan(0, DB::table('contacts')->where('tenant_id', $t)->count());
+        }
+        $this->assertGreaterThanOrEqual(3, DB::table('sst_professionals')->whereIn('tenant_id', $demo)->where('kind', 'medico')->count());
+        $medica = DB::table('users')->where('email', 'medica@demo.omniflow')->value('id');
+        $this->assertSame($medica, DB::table('sst_professionals')->where('name', 'Dra. Helena Prado')->value('user_id'));
+        $this->assertGreaterThanOrEqual(20, DB::table('sst_employees')->whereIn('tenant_id', $demo)->count());
+        $this->assertGreaterThan(0, DB::table('sst_employees')->whereIn('tenant_id', $demo)->where('status', 'dismissed')->count());
+        foreach (DemoCompanies::LOGINS as $login) {
+            $this->assertTrue(DB::table('users')->where('email', $login['email'])->exists(), $login['email']);
+        }
 
         // Desligada depois, uma atualização (db:seed de novo) não traz de volta
         DemoCompanies::remove();

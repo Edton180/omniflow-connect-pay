@@ -2,6 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.163.0] - 2026-12-27
+
+### Adicionado
+- **Mais pessoas nas empresas de demonstração (mesma chave de Configurações › Geral):** médico examinador,
+  enfermeira e fonoaudióloga na Segurança do Trabalho (e um médico inativo); a médica coordenadora
+  (medica@demo.omniflow) e a técnica de segurança (tecnico@demo.omniflow) entram com login próprio; 8 funcionários a
+  mais nas empresas atendidas (recém-admitidos com ASO admissional pendente e desligados); atendentes na Loja do Centro
+  (vendas.centro@) e na Pet Feliz (atendente.pet@); dono e recepção na Clínica Sorriso (clinica@, recepcao@); contatos
+  nas três empresas. O quadro de Empresas de demonstração lista todos os acessos (senha demo12345). Desligar a chave
+  apaga todos eles junto com as empresas.
+- **Segurança do Trabalho › Profissionais › Acesso ao sistema:** liga o profissional a uma pessoa da equipe; as
+  revisões de programas e laudos dele viram tarefa para essa pessoa. Só aceita alguém da própria empresa.
+- Teste de ponta a ponta do módulo Segurança do Trabalho: abre as 19 telas e as fichas das empresas atendidas, passa
+  por todas as abas e confere que cada botão de cadastro abre a janela, sem erro nem recusa da API.
+
+### Corrigido
+- Ficha da empresa atendida › Unidades: botão e janela diziam "Novo unidade"; agora "Nova unidade".
+
 ## [12.162.0] - 2026-12-27
 
 ### Adicionado

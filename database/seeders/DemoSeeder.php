@@ -97,6 +97,16 @@ class DemoSeeder extends Seeder
         // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
+        // Equipe das outras empresas: atendentes e o dono da clínica (em teste), com alguns contatos cada
+        $this->user('vendas.centro@demo.omniflow', 'Thiago Rocha', $demoTenants[0], 'agent');
+        $this->user('atendente.pet@demo.omniflow', 'Bruna Lima', $demoTenants[1], 'agent');
+        $this->user('clinica@demo.omniflow', 'Dr. Marcos Vieira', $demoTenants[2], 'tenant_admin');
+        $this->user('recepcao@demo.omniflow', 'Aline Costa', $demoTenants[2], 'agent');
+        foreach ([[0, ['Sônia Ribeiro', 'Paulo César Nunes', 'Kátia Moreira']], [1, ['Rodrigo Alves (tutor do Thor)', 'Fabiana Melo (tutora da Mel)', 'Cláudio Reis']], [2, ['Vera Lúcia Campos', 'Antônio Silva', 'Marina Duarte']]] as [$t, $names]) {
+            foreach ($names as $k => $name) {
+                $this->row('contacts', ['tenant_id' => $demoTenants[$t], 'name' => $name, 'phone' => '55219'.(81230000 + $t * 1000 + $k * 37), 'email' => null, 'tags' => json_encode(['cliente']), 'metadata' => json_encode([])]);
+            }
+        }
         // Comprovante de Pix aguardando conferência (Super admin › Comprovantes) e uma fatura vencida
         $this->row('invoices', ['tenant_id' => $demoTenants[0], 'amount' => 149, 'currency' => 'BRL', 'status' => 'pending_verification', 'description' => 'Plano Essencial - dezembro',
             'due_date' => $this->now->copy()->subDay(), 'proof_file_url' => '/images/demo-comprovante-pix.png', 'proof_submitted_at' => $this->now->copy()->subHours(5)]);
@@ -282,7 +292,15 @@ class DemoSeeder extends Seeder
         $this->row('tenant_feature_overrides', ['tenant_id' => $tenant, 'feature_key' => 'sst', 'enabled' => true]);
         $doctor = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dra. Helena Prado', 'kind' => 'medico', 'cpf' => $this->cpf('529982247'), 'council' => 'CRM', 'council_number' => '123456', 'council_state' => 'SP', 'email' => 'helena.prado@exemplo.com.br', 'is_active' => true]);
         $engineer = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Eng. Roberto Lins', 'kind' => 'engenheiro', 'cpf' => $this->cpf('111444777'), 'council' => 'CREA', 'council_number' => '5060708090', 'council_state' => 'SP', 'is_active' => true]);
-        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Téc. Sandra Melo', 'kind' => 'tecnico', 'council' => 'MTE', 'council_number' => 'SP/04512', 'council_state' => 'SP', 'is_active' => true]);
+        $technician = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Téc. Sandra Melo', 'kind' => 'tecnico', 'council' => 'MTE', 'council_number' => 'SP/04512', 'council_state' => 'SP', 'is_active' => true]);
+        // Equipe da clínica: médico examinador, enfermagem e fonoaudiologia (audiometria); a médica coordenadora
+        // e a técnica de segurança entram no sistema com login próprio (as revisões de PGR viram tarefa para elas)
+        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dr. Paulo Mendes', 'kind' => 'medico', 'cpf' => $this->cpf('390533447'), 'council' => 'CRM', 'council_number' => '654321', 'council_state' => 'SP', 'email' => 'paulo.mendes@exemplo.com.br', 'phone' => '5511987001122', 'is_active' => true]);
+        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Enf. Renata Dias', 'kind' => 'enfermeiro', 'council' => 'COREN', 'council_number' => '345678', 'council_state' => 'SP', 'is_active' => true]);
+        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Fga. Lívia Castro', 'kind' => 'fonoaudiologo', 'council' => 'CRFa', 'council_number' => '2-11223', 'council_state' => 'SP', 'is_active' => true]);
+        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dr. Jorge Almeida (aposentado)', 'kind' => 'medico', 'council' => 'CRM', 'council_number' => '098765', 'council_state' => 'SP', 'is_active' => false]);
+        DB::table('sst_professionals')->where('id', $doctor)->update(['user_id' => $this->user('medica@demo.omniflow', 'Dra. Helena Prado', $tenant, 'agent')]);
+        DB::table('sst_professionals')->where('id', $technician)->update(['user_id' => $this->user('tecnico@demo.omniflow', 'Sandra Melo', $tenant, 'agent')]);
 
         $companies = [
             ['Metalúrgica Horizonte Ltda', 'Metalúrgica Horizonte', '112223330001', '2599399', 3, 'Guarulhos', ['Usinagem' => ['Torneiro mecânico', '722310'], 'Solda' => ['Soldador', '724315'], 'Administrativo' => ['Assistente administrativo', '411010']]],
@@ -321,6 +339,25 @@ class DemoSeeder extends Seeder
                 }
                 $prevRole = $roleId;
             }
+        }
+
+        // Mais gente nas empresas: admitidos nesta semana (ASO admissional pendente) e desligados
+        $extra = [
+            [0, 'Usinagem', 'Otávio Ribeiro', 'M', 'active', 5], [0, 'Solda', 'Priscila Andrade', 'F', 'active', 2], [0, 'Administrativo', 'Rafael Tavares', 'M', 'dismissed', 400],
+            [1, 'Obra', 'Sérgio Batista', 'M', 'active', 3], [1, 'Obra', 'Tatiane Moraes', 'F', 'active', 8], [1, 'Almoxarifado', 'Ulisses Carvalho', 'M', 'dismissed', 300],
+            [2, 'Produção', 'Vanessa Queiroz', 'F', 'active', 1], [2, 'Atendimento', 'Wagner Pires', 'M', 'active', 6],
+        ];
+        foreach ($extra as $k => [$ci, $sector, $name, $gender, $status, $days]) {
+            $company = $companyIds[$ci];
+            $unit = DB::table('sst_units')->where('company_id', $company)->value('id');
+            $gheId = in_array($sector, ['Administrativo', 'Atendimento'], true) ? null : $gheIds[$ci];
+            $admission = $this->now->copy()->subDays($days)->toDateString();
+            $dismissal = $status === 'dismissed' ? $this->now->copy()->subDays(20)->toDateString() : null;
+            $emp = $this->row('sst_employees', ['tenant_id' => $tenant, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorIds[$ci][$sector], 'role_id' => $roleIds[$ci][$sector], 'ghe_id' => $gheId,
+                'name' => $name, 'cpf' => $this->cpf((string) (300000000 + $k * 1234567)), 'birth_date' => $this->now->copy()->subYears(21 + $k * 3)->toDateString(), 'gender' => $gender,
+                'registration' => (string) (2000 + $k), 'admission_date' => $admission, 'dismissal_date' => $dismissal, 'phone' => '55119'.(71230000 + $k * 211), 'status' => $status]);
+            $this->row('sst_employee_history', ['tenant_id' => $tenant, 'employee_id' => $emp, 'company_id' => $company, 'unit_id' => $unit, 'sector_id' => $sectorIds[$ci][$sector], 'role_id' => $roleIds[$ci][$sector], 'ghe_id' => $gheId,
+                'started_at' => $admission, 'ended_at' => $dismissal]);
         }
 
         // Inventário de riscos e plano de ação da metalúrgica, na matriz padrão do sistema (5 × 5)

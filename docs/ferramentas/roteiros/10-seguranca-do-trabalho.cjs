@@ -94,6 +94,8 @@ module.exports = [
                 acao: (h) => h.clicar('main button:has-text("Novo profissional")') },
             { legenda: 'Informe nome, função, conselho (CRM, CREA, MTE), número do registro e UF. Esses dados saem nos documentos assinados.', foto: true,
                 acao: async (h) => { await h.digitar(campo(h, 'Nome *'), 'Dr. Paulo Viana'); await h.digitar(campo(h, 'Número do registro'), '654321'); } },
+            { legenda: 'Em Acesso ao sistema, escolha quem da equipe é este profissional. As revisões de programas e laudos viram tarefa para ele.', foto: true,
+                acao: (h) => opcao(h, dialogo(h).locator('[aria-label="Acesso ao sistema"]'), 'Patrícia Gomes') },
             { legenda: 'Clique em Salvar. Só o administrador da empresa cadastra e altera profissionais.',
                 acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500) },
         ],

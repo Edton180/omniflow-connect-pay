@@ -14,7 +14,7 @@ As **Configurações do sistema** valem para a plataforma inteira. Elas ficam no
 
 ## Geral
 
-- **Empresas de demonstração**: a instalação nova já vem com empresas fictícias (Bella Moda Atacado, Loja do Centro, Pet Feliz e Clínica Sorriso) com dados de todas as partes do sistema: conversas, CRM, vendas e PDV, estoque, financeiro, disparos, IA e Segurança do Trabalho. Use para testar e mostrar o sistema. Os acessos aparecem no quadro (senha demo12345). Desligue a chave para **desativar e apagar** só essas empresas e tudo o que foi feito nelas; a sua empresa e as dos clientes não mudam. Ligar de novo cria a demonstração do zero.
+- **Empresas de demonstração**: a instalação nova já vem com empresas fictícias (Bella Moda Atacado, Loja do Centro, Pet Feliz e Clínica Sorriso) com dados de todas as partes do sistema: conversas, CRM, vendas e PDV, estoque, financeiro, disparos, IA e Segurança do Trabalho. Use para testar e mostrar o sistema. Cada empresa tem a sua equipe fictícia (dono, gerente, atendentes, a médica e a técnica de segurança, a recepção da clínica) e, na Segurança do Trabalho, médicos, enfermeira, fonoaudióloga, empresas atendidas e funcionários (inclusive recém-admitidos e desligados). Os acessos aparecem no quadro (senha demo12345). Desligue a chave para **desativar e apagar** só essas empresas e tudo o que foi feito nelas; a sua empresa e as dos clientes não mudam. Ligar de novo cria a demonstração do zero.
 - **Webhook URL** e **IP do Servidor**: os endereços para configurar gateways e canais.
 - **Domínio e marca**: atalhos para Domínios e SSL e Marca branca.
 - **Gateways de pagamento** e **Landing Page**: atalhos para as telas de cada um.
