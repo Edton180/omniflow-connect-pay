@@ -82,8 +82,9 @@ class SuperAdmin
                 'slug' => 'master-admin',
                 'is_active' => true,
                 'subscription_status' => 'active',
-                'max_users' => 999,
-                'expiry_date' => now()->copy()->addYears(10),
+                'max_users' => null,
+                'max_tickets' => null,
+                'expiry_date' => null, // empresa do dono: sem vencimento
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);

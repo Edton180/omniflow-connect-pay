@@ -217,7 +217,9 @@ export const TenantManagement = () => {
               </TableHeader>
               <TableBody>
                 {filteredTenants.map((tenant) => {
-                  const full = tenant.max_users && (tenant.current_user_count || 0) >= tenant.max_users;
+                  // Empresa do dono do sistema: sem limites
+                  const master = tenant.slug === "master-admin";
+                  const full = !master && tenant.max_users && (tenant.current_user_count || 0) >= tenant.max_users;
                   return (
                     <TableRow key={tenant.id} className="cursor-pointer" onClick={() => handleViewUsers(tenant)}>
                       <TableCell>
@@ -231,7 +233,7 @@ export const TenantManagement = () => {
                           )}
                           <div className="min-w-0">
                             <p className="truncate font-medium">{tenant.name}</p>
-                            <p className="truncate text-xs text-muted-foreground">@{tenant.slug}</p>
+                            <p className="truncate text-xs text-muted-foreground">@{tenant.slug}{master && " · dono do sistema"}</p>
                           </div>
                         </div>
                       </TableCell>
@@ -241,9 +243,9 @@ export const TenantManagement = () => {
                           : <StatusBadge status={tenant.subscription_status} />}
                       </TableCell>
                       <TableCell className={`text-right tabular-nums ${full ? "font-semibold text-amber-700 dark:text-amber-400" : ""}`}>
-                        {tenant.current_user_count || 0} / {tenant.max_users ?? "∞"}
+                        {tenant.current_user_count || 0} / {master ? "Ilimitado" : tenant.max_users ?? "∞"}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{tenant.max_tickets ?? "∞"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{master ? "Ilimitado" : tenant.max_tickets ?? "∞"}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{tenant.created_at ? new Date(tenant.created_at).toLocaleDateString("pt-BR") : "—"}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         <DropdownMenu>

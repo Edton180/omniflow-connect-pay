@@ -39,6 +39,9 @@ class SstPlan
     /** Limite em bytes, ou null quando o plano não limita. */
     public static function storageLimit(string $tenantId): ?int
     {
+        if (\App\Support\MasterTenant::is($tenantId)) {
+            return null;
+        }
         $mb = self::features($tenantId)['sst_storage_mb'] ?? null;
 
         return is_numeric($mb) && (int) $mb > 0 ? (int) $mb * 1024 * 1024 : null;
