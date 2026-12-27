@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.153.0] - 2026-12-27
+
+### Corrigido
+- **Rolagem que descia para uma área vazia:** em telas longas (ex.: Configurações da empresa) a barra de rolagem
+  do navegador deixava descer além do fim do sistema, mostrando uma faixa vazia embaixo e cortando o menu em cima.
+  Os campos invisíveis dos botões liga/desliga e das listas de escolha esticavam a página; agora ficam presos dentro
+  da área do sistema e só o conteúdo da tela rola.
+
 ## [12.152.0] - 2026-12-26
 
 ### Adicionado
