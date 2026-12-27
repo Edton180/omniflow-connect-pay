@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { ClipboardList, FileText, HeartPulse, Loader2, Printer, Stethoscope } from "lucide-react";
 import { ASO_KINDS, ruleApplies, ruleMatches, type SstExam, type SstExamRule } from "@/lib/sst-pcmso";
 import { AudiogramInput } from "@/components/sst/Audiogram";
+import { ExamAiButton } from "@/components/sst/SstAi";
 import { EmployeeRecordButton } from "@/components/sst/EmployeeRecord";
 import {
   CONSULTATION_STATUS, SNELLEN, bmiLabel, kindOfExam, printGuide,
@@ -180,6 +181,8 @@ export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: st
                     {providers.length > 0 && <Select value={r.provider} onValueChange={(v) => setRow(i, { provider: v })}>
                       <SelectTrigger className="w-48" aria-label={`Feito por (${r.exam.name})`}><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value={OWN}>Feito na clínica</SelectItem>{providers.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>}
+                    <ExamAiButton tenant={tenant} examName={r.exam.name} type={r.m?.type ?? null}
+                      onRead={(x) => setRow(i, { ...(x.result ? { result: x.result } : {}), ...(x.measurements ? { m: x.measurements as Measurements } : {}), ...(x.notes ? { notes: x.notes } : {}) })} />
                     <Select value={r.result} onValueChange={(v) => setRow(i, { result: v as Row["result"] })} disabled={r.m?.type === "audiometria" && Object.keys((r.m as Audiometry).right).length + Object.keys((r.m as Audiometry).left).length > 0}>
                       <SelectTrigger className="w-40" aria-label={`Resultado de ${r.exam.name}`}><SelectValue placeholder="Resultado" /></SelectTrigger>
                       <SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="alterado">Alterado</SelectItem></SelectContent></Select>

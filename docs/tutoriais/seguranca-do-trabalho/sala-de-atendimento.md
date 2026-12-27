@@ -43,6 +43,7 @@ A consulta tem três abas:
   - **Audiometria**: digite os limiares de cada orelha (de 250 a 8000 Hz) e veja o **audiograma** na hora, com a orelha direita em vermelho e a esquerda em azul. Acima de 25 dB o resultado vira **Alterado** sozinho.
   - **Acuidade visual**: tabela de Snellen para cada olho, com e sem correção, e visão de cores.
   - **Espirometria**: CVF e VEF1, com a relação VEF1/CVF calculada.
+  - **Ler laudo** (aparece quando a IA do SST está ligada): mande a foto ou o PDF do laudo do laboratório ou do aparelho. A IA preenche resultado, medidas e observações; confira antes de salvar.
 
 ![Ficha clínica](midia/seguranca-do-trabalho/sala-de-atendimento-4.jpg)
 
