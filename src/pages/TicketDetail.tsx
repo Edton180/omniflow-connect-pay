@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/db";
 import { DeleteConversationButton } from "@/components/tickets/DeleteConversation";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, ArrowRight, UserCheck, FileText, Bot } from "lucide-react";
+import { ArrowLeft, Send, Paperclip, Phone, Mail, User, Clock, Loader2, X, ArrowRight, UserCheck, FileText, Bot, Eye } from "lucide-react";
 import { AITakeoverButton } from "@/components/tickets/AITakeoverButton";
 import { CallButtons } from "@/components/calls/CallButtons";
 import { formatDistanceToNow } from "date-fns";
@@ -47,7 +47,7 @@ export default function TicketDetail() {
     else navigate("/view-tickets", { state: { ticketId: id } });
   };
   const { toast } = useToast();
-  const { user, profile, effectiveTenantId } = useAuth();
+  const { user, profile, effectiveTenantId, isSuperAdmin } = useAuth();
   const [ticket, setTicket] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,6 +245,9 @@ export default function TicketDetail() {
     };
   }, [id]);
 
+  // Super admin numa conversa de outra empresa: suporte discreto (sem assinatura e sem assumir)
+  const supportMode = !!(isSuperAdmin && ticket?.tenant_id && ticket.tenant_id !== profile?.tenant_id);
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if ((!messageText.trim() && !mediaUrl) || !user) return;
@@ -255,7 +258,7 @@ export default function TicketDetail() {
       let finalMessage = messageText.trim();
       
       
-      if (isSignatureEnabled && profile?.full_name) {
+      if (isSignatureEnabled && profile?.full_name && !supportMode) {
         finalMessage = finalMessage ? `[${profile.full_name}]\n${finalMessage}` : `[${profile.full_name}]`;
       }
       const { data: insertedMessage, error: insertError } = await db
@@ -651,7 +654,13 @@ export default function TicketDetail() {
                     messages={messages}
                     onSelectSuggestion={(suggestion) => setMessageText(suggestion)}
                   />
-                  {tenant?.allow_agent_signature && profile?.full_name && canToggleSignature && (
+                  {supportMode && (
+                    <div className="flex items-center gap-2 px-3 py-2 bg-muted rounded-md text-xs text-muted-foreground" title="Você responde sem assumir a conversa e sem assinatura: o cliente e a equipe da empresa não veem que o suporte entrou.">
+                      <Eye className="h-3 w-3" />
+                      Modo suporte
+                    </div>
+                  )}
+                  {!supportMode && tenant?.allow_agent_signature && profile?.full_name && canToggleSignature && (
                     <Button
                       type="button"
                       size="icon"
@@ -663,7 +672,7 @@ export default function TicketDetail() {
                     </Button>
                   )}
                   
-                  {tenant?.force_agent_signature && profile?.full_name && (
+                  {!supportMode && tenant?.force_agent_signature && profile?.full_name && (
                     <div className="flex items-center gap-2 px-3 py-2 bg-muted rounded-md text-xs text-muted-foreground">
                       <UserCheck className="h-3 w-3" />
                       Assinatura obrigatória

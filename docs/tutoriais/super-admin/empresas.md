@@ -8,7 +8,9 @@ perfil: super
 video: super-admin/empresas
 ---
 
-A tela **Empresas** lista todas as empresas que usam a plataforma, com a situação da assinatura, os usuários (usados e o limite), o limite de atendimentos e a data de criação. Ela fica no menu do super admin, em Plataforma › Empresas.
+A tela **Empresas** lista todas as empresas que usam a plataforma, com a situação da assinatura, os usuários (usados e o limite), o limite de atendimentos e a data de criação.
+
+A primeira empresa (a sua, marcada como **dono do sistema**) não tem limite: usuários e atendimentos aparecem como **Ilimitado**, ela não vence e os limites de canais e de espaço do plano não valem para ela. Ela fica no menu do super admin, em Plataforma › Empresas.
 
 ![Empresas](midia/super-admin/empresas-1.jpg)
 

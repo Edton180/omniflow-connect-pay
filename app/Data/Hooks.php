@@ -760,7 +760,7 @@ class Hooks
     /** Canais (conexões) contratados no plano da empresa: features.num_connections. */
     private static function checkChannelLimit(array $row, Viewer $viewer): void
     {
-        if ($viewer->isSuperAdmin || empty($row['tenant_id'])) {
+        if ($viewer->isSuperAdmin || empty($row['tenant_id']) || \App\Support\MasterTenant::is((string) $row['tenant_id'])) {
             return;
         }
         $planId = DB::table('tenants')->where('id', $row['tenant_id'])->value('plan_id');
@@ -777,7 +777,7 @@ class Hooks
      */
     private static function checkTicketLimit(array $row, Viewer $viewer): void
     {
-        if ($viewer->isSuperAdmin || empty($row['tenant_id'])) {
+        if ($viewer->isSuperAdmin || empty($row['tenant_id']) || \App\Support\MasterTenant::is((string) $row['tenant_id'])) {
             return;
         }
         $limit = (int) DB::table('tenants')->where('id', $row['tenant_id'])->value('max_tickets');
@@ -858,6 +858,11 @@ class Hooks
         // Resposta do atendente: assume o ticket se ninguém assumiu (nota interna não assume)
         if (empty($msg['is_from_contact']) && empty($msg['is_private']) && ! empty($msg['sender_id']) && ! empty($msg['ticket_id'])) {
             $ticket = DB::table('tickets')->where('id', $msg['ticket_id'])->whereNull('assigned_to')->first();
+            // Super admin dando suporte em outra empresa: responde sem assumir a conversa (sem saudação
+            // de quem assumiu, sem mudar o atendente)
+            if ($ticket && self::isSupportIntervention((string) $msg['sender_id'], (string) $ticket->tenant_id)) {
+                $ticket = null;
+            }
             if ($ticket) {
                 $old = (array) $ticket;
                 DB::table('tickets')->where('id', $ticket->id)->update(['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()]);
@@ -886,7 +891,18 @@ class Hooks
         }
     }
 
-    private static function ensureFirstSuperAdmin(string $userId): void
+    /** Super admin que não faz parte da empresa da conversa (suporte do dono do sistema). */
+    private static function isSupportIntervention(string $userId, string $tenantId): bool
+    {
+        if (! DB::table('user_roles')->where('user_id', $userId)->where('role', 'super_admin')->exists()) {
+            return false;
+        }
+
+        return ! DB::table('profiles')->where('id', $userId)->where('tenant_id', $tenantId)->exists()
+            && ! DB::table('user_roles')->where('user_id', $userId)->where('tenant_id', $tenantId)->exists();
+    }
+
+        private static function ensureFirstSuperAdmin(string $userId): void
     {
         if (DB::table('user_roles')->where('role', 'super_admin')->exists()) {
             return;

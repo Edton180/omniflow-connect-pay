@@ -49,7 +49,8 @@ const Signup = () => {
     city: "",
     state: "",
     zipCode: "",
-    planId: "",
+    // Plano escolhido no site (botão "Assinar" da seção de planos)
+    planId: new URLSearchParams(window.location.search).get("plano") || "",
   });
   const [loading, setLoading] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
