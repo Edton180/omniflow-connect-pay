@@ -147,6 +147,11 @@ class SstRules
         if ($table === 'sst_companies' && (array_key_exists('document', $changes) || array_key_exists('doc_type', $changes))) {
             self::checkCompanyDocument((string) ($merged['doc_type'] ?? 'cnpj'), (string) ($merged['document'] ?? ''));
         }
+        // Login do profissional: só uma pessoa da própria empresa (recebe as tarefas de revisão do PGR)
+        if ($table === 'sst_professionals' && ! empty($changes['user_id'])
+            && ! DB::table('profiles')->where('id', $changes['user_id'])->where('tenant_id', $merged['tenant_id'] ?? null)->exists()) {
+            throw new DataException('Escolha uma pessoa da sua equipe para o acesso do profissional.', 422);
+        }
         if ($table === 'sst_employees' && array_key_exists('status', $changes) && ! in_array($changes['status'], ['active', 'away', 'dismissed'], true)) {
             throw new DataException('Situação do funcionário inválida.', 422);
         }

@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Stethoscope, Trash2 } from "lucide-react";
 import { PROFESSIONAL_KINDS, UFS, formatDoc, onlyDigits, validCpf } from "@/lib/sst";
 
-interface Pro { id: string; name: string; kind: string; cpf: string | null; council: string | null; council_number: string | null; council_state: string | null; email: string | null; phone: string | null; is_active: boolean }
+interface Pro { id: string; name: string; kind: string; cpf: string | null; council: string | null; council_number: string | null; council_state: string | null; email: string | null; phone: string | null; is_active: boolean; user_id: string | null }
 const NONE = "__none";
 
 export default function SstProfessionals() {
@@ -31,6 +31,7 @@ export default function SstProfessionals() {
   const [loading, setLoading] = useState(true);
   const [edit, setEdit] = useState<Partial<Pro> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [team, setTeam] = useState<{ id: string; full_name: string | null }[]>([]);
 
   const load = useCallback(async () => {
     if (!effectiveTenantId) return;
@@ -41,13 +42,18 @@ export default function SstProfessionals() {
     setLoading(false);
   }, [effectiveTenantId]);
   useEffect(() => { load(); }, [load]);
+  // Pessoas da equipe que podem ser o login do profissional (recebem as tarefas de revisão)
+  useEffect(() => {
+    if (!effectiveTenantId || !canEdit) return;
+    db.from("profiles").select("id, full_name").eq("tenant_id", effectiveTenantId).order("full_name").then(({ data }) => setTeam(data || []));
+  }, [effectiveTenantId, canEdit]);
 
   const save = async () => {
     if (!edit || !effectiveTenantId) return;
     if (!edit.name?.trim()) { toast.error("Informe o nome."); return; }
     if (edit.cpf && !validCpf(edit.cpf)) { toast.error("CPF inválido."); return; }
     setSaving(true);
-    const values = { name: edit.name.trim(), kind: edit.kind || "outro", cpf: onlyDigits(edit.cpf) || null, council: edit.council || null, council_number: edit.council_number || null, council_state: edit.council_state || null, email: edit.email || null, phone: edit.phone || null, is_active: edit.is_active ?? true };
+    const values = { name: edit.name.trim(), kind: edit.kind || "outro", cpf: onlyDigits(edit.cpf) || null, council: edit.council || null, council_number: edit.council_number || null, council_state: edit.council_state || null, email: edit.email || null, phone: edit.phone || null, is_active: edit.is_active ?? true, user_id: edit.user_id || null };
     const { error } = edit.id ? await db.from("sst_professionals").update(values).eq("id", edit.id) : await db.from("sst_professionals").insert({ ...values, tenant_id: effectiveTenantId });
     setSaving(false);
     if (error) { toast.error(error.message); return; }
@@ -78,7 +84,7 @@ export default function SstProfessionals() {
               <div key={p.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{p.name}</p>
-                  <p className="text-xs text-muted-foreground">{PROFESSIONAL_KINDS[p.kind]?.label || p.kind}{p.council_number ? ` · ${p.council || ""} ${p.council_number}${p.council_state ? "/" + p.council_state : ""}` : ""}{p.cpf ? ` · CPF ${formatDoc(p.cpf, "cpf")}` : ""}</p>
+                  <p className="text-xs text-muted-foreground">{PROFESSIONAL_KINDS[p.kind]?.label || p.kind}{p.council_number ? ` · ${p.council || ""} ${p.council_number}${p.council_state ? "/" + p.council_state : ""}` : ""}{p.cpf ? ` · CPF ${formatDoc(p.cpf, "cpf")}` : ""}{p.user_id ? ` · login: ${team.find((t) => t.id === p.user_id)?.full_name || "equipe"}` : ""}</p>
                 </div>
                 {!p.is_active && <StatusBadge status="inactive" />}
                 {canEdit && <>
@@ -117,6 +123,14 @@ export default function SstProfessionals() {
               </div>
               <div className="space-y-1"><Label>E-mail</Label><Input type="email" value={edit.email || ""} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></div>
               <div className="space-y-1"><Label>WhatsApp / telefone</Label><Input value={edit.phone || ""} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label>Acesso ao sistema</Label>
+                <Select value={edit.user_id || NONE} onValueChange={(v) => setEdit({ ...edit, user_id: v === NONE ? null : v })}>
+                  <SelectTrigger aria-label="Acesso ao sistema"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value={NONE}>Sem login</SelectItem>{team.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name || "Sem nome"}</SelectItem>)}</SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Quem da equipe é este profissional: as revisões de programas viram tarefa para ele.</p>
+              </div>
               <div className="flex items-center gap-2"><Switch id="pro-active" checked={edit.is_active ?? true} onCheckedChange={(v) => setEdit({ ...edit, is_active: v })} /><Label htmlFor="pro-active">Ativo</Label></div>
             </div>
           )}
