@@ -37,6 +37,9 @@ class DemoSeeder extends Seeder
 {
     private Carbon $now;
 
+    /** Sufixo das chaves únicas da Segurança do Trabalho (vazio na empresa principal da demonstração). */
+    private string $sstKey = '';
+
     public function run(): void
     {
         if (app()->isProduction() && ! env('OMNIFLOW_DEMO')) {
@@ -97,16 +100,6 @@ class DemoSeeder extends Seeder
         // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
-        // Equipe das outras empresas: atendentes e o dono da clínica (em teste), com alguns contatos cada
-        $this->user('vendas.centro@demo.omniflow', 'Thiago Rocha', $demoTenants[0], 'agent');
-        $this->user('atendente.pet@demo.omniflow', 'Bruna Lima', $demoTenants[1], 'agent');
-        $this->user('clinica@demo.omniflow', 'Dr. Marcos Vieira', $demoTenants[2], 'tenant_admin');
-        $this->user('recepcao@demo.omniflow', 'Aline Costa', $demoTenants[2], 'agent');
-        foreach ([[0, ['Sônia Ribeiro', 'Paulo César Nunes', 'Kátia Moreira']], [1, ['Rodrigo Alves (tutor do Thor)', 'Fabiana Melo (tutora da Mel)', 'Cláudio Reis']], [2, ['Vera Lúcia Campos', 'Antônio Silva', 'Marina Duarte']]] as [$t, $names]) {
-            foreach ($names as $k => $name) {
-                $this->row('contacts', ['tenant_id' => $demoTenants[$t], 'name' => $name, 'phone' => '55219'.(81230000 + $t * 1000 + $k * 37), 'email' => null, 'tags' => json_encode(['cliente']), 'metadata' => json_encode([])]);
-            }
-        }
         // Comprovante de Pix aguardando conferência (Super admin › Comprovantes) e uma fatura vencida
         $this->row('invoices', ['tenant_id' => $demoTenants[0], 'amount' => 149, 'currency' => 'BRL', 'status' => 'pending_verification', 'description' => 'Plano Essencial - dezembro',
             'due_date' => $this->now->copy()->subDay(), 'proof_file_url' => '/images/demo-comprovante-pix.png', 'proof_submitted_at' => $this->now->copy()->subHours(5)]);
@@ -281,14 +274,108 @@ class DemoSeeder extends Seeder
         $this->extrasDemo($tenant);
         $this->pdvDemo($tenant, $admin, $agents, $contacts, $products);
         $this->sstDemo($tenant);
+
+        // As outras empresas de demonstração também têm de tudo: atendimento, CRM, produtos, agenda,
+        // tarefas, financeiro e Segurança do Trabalho liberada e preenchida
+        $this->sideCompanyDemo($demoTenants[0], 'centro', DB::table('users')->where('email', 'parceiro@demo.omniflow')->value('id'), ['vendas.centro@demo.omniflow', 'Thiago Rocha'], [
+            'queues' => ['Vendas', 'Pós-venda'], 'channel' => 'WhatsApp Loja do Centro', 'item' => 'pedido', 'area' => 'Loja',
+            'people' => ['Sônia Ribeiro', 'Paulo César Nunes', 'Kátia Moreira', 'Rogério Falcão', 'Denise Arantes', 'Marcos Tavares'],
+            'talks' => [['Vocês têm a geladeira frost free de 400 litros?', 'Temos sim, Sônia! Em 10x sem juros. Quer que eu reserve?'], ['A entrega do fogão sai amanhã?', 'Sai sim, Paulo! Entre 8h e 12h.'], ['Qual o prazo de garantia da TV?', 'Um ano de fábrica e você pode estender para três anos.']],
+            'products' => [['Geladeira frost free 400 L', 'Eletrodomésticos', 3499.0, 6], ['Fogão 5 bocas', 'Eletrodomésticos', 1299.0, 9], ['Smart TV 50 polegadas', 'Eletrônicos', 2599.0, 4], ['Micro-ondas 30 L', 'Eletrodomésticos', 699.0, 15]],
+            'events' => ['Entrega da geladeira', 'Visita técnica de instalação'], 'tasks' => ['Ligar para clientes do crediário em atraso', 'Conferir estoque de TVs'],
+        ]);
+        $this->sideCompanyDemo($demoTenants[1], 'pet', DB::table('users')->where('email', 'petfeliz@demo.omniflow')->value('id'), ['atendente.pet@demo.omniflow', 'Bruna Lima'], [
+            'queues' => ['Banho e tosa', 'Loja'], 'channel' => 'WhatsApp Pet Feliz', 'item' => 'agendamento', 'area' => 'Pet shop',
+            'people' => ['Rodrigo Alves (tutor do Thor)', 'Fabiana Melo (tutora da Mel)', 'Cláudio Reis', 'Tatiana Barros (tutora do Bob)', 'Leandro Vasconcelos', 'Patrícia Nogueira (tutora da Luna)'],
+            'talks' => [['Tem horário para banho e tosa no sábado?', 'Temos às 10h e às 14h, Rodrigo. Qual prefere para o Thor?'], ['A ração da Mel chegou?', 'Chegou sim, Fabiana! Separei um saco de 15 kg para você.'], ['Vocês aplicam vacina?', 'Aplicamos com a veterinária às terças e quintas, Cláudio.']],
+            'products' => [['Ração premium cães 15 kg', 'Rações', 219.9, 22], ['Areia sanitária 4 kg', 'Higiene', 29.9, 40], ['Coleira antipulgas', 'Farmácia', 89.9, 3], ['Banho e tosa (porte médio)', 'Serviços', 75.0, 999]],
+            'events' => ['Banho e tosa do Thor', 'Vacina da Luna'], 'tasks' => ['Avisar tutores das vacinas do mês', 'Repor coleiras antipulgas'],
+        ]);
+        $this->sideCompanyDemo($demoTenants[2], 'sorriso', DB::table('users')->where('email', 'clinica@demo.omniflow')->value('id') ?? $this->user('clinica@demo.omniflow', 'Dr. Marcos Vieira', $demoTenants[2], 'tenant_admin'), ['recepcao@demo.omniflow', 'Aline Costa'], [
+            'queues' => ['Agendamentos', 'Financeiro'], 'channel' => 'WhatsApp Clínica Sorriso', 'item' => 'tratamento', 'area' => 'Consultório',
+            'people' => ['Vera Lúcia Campos', 'Antônio Silva', 'Marina Duarte', 'Gilberto Rangel', 'Helena Bastos', 'Otávio Leme'],
+            'talks' => [['Queria marcar uma limpeza.', 'Claro, Vera! Tenho quinta às 9h ou sexta às 15h.'], ['Quanto custa o clareamento?', 'O clareamento sai por R$ 900,00 em até 6x, Antônio.'], ['Preciso remarcar minha consulta de amanhã.', 'Sem problema, Marina. Posso passar para segunda às 10h?']],
+            'products' => [['Limpeza e profilaxia', 'Procedimentos', 180.0, 999], ['Clareamento dental', 'Procedimentos', 900.0, 999], ['Restauração em resina', 'Procedimentos', 250.0, 999], ['Kit escova e fio dental', 'Produtos', 39.9, 30]],
+            'events' => ['Limpeza: Vera Lúcia', 'Avaliação de clareamento'], 'tasks' => ['Confirmar consultas de amanhã', 'Enviar orçamento de clareamento'],
+        ]);
+    }
+
+    /**
+     * Empresa de demonstração menor (Loja do Centro, Pet Feliz, Clínica Sorriso): equipe, filas, canal,
+     * contatos com conversas, CRM, produtos, agenda, tarefas, financeiro e Segurança do Trabalho.
+     *
+     * @param  array{queues: list<string>, channel: string, item: string, area: string, people: list<string>, talks: list<list<string>>, products: list<array{string, string, float, int}>, events: list<string>, tasks: list<string>}  $c
+     */
+    private function sideCompanyDemo(string $tenant, string $key, string $owner, array $agentLogin, array $c): void
+    {
+        $agent = DB::table('users')->where('email', $agentLogin[0])->value('id') ?? $this->user($agentLogin[0], $agentLogin[1], $tenant, 'agent');
+        $team = [$owner, $agent];
+        $queues = [];
+        foreach ($c['queues'] as $k => $name) {
+            $queues[] = $this->row('queues', ['tenant_id' => $tenant, 'name' => $name, 'color' => ['#22c55e', '#3b82f6'][$k % 2], 'sla_minutes' => 30, 'is_active' => true, 'description' => "Atendimentos de {$name}"]);
+            foreach ($team as $u) {
+                $this->row('queue_members', ['queue_id' => end($queues), 'user_id' => $u, 'tenant_id' => $tenant, 'is_active' => true]);
+            }
+        }
+        $channel = $this->row('channels', ['tenant_id' => $tenant, 'name' => $c['channel'], 'type' => 'evolution_go', 'status' => 'active', 'config' => json_encode(['demo' => true]), 'is_default' => true, 'queue_id' => $queues[0]]);
+
+        $contacts = [];
+        $base = ['centro' => 81230000, 'pet' => 82340000, 'sorriso' => 83450000][$key] ?? 84560000;
+        foreach ($c['people'] as $i => $name) {
+            $contacts[] = $this->row('contacts', ['tenant_id' => $tenant, 'name' => $name, 'phone' => '55219'.($base + $i * 37), 'email' => $this->slug(preg_replace('/\s*\(.*\)/', '', $name)).'@exemplo.com.br',
+                'tags' => json_encode($i % 3 === 0 ? ['cliente', 'vip'] : ['cliente']), 'metadata' => json_encode([])]);
+        }
+        foreach ($contacts as $i => $contact) {
+            $talk = $c['talks'][$i % count($c['talks'])];
+            $at = $this->now->copy()->subMinutes(20 + $i * 55);
+            $status = ['open', 'pending', 'closed'][$i % 3];
+            $ticket = $this->row('tickets', ['tenant_id' => $tenant, 'contact_id' => $contacts[$i], 'queue_id' => $queues[$i % count($queues)], 'channel_id' => $channel, 'channel' => 'whatsapp',
+                'assigned_to' => $status === 'pending' ? null : $team[$i % 2], 'status' => $status, 'priority' => 'medium', 'last_message' => end($talk), 'created_at' => $at, 'updated_at' => $at->copy()->addMinutes(2),
+                'closed_at' => $status === 'closed' ? $at->copy()->addMinutes(15) : null]);
+            foreach ($talk as $k => $text) {
+                $this->row('messages', ['ticket_id' => $ticket, 'contact_id' => $contacts[$i], 'sender_id' => $k % 2 ? $team[$i % 2] : null, 'content' => $text, 'is_from_contact' => $k % 2 === 0, 'status' => 'read', 'created_at' => $at->copy()->addMinutes($k)]);
+            }
+        }
+        $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => 'ola', 'title' => 'Boas-vindas', 'message' => 'Olá {{primeiro_nome}}! Como posso ajudar?', 'created_by' => $owner]);
+
+        $pipeline = $this->row('crm_pipelines', ['tenant_id' => $tenant, 'name' => 'Funil de vendas', 'kind' => 'sales', 'position' => 0]);
+        $columns = [];
+        foreach ([['Novo contato', '#3b82f6'], ['Orçamento enviado', '#f59e0b'], ['Fechado', '#22c55e']] as $p => [$name, $color]) {
+            $columns[] = $this->row('crm_columns', ['tenant_id' => $tenant, 'pipeline_id' => $pipeline, 'name' => $name, 'color' => $color, 'position' => $p]);
+        }
+        foreach ($contacts as $i => $contact) {
+            $this->row('crm_leads', ['tenant_id' => $tenant, 'column_id' => $columns[$i % 3], 'contact_id' => $contact, 'name' => $c['people'][$i], 'position' => $i, 'value' => 150 + $i * 230,
+                'notes' => ucfirst($c['item']).' em andamento', 'status' => $i === 5 ? 'won' : 'open', 'closed_at' => $i === 5 ? $this->now->copy()->subDays(2) : null]);
+        }
+        foreach ($c['products'] as $i => [$name, $cat, $price, $stock]) {
+            $this->row('products', ['tenant_id' => $tenant, 'name' => $name, 'category' => $cat, 'unit_price' => $price, 'cost_price' => round($price * 0.5, 2), 'stock_quantity' => $stock, 'stock_min' => 5,
+                'sku' => strtoupper(substr($key, 0, 3)).'-'.(101 + $i), 'is_active' => true, 'product_type' => 'product']);
+        }
+        foreach ($c['events'] as $k => $title) {
+            $start = $this->now->copy()->startOfHour()->addHours(3 + $k * 22);
+            $this->row('appointments', ['tenant_id' => $tenant, 'contact_id' => $contacts[$k], 'user_id' => $team[$k % 2], 'title' => $title, 'start_time' => $start, 'end_time' => $start->copy()->addHour(), 'location' => $c['area'], 'status' => 'scheduled']);
+        }
+        foreach ($c['tasks'] as $k => $title) {
+            $this->row('tasks', ['tenant_id' => $tenant, 'title' => $title, 'status' => 'pending', 'priority' => $k ? 'medium' : 'high', 'assigned_to' => $team[$k % 2], 'created_by' => $owner, 'due_at' => $this->now->copy()->addDays($k + 1)]);
+        }
+        foreach ([[2, -20, 'paid'], [3, -2, 'pending'], [4, 12, 'pending']] as [$who, $days, $status]) {
+            $this->row('accounts_receivable', ['tenant_id' => $tenant, 'contact_id' => $contacts[$who], 'installment_number' => 1, 'total_installments' => 1, 'amount' => 120 + $who * 45, 'due_date' => $this->now->copy()->addDays($days)->toDateString(),
+                'status' => $status, 'paid_at' => $status === 'paid' ? $this->now->copy()->addDays($days) : null, 'payment_method' => $status === 'paid' ? 'pix' : null]);
+        }
+        $bank = $this->row('finance_accounts', ['tenant_id' => $tenant, 'name' => 'Conta da empresa', 'kind' => 'bank', 'opening_balance' => 2500, 'is_default' => true]);
+        $this->row('finance_transactions', ['tenant_id' => $tenant, 'account_id' => $bank, 'date' => $this->now->copy()->subDays(3)->toDateString(), 'direction' => 'in', 'amount' => 1830.40, 'description' => 'Recebimentos da semana', 'source' => 'manual']);
+        $this->row('accounts_payable', ['tenant_id' => $tenant, 'description' => 'Aluguel', 'supplier_name' => 'Imobiliária Central', 'amount' => 1800, 'due_date' => $this->now->copy()->addDays(6)->toDateString(), 'status' => 'pending']);
+
+        $this->sstDemo($tenant, '.'.$key);
     }
 
     /**
      * Segurança do Trabalho de demonstração: o módulo é opcional, então a empresa de demonstração
      * ganha a liberação e alguns cadastros (profissionais, empresas atendidas, estrutura e funcionários).
      */
-    private function sstDemo(string $tenant): void
+    private function sstDemo(string $tenant, string $key = ''): void
     {
+        $this->sstKey = $key;
         $this->row('tenant_feature_overrides', ['tenant_id' => $tenant, 'feature_key' => 'sst', 'enabled' => true]);
         $doctor = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dra. Helena Prado', 'kind' => 'medico', 'cpf' => $this->cpf('529982247'), 'council' => 'CRM', 'council_number' => '123456', 'council_state' => 'SP', 'email' => 'helena.prado@exemplo.com.br', 'is_active' => true]);
         $engineer = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Eng. Roberto Lins', 'kind' => 'engenheiro', 'cpf' => $this->cpf('111444777'), 'council' => 'CREA', 'council_number' => '5060708090', 'council_state' => 'SP', 'is_active' => true]);
@@ -299,8 +386,10 @@ class DemoSeeder extends Seeder
         $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Enf. Renata Dias', 'kind' => 'enfermeiro', 'council' => 'COREN', 'council_number' => '345678', 'council_state' => 'SP', 'is_active' => true]);
         $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Fga. Lívia Castro', 'kind' => 'fonoaudiologo', 'council' => 'CRFa', 'council_number' => '2-11223', 'council_state' => 'SP', 'is_active' => true]);
         $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dr. Jorge Almeida (aposentado)', 'kind' => 'medico', 'council' => 'CRM', 'council_number' => '098765', 'council_state' => 'SP', 'is_active' => false]);
-        DB::table('sst_professionals')->where('id', $doctor)->update(['user_id' => $this->user('medica@demo.omniflow', 'Dra. Helena Prado', $tenant, 'agent')]);
-        DB::table('sst_professionals')->where('id', $technician)->update(['user_id' => $this->user('tecnico@demo.omniflow', 'Sandra Melo', $tenant, 'agent')]);
+        if ($key === '') {
+            DB::table('sst_professionals')->where('id', $doctor)->update(['user_id' => $this->user('medica@demo.omniflow', 'Dra. Helena Prado', $tenant, 'agent')]);
+            DB::table('sst_professionals')->where('id', $technician)->update(['user_id' => $this->user('tecnico@demo.omniflow', 'Sandra Melo', $tenant, 'agent')]);
+        }
 
         $companies = [
             ['Metalúrgica Horizonte Ltda', 'Metalúrgica Horizonte', '112223330001', '2599399', 3, 'Guarulhos', ['Usinagem' => ['Torneiro mecânico', '722310'], 'Solda' => ['Soldador', '724315'], 'Administrativo' => ['Assistente administrativo', '411010']]],
@@ -407,7 +496,7 @@ class DemoSeeder extends Seeder
 
         // Laudo de insalubridade e periculosidade emitido, com código de autenticidade
         $ltip = ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'kind' => 'ltip', 'title' => 'Laudo Técnico de Insalubridade e Periculosidade', 'version' => 1, 'status' => 'issued', 'responsible_id' => $engineer,
-            'valid_from' => $this->now->copy()->subDays(15)->toDateString(), 'issued_at' => $this->now->copy()->subDays(15), 'auth_code' => '7KD4F9B2CE',
+            'valid_from' => $this->now->copy()->subDays(15)->toDateString(), 'issued_at' => $this->now->copy()->subDays(15), 'auth_code' => $this->sstKey === '' ? '7KD4F9B2CE' : SstPcmso::authCode(),
             'sections' => json_encode([['title' => 'Objetivo', 'body' => 'Caracterizar as atividades e operações insalubres (NR-15) e perigosas (NR-16), para fins do pagamento dos adicionais previstos na CLT.']], JSON_UNESCAPED_UNICODE)];
         $ltip['snapshot'] = json_encode(SstPrograms::snapshot($ltip), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->row('sst_programs', $ltip);
@@ -421,7 +510,7 @@ class DemoSeeder extends Seeder
         \App\Support\MediaStorage::disk()->put("sst-docs/{$tenant}/pca-vale-verde.pdf", $pdf);
         $this->row('sst_programs', ['tenant_id' => $tenant, 'company_id' => $companyIds[1], 'kind' => 'pca', 'title' => 'PCA (prestador externo)', 'version' => 1, 'status' => 'issued', 'external' => true, 'responsible_id' => $engineer,
             'attachment_url' => "/files/sst-docs/{$tenant}/pca-vale-verde.pdf", 'valid_from' => $this->now->copy()->subDays(320)->toDateString(), 'valid_until' => $this->now->copy()->addDays(45)->toDateString(),
-            'issued_at' => $this->now->copy()->subDays(320), 'auth_code' => '9C4E2B7FD3', 'sections' => json_encode([])]);
+            'issued_at' => $this->now->copy()->subDays(320), 'auth_code' => $this->sstKey === '' ? '9C4E2B7FD3' : SstPcmso::authCode(), 'sections' => json_encode([])]);
 
         // PCMSO da metalúrgica: catálogo de exames, regras por GHE/cargo e ASOs (um vencido, um a vencer e um rascunho)
         $exam = fn (string $name, string $kind, ?string $code = null) => $this->row('sst_exams', ['tenant_id' => $tenant, 'name' => $name, 'kind' => $kind, 'esocial_code' => $code, 'is_active' => true]);
@@ -689,7 +778,7 @@ TXT]);
         foreach ([['assedio_moral', 'O encarregado do turno da noite grita com a equipe e ameaça demitir quem pede para ir ao banheiro.', 'Usinagem, turno da noite', 3, 'investigating', null],
             ['seguranca', 'A porta de emergência do almoxarifado fica trancada com cadeado durante o expediente.', 'Almoxarifado', 15, 'closed', 'O cadeado foi retirado e a porta passou a ser vistoriada toda semana. Obrigado por avisar.']] as [$cat, $text, $place, $ago, $status, $reply]) {
             $at = $this->now->copy()->subDays($ago);
-            $r = ['tenant_id' => $tenant, 'company_id' => $m, 'protocol' => strtoupper(Str::random(10)), 'secret_hash' => hash('sha256', 'DEMO1234'), 'category' => $cat, 'description' => $text, 'place' => $place,
+            $r = ['tenant_id' => $tenant, 'company_id' => $m, 'protocol' => strtoupper(Str::random(10)), 'secret_hash' => hash('sha256', 'DEMO1234'.$this->sstKey), 'category' => $cat, 'description' => $text, 'place' => $place,
                 'status' => $status, 'public_reply' => $reply, 'closed_at' => $status === 'closed' ? $at->copy()->addDays(5) : null, 'created_at' => $at, 'updated_at' => $at->copy()->addDays($status === 'closed' ? 5 : 1)];
             $r['id'] = $this->row('sst_reports', $r);
             DB::table('sst_report_events')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'report_id' => $r['id'], 'kind' => 'received', 'created_at' => $at]);
@@ -706,7 +795,7 @@ TXT]);
     /** Fase 10c: token da folha de pagamento e a pasta de importação com um arquivo da tela e um da API. */
     private function sstIntegrationDemo(string $tenant, string $company): void
     {
-        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $author = $this->author($tenant);
         $token = $this->row('api_tokens', ['tenant_id' => $tenant, 'name' => 'Folha de pagamento', 'token_hash' => hash('sha256', Str::random(48)), 'last_four' => 'f0lh', 'created_by' => $author,
             'last_used_at' => $this->now->copy()->subHours(2)]);
         $day = $this->now->copy()->subDays(4)->format('d/m/Y');
@@ -723,7 +812,7 @@ TXT]);
     /** Fase 10b: centro de custo, contrato da metalúrgica com tabela de preços, rascunho da fatura do mês e propostas. */
     private function sstBillingDemo(string $tenant, string $company): void
     {
-        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $author = $this->author($tenant);
         $cc = $this->row('finance_cost_centers', ['tenant_id' => $tenant, 'name' => 'Segurança do Trabalho', 'is_active' => true]);
         $this->row('finance_cost_centers', ['tenant_id' => $tenant, 'name' => 'Loja', 'is_active' => true]);
         $income = DB::table('finance_categories')->where('tenant_id', $tenant)->where('kind', 'income')->where('name', '!=', 'Vendas')->orderBy('name')->value('id');
@@ -749,7 +838,7 @@ TXT]);
         // Link fixo da demonstração: /proposta-sst/PropostaDemo0000000000000000000000000001
         $q(['number' => $this->now->year.'-0001', 'prospect_name' => 'Padaria Pão Dourado', 'prospect_document' => $this->cnpj('114447770001'), 'contact_name' => 'Marcos', 'phone' => '5511977001122',
             'lives' => 18, 'monthly_fee' => 250, 'price_per_life' => 11, 'monthly_total' => 448, 'valid_until' => $this->now->copy()->addDays(12)->toDateString(), 'status' => 'sent',
-            'public_hash' => hash('sha256', 'PropostaDemo0000000000000000000000000001'), 'viewed_at' => $this->now->copy()->subHours(5), 'notes' => 'Inclui PGR e PCMSO no primeiro mês, exames no laboratório parceiro.']);
+            'public_hash' => hash('sha256', 'PropostaDemo0000000000000000000000000001'.$this->sstKey), 'viewed_at' => $this->now->copy()->subHours(5), 'notes' => 'Inclui PGR e PCMSO no primeiro mês, exames no laboratório parceiro.']);
         $q(['number' => $this->now->year.'-0002', 'prospect_name' => 'Transportes Rota Sul', 'contact_name' => 'Fernanda', 'phone' => '5511966003344', 'lives' => 42, 'monthly_fee' => 400, 'price_per_life' => 10,
             'monthly_total' => 820, 'valid_until' => $this->now->copy()->addDays(15)->toDateString(), 'status' => 'draft']);
         $q(['number' => $this->now->year.'-0003', 'prospect_name' => 'Gráfica Ponto Final', 'contact_name' => 'Rui', 'lives' => 9, 'monthly_fee' => 200, 'price_per_life' => 14, 'monthly_total' => 326,
@@ -759,7 +848,7 @@ TXT]);
     /** Fase 10a: histórico do assistente de IA (o banco de demonstração não tem chave de IA). */
     private function sstAiDemo(string $tenant, string $company): void
     {
-        $author = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        $author = $this->author($tenant);
         $run = function (string $kind, string $title, array $output, int $hours) use ($tenant, $company, $author) {
             DB::table('sst_ai_runs')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'company_id' => $company, 'kind' => $kind, 'title' => $title, 'input' => '{}',
                 'output' => json_encode($output, JSON_UNESCAPED_UNICODE), 'provider' => 'openai', 'model' => 'gpt-6-luna', 'created_by' => $author, 'created_at' => $this->now->copy()->subHours($hours)]);
@@ -813,7 +902,7 @@ TXT]);
                 'valid_until' => $this->now->copy()->addMonths(10)->toDateString(), 'notes' => $v === 2 ? 'Reajuste anual' : null, 'created_at' => $this->now->copy()->subMonths($v === 1 ? 12 : 1)]);
         }
         // Convite de ligação entre contas com código conhecido, para o tutorial da empresa cliente (só no banco de demonstração)
-        $this->row('sst_account_links', ['tenant_id' => $tenant, 'company_id' => $company, 'invite_hash' => hash('sha256', 'CLINICADEMO1'), 'status' => 'pending', 'invite_expires_at' => $this->now->copy()->addDays(7)]);
+        $this->row('sst_account_links', ['tenant_id' => $tenant, 'company_id' => $company, 'invite_hash' => hash('sha256', 'CLINICADEMO1'.$this->sstKey), 'status' => 'pending', 'invite_expires_at' => $this->now->copy()->addDays(7)]);
         // Entrega de EPI do primeiro funcionário esperando a assinatura pelo portal
         $p = DB::table('sst_ppe')->where('tenant_id', $tenant)->where('name', 'Óculos de proteção incolor')->first();
         if ($p) {
@@ -1268,6 +1357,13 @@ TXT]);
             $this->row('suggestions', ['tenant_id' => $t, 'user_id' => $u, 'category' => $cat, 'message' => $msg, 'page' => $page, 'status' => $status, 'reply' => $reply,
                 'created_at' => $this->now->copy()->subDays($days), 'updated_at' => $this->now->copy()->subDays($days)]);
         }
+    }
+
+    /** Quem assina o que a demonstração cria: a gerente na empresa principal, o administrador nas outras. */
+    private function author(string $tenant): ?string
+    {
+        return DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')->where('user_roles.tenant_id', $tenant)->where('user_roles.role', 'tenant_admin')
+            ->orderByRaw("users.email = 'gerente@demo.omniflow' desc")->value('users.id');
     }
 
     private function row(string $table, array $values): string

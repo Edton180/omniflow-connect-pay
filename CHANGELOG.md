@@ -2,6 +2,17 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.165.0] - 2026-12-27
+
+### Corrigido
+- **Empresas de demonstração sem dados:** só a Bella Moda Atacado recebia a demonstração completa; Loja do Centro, Pet
+  Feliz e Clínica Sorriso ficavam quase vazias e sem a Segurança do Trabalho. Agora as quatro têm conversas, contatos,
+  filas, canal, CRM, produtos, agenda, tarefas, contas a receber e a pagar, financeiro e a Segurança do Trabalho liberada
+  e preenchida (empresas atendidas, funcionários, médicos, ASO, EPI, treinamentos, CIPA, eSocial...).
+- **Demonstração antiga depois de atualizar:** quem já estava com a demonstração ligada não recebia os dados novos. A
+  atualização agora recria as empresas de demonstração quando os dados de exemplo mudam (só elas, são fictícias).
+- **Faixa "Voltar ao super admin" ilegível** em alguns temas: cores fixas (roxo escuro com texto branco).
+
 ## [12.164.0] - 2026-12-27
 
 ### Corrigido

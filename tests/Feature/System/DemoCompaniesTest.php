@@ -53,9 +53,16 @@ class DemoCompaniesTest extends TestCase
         }
         $this->assertGreaterThanOrEqual(3, DB::table('sst_professionals')->whereIn('tenant_id', $demo)->where('kind', 'medico')->count());
         $medica = DB::table('users')->where('email', 'medica@demo.omniflow')->value('id');
-        $this->assertSame($medica, DB::table('sst_professionals')->where('name', 'Dra. Helena Prado')->value('user_id'));
+        $this->assertTrue(DB::table('sst_professionals')->where('name', 'Dra. Helena Prado')->where('user_id', $medica)->exists());
         $this->assertGreaterThanOrEqual(20, DB::table('sst_employees')->whereIn('tenant_id', $demo)->count());
         $this->assertGreaterThan(0, DB::table('sst_employees')->whereIn('tenant_id', $demo)->where('status', 'dismissed')->count());
+        // Todas as empresas de demonstração têm a Segurança do Trabalho liberada e preenchida e dados nos outros módulos
+        foreach ($demo as $t) {
+            $this->assertTrue((bool) DB::table('tenant_feature_overrides')->where('tenant_id', $t)->where('feature_key', 'sst')->value('enabled'));
+            foreach (['sst_employees', 'sst_asos', 'tickets', 'crm_leads', 'products', 'tasks', 'appointments'] as $table) {
+                $this->assertGreaterThan(0, DB::table($table)->where('tenant_id', $t)->count(), "{$table} vazia");
+            }
+        }
         foreach (DemoCompanies::LOGINS as $login) {
             $this->assertTrue(DB::table('users')->where('email', $login['email'])->exists(), $login['email']);
         }
@@ -109,5 +116,26 @@ class DemoCompaniesTest extends TestCase
         $this->actingAs($owner)->postJson('/api/data', ['table' => 'tenants', 'op' => 'update', 'select' => '*', 'values' => ['is_demo' => false],
             'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $demo]]]);
         $this->assertTrue((bool) DB::table('tenants')->where('id', $demo)->value('is_demo'));
+    }
+
+    public function test_atualizacao_recria_a_demonstracao_com_dados_antigos(): void
+    {
+        DemoCompanies::installOnFirstRun();
+        $old = DemoCompanies::tenantIds();
+        // Ligada numa versão anterior: sem marca de versão
+        DB::table('system_settings')->where('key', 'demo_companies_version')->delete();
+        $this->assertFalse(DemoCompanies::installOnFirstRun());
+        $new = DemoCompanies::tenantIds();
+        $this->assertCount(4, $new);
+        $this->assertSame([], array_intersect($old, $new));
+        // Já atualizada: a próxima atualização não mexe
+        $this->assertFalse(DemoCompanies::refreshIfOutdated());
+        $this->assertSame($new, DemoCompanies::tenantIds());
+
+        // Desligada: continua desligada
+        DemoCompanies::remove();
+        DB::table('system_settings')->where('key', 'demo_companies_version')->delete();
+        DemoCompanies::installOnFirstRun();
+        $this->assertFalse(DemoCompanies::enabled());
     }
 }
