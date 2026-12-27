@@ -9,6 +9,7 @@ namespace Tests\Feature\Sst;
 use App\Data\Schema;
 use App\Models\User;
 use App\Services\Sst\SstIndicators;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Crypt;
@@ -140,5 +141,25 @@ class SstAiTest extends TestCase
         $this->assertCount(5, $runs);
         $this->assertSame('openai', $runs[0]['provider']);
         $fn(['action' => 'history'], $stranger)->assertStatus(404);
+
+        // De onde vem a IA (sem a chave) e as chaves para desligar: sistema, empresa, plano
+        $st = $fn(['action' => 'status'])->assertOk()->json();
+        $this->assertTrue($st['enabled']);
+        $this->assertSame(['provider' => 'openai', 'name' => 'OpenAI', 'model' => \App\Services\AI\AiProviders::DEFAULT_MODELS['openai']], $st['text']);
+        $this->assertStringNotContainsString('sk-teste', json_encode($st));
+        Settings::save(['sst_ai_enabled' => false]);
+        $this->assertSame('system', $fn(['action' => 'status'])->json('blocked_by'));
+        $fn(['action' => 'summary', 'company_id' => $company])->assertStatus(403);
+        Settings::save(['sst_ai_enabled' => true]);
+        DB::table('tenant_feature_overrides')->insert(['id' => Schema::newId(), 'tenant_id' => $t, 'feature_key' => 'sst_ai', 'enabled' => false]);
+        $this->assertSame('company', $fn(['action' => 'status'])->json('blocked_by'));
+        $fn(['action' => 'atestado', 'image' => self::PNG])->assertStatus(403);
+        DB::table('tenant_feature_overrides')->where('tenant_id', $t)->delete();
+        $plan = Schema::newId();
+        DB::table('plans')->insert(['id' => $plan, 'name' => 'Sem IA', 'price' => 0, 'features' => json_encode(['modules' => ['sst' => true, 'sst_ai' => false]])]);
+        DB::table('tenants')->where('id', $t)->update(['plan_id' => $plan]);
+        $this->assertSame('plan', $fn(['action' => 'status'])->json('blocked_by'));
+        DB::table('plans')->where('id', $plan)->update(['features' => json_encode(['modules' => ['sst' => true]])]);
+        $this->assertTrue($fn(['action' => 'status'])->json('enabled'));
     }
 }

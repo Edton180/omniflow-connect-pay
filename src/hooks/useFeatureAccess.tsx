@@ -22,6 +22,8 @@ export const ALL_MODULES = [
   { key: "n8n", label: "N8N/Webhooks" },
   // Opcionais: vêm desligados e só entram quando o plano ou a empresa liga explicitamente
   { key: "sst", label: "Segurança do Trabalho", optional: true },
+  // Vem ligada (sem custo para o sistema: usa a chave de IA da própria empresa); o plano ou a empresa pode desligar
+  { key: "sst_ai", label: "IA da Segurança do Trabalho", defaultOn: true },
 ] as const;
 
 /** Módulo opcional (vendido à parte): desligado quando o plano não diz nada sobre ele. */
@@ -132,7 +134,8 @@ export function useFeatureAccess(): FeatureAccessState {
 
         for (const mod of ALL_MODULES) {
           // Default: if plan has no modules config, enable all
-          let enabled = isOptionalModule(mod.key) ? !!planModules[mod.key] : Object.keys(planModules).length === 0 ? true : !!planModules[mod.key];
+          let enabled = isOptionalModule(mod.key) ? !!planModules[mod.key] : Object.keys(planModules).length === 0 ? true
+            : "defaultOn" in mod ? planModules[mod.key] !== false : !!planModules[mod.key];
 
           // Override takes precedence
           const override = overrides?.find((o) => o.feature_key === mod.key);

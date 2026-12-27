@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
+import { AtestadoAiInput } from "@/components/sst/SstAi";
 import { cn } from "@/lib/utils";
 import { fmtDate, formatCnae } from "@/lib/sst";
 import { toast } from "sonner";
@@ -339,6 +340,11 @@ export default function SstLeaves() {
           <DialogHeader><DialogTitle>{leaveForm?.id ? "Editar afastamento" : "Novo afastamento"}</DialogTitle></DialogHeader>
           {leaveForm && (
             <div className="grid gap-3">
+              {!leaveForm.id && <AtestadoAiInput tenant={effectiveTenantId ?? ""} onRead={(a) => setLeaveForm((f) => f && ({
+                ...f, cid: a.cid ?? f.cid, starts_on: a.starts_on ?? f.starts_on,
+                ends_on: a.starts_on && a.days ? addDays(a.starts_on, a.days - 1) : f.ends_on,
+                notes: [f.notes, a.doctor && `Atestado: ${a.doctor}`, a.crm].filter(Boolean).join(" · ") || f.notes,
+              }))} />}
               {pickCompanyEmp(leaveForm, (v) => setLeaveForm({ ...leaveForm, ...v, accident_id: null }))}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">

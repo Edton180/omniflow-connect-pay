@@ -12,6 +12,7 @@ use App\Data\Store;
 use App\Data\Viewer;
 use App\Services\AI\AiProviders;
 use App\Support\MediaStorage;
+use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -234,6 +235,41 @@ class SstAi
             'actions' => array_values(array_map(fn ($a) => mb_substr((string) $a, 0, 300), array_filter((array) ($data['actions'] ?? []), 'is_string')))]);
     }
 
+    /**
+     * A IA do SST está liberada para a empresa? Desliga no sistema todo (Super admin › Configurações),
+     * por empresa (Super admin › Empresas › Funcionalidades) ou no plano. Sem nada marcado, fica ligada.
+     * @return string|null motivo do bloqueio ('system', 'company', 'plan') ou null quando liberada
+     */
+    public static function blockedBy(string $tenantId): ?string
+    {
+        if (! Settings::get('sst_ai_enabled')) {
+            return 'system';
+        }
+        $override = DB::table('tenant_feature_overrides')->where('tenant_id', $tenantId)->where('feature_key', 'sst_ai')->value('enabled');
+        if ($override !== null) {
+            return $override ? null : 'company';
+        }
+
+        return (SstPlan::features($tenantId)['modules']['sst_ai'] ?? true) ? null : 'plan';
+    }
+
+    /**
+     * De onde vem a IA do SST: a mesma chave que a empresa cadastrou em Chatbot › Provedores de IA.
+     * Devolve só nomes de provedor e modelo (nunca a chave), na ordem em que serão tentados.
+     */
+    public static function status(string $tenantId): array
+    {
+        $names = ['openai' => 'OpenAI', 'google' => 'Google Gemini', 'anthropic' => 'Anthropic Claude', 'xai' => 'xAI Grok',
+            'deepseek' => 'DeepSeek', 'mistral' => 'Mistral', 'cohere' => 'Cohere', 'groq' => 'Groq'];
+        $chain = array_map(fn ($c) => ['provider' => $c['provider'], 'name' => $names[$c['provider']] ?? $c['provider'],
+            'model' => $c['model'] ?: AiProviders::DEFAULT_MODELS[$c['provider']]], app(AiProviders::class)->chain($tenantId));
+        $vision = array_values(array_filter($chain, fn ($c) => in_array($c['provider'], AiProviders::VISION_PROVIDERS, true)));
+
+        $blocked = self::blockedBy($tenantId);
+
+        return ['enabled' => $blocked === null, 'blocked_by' => $blocked, 'configured' => $chain !== [], 'text' => $chain[0] ?? null, 'vision' => $vision[0] ?? null, 'providers' => $chain];
+    }
+
     public static function history(string $tenantId, ?string $kind): array
     {
         return DB::table('sst_ai_runs as r')->leftJoin('sst_companies as c', 'c.id', '=', 'r.company_id')->leftJoin('profiles as p', 'p.id', '=', 'r.created_by')
@@ -252,6 +288,9 @@ class SstAi
     /** Chama a IA e devolve [JSON decodificado, registro pendente]. */
     private static function ask(string $tenantId, string $kind, string $title, ?string $companyId, array $input, string $user, Viewer $viewer, int $maxTokens = 1500, array $images = []): array
     {
+        if (self::blockedBy($tenantId) !== null) {
+            throw new DataException('A IA da Segurança do Trabalho está desligada para esta empresa.', 403, 'ai_disabled');
+        }
         $ai = app(AiProviders::class);
         $chain = $ai->chain($tenantId);
         try {
