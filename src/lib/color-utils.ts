@@ -96,15 +96,21 @@ export const buildBrandGradient = (
     .join(", ")})`;
 };
 
-export const getReadableForeground = (hex?: string | null, fallback = DEFAULT_HEX) => {
+/**
+ * Texto branco só quando ele tem contraste bom com a cor (4:1); senão o mais forte entre branco e quase preto.
+ * Rosa e magenta médios davam branco com contraste ~3:1 e o botão "sumia" em telas lavadas.
+ */
+const prefersDarkText = (hex?: string | null, fallback = DEFAULT_HEX) => {
   const { r, g, b } = hexToRgb(hex, fallback);
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const l = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const onWhite = 1.05 / (l + 0.05);
+  const onDark = (l + 0.05) / 0.0516; // 240 10% 4%
+  return onWhite < 4 && onDark > onWhite;
+};
 
-  return luminance > 0.62 ? "hsl(240 10% 4%)" : "hsl(0 0% 100%)";
-};
+export const getReadableForeground = (hex?: string | null, fallback = DEFAULT_HEX) =>
+  prefersDarkText(hex, fallback) ? "hsl(240 10% 4%)" : "hsl(0 0% 100%)";
 /** Cor do texto (formato "h s% l%" das variáveis CSS) legível sobre a cor de fundo informada. */
-export const readableForegroundHsl = (hex?: string | null, fallback = DEFAULT_HEX) => {
-  const { r, g, b } = hexToRgb(hex, fallback);
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luminance > 0.62 ? "240 10% 4%" : "0 0% 100%";
-};
+export const readableForegroundHsl = (hex?: string | null, fallback = DEFAULT_HEX) =>
+  prefersDarkText(hex, fallback) ? "240 10% 4%" : "0 0% 100%";

@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.153.0] - 2026-12-27
+## [12.154.0] - 2026-12-27
 
 ### Adicionado
 - **Empresas de demonstração na instalação:** a instalação nova já vem com empresas fictícias completas para
@@ -17,6 +17,18 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Só instalação nova ganha a demonstração (uma única vez): quem atualiza um sistema já em uso não recebe empresas
   fictícias e pode ligar em Configurações. `OMNIFLOW_DEMO_COMPANIES=0` instala sem elas. Migração `000149`
   (`tenants.is_demo`).
+
+## [12.153.0] - 2026-12-27
+
+### Corrigido
+- **Botões e faixas que "sumiam" com a cor da marca em rosa, magenta, laranja ou azul claro.** O texto ficava branco
+  sobre uma cor média (contraste de cerca de 3:1) e, em telas de notebook vistas de lado, o botão parecia em branco
+  (Finalizar, Cadastrar cliente, Adicionar, Favoritos). Agora o texto só fica branco quando tem contraste bom; nas
+  outras cores ele fica escuro. O roxo padrão continua com texto branco.
+- **PDV em telas baixas (notebook 1366x768):** a parte de baixo da venda (total, devolução, recibo, nota fiscal) ganha
+  rolagem própria em vez de ficar cortada.
+- **Produtos:** o título não quebra mais em três linhas, os botões do topo descem para a linha de baixo quando falta
+  espaço, todas as abas aparecem (antes "Estoque por Loja" ficava cortada) e o preço sai como R$ 99,90.
 
 ## [12.152.0] - 2026-12-26
 
