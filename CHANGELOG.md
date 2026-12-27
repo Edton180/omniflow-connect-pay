@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.167.0] - 2026-12-27
+## [12.168.0] - 2026-12-27
 
 ### Corrigido
 - **PDV nas empresas de demonstração:** só a Bella Moda tinha loja e caixa; as outras sete abriam o PDV sem loja
@@ -17,6 +17,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   Segurança do Trabalho e Anual Profissional) para editar ou excluir, e cada revenda tem os seus planos para os
   clientes (Loja Start e Loja Plus, Conecta Básico e Conecta Pro). Todas as empresas de demonstração ficam num plano
   com todos os módulos. Desligar a chave apaga também esses planos.
+
+## [12.167.0] - 2026-12-27
+
+### Corrigido
+- **Espiar atendimento:** ao espiar uma conversa que aguarda na fila, aparece um aviso "Você está espiando" com o botão
+  Aceitar dentro da própria conversa (antes só dava para aceitar voltando à lista, o que no celular exigia sair da
+  conversa). Espiar continua sem assumir o atendimento e sem marcar a mensagem do cliente como lida no WhatsApp.
+- **Responder enquanto espia:** quem responde uma conversa aguardando passa a ser o responsável e ela sai de
+  "Pendente" para "Aberto", igual ao botão Aceitar (antes ficava dele, mas ainda como pendente). Nota interna não aceita.
 
 ## [12.166.0] - 2026-12-27
 
