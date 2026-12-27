@@ -1,9 +1,9 @@
 ---
 titulo: Configurações do sistema
-resumo: Ajuste o que vale para toda a plataforma: domínio, manutenção, testes e renovação, login, idioma, e-mail de saída e boas-vindas.
+resumo: Ajuste o que vale para toda a plataforma (domínio, manutenção, testes, login, idioma, e-mail) e responda sugestões e avisos de status.
 categoria: Super admin
 ordem: 4
-telas: /admin/settings
+telas: /admin/settings, /admin/sugestoes-e-status
 perfil: super
 video: super-admin/configuracoes-do-sistema
 ---
@@ -42,3 +42,31 @@ O servidor que envia os e-mails do sistema (recuperação de senha, faturas, có
 A mensagem que a empresa nova recebe: por WhatsApp (escolha o canal que envia) e por e-mail (assunto e texto).
 
 Clique em **Salvar** em cada aba.
+
+## Sugestões e status
+
+Em Sistema › **Sugestões e status** ficam as ideias que as empresas mandam e os avisos da página pública de status.
+
+### Sugestões das empresas
+
+![Sugestões das empresas](midia/super-admin/sugestoes-e-status-1.jpg)
+
+Tudo o que as pessoas mandam pelo botão **Sugerir melhoria** (menu da conta, no canto de cima) chega aqui, com a empresa, o nome da pessoa, a data e a tela em que ela estava.
+
+1. Use o filtro do canto para ver só as **Recebidas**, **Em análise**, **Planejadas**, **Feitas** ou **Não vamos fazer**.
+2. Clique numa sugestão para abrir.
+3. Troque a **Situação** e, se quiser, escreva uma **Resposta**.
+4. Clique em **Salvar**. A pessoa vê a situação e a resposta em Sugerir melhoria › Minhas sugestões.
+
+### Página pública de status
+
+A página pública `/status` mostra, para qualquer pessoa, a situação de cada módulo: painel e atendimento, canais de WhatsApp, disparos, agentes de IA, pagamentos e API. O sistema confere sozinho o banco de dados, as rotinas agendadas e a fila de envios.
+
+![Página de status](midia/super-admin/sugestoes-e-status-2.jpg)
+
+Para avisar os clientes de uma instabilidade ou manutenção:
+
+1. Na aba **Página de status**, clique em **Novo aviso**.
+2. Escolha o **Módulo**, a **Gravidade** (Lentidão, Fora do ar ou Manutenção) e escreva o título e os detalhes.
+3. Clique em **Publicar**. O aviso aparece na hora em `/status`.
+4. Quando tudo voltar ao normal, clique em **Resolvido**. O aviso vai para o histórico dos últimos 30 dias.

@@ -7,7 +7,8 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Cake, CheckSquare, Coffee, HelpCircle, Loader2, LogOut, MessageSquare, Plus, Search, User, Zap } from "lucide-react";
+import { Bell, Building2, Cake, Check, CheckSquare, Coffee, HelpCircle, Lightbulb, Loader2, LogOut, MessageSquare, Plus, Search, User, Zap } from "lucide-react";
+import { SuggestDialog } from "@/components/feedback/SuggestDialog";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -66,9 +67,25 @@ function useAvisos() {
   return { ...counts, reload: load };
 }
 
+let companiesCache: { user: string; p: Promise<{ id: string; name: string; current: boolean }[]> } | null = null;
+
 export function AppTopBar() {
   const navigate = useNavigate();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, isSuperAdmin } = useAuth();
+  // Quem trabalha em mais de uma empresa troca a empresa ativa pelo menu da conta
+  const [companies, setCompanies] = useState<{ id: string; name: string; current: boolean }[]>([]);
+  useEffect(() => {
+    if (!user?.id || isSuperAdmin) return;
+    // Uma consulta por sessão (a barra é montada de novo a cada tela)
+    if (companiesCache?.user !== user.id) companiesCache = { user: user.id, p: db.functions.invoke("companies", { body: { action: "list" } }).then(({ data }) => data?.companies || []).catch(() => []) };
+    companiesCache.p.then(setCompanies);
+  }, [user?.id, isSuperAdmin]);
+  const switchCompany = async (id: string) => {
+    const { error } = await db.functions.invoke("companies", { body: { action: "switch", tenantId: id } });
+    if (error) return;
+    window.location.assign("/dashboard");
+  };
+  const [sugerir, setSugerir] = useState(false);
   const { branding } = useBranding();
   const { waiting, lateTasks, birthdays, reload } = useAvisos();
   const total = waiting + lateTasks + birthdays.length;
@@ -182,11 +199,25 @@ export function AppTopBar() {
             ) : (
               <DropdownMenuItem onSelect={() => setPresenceStatus("paused")}><Coffee className="mr-2 h-4 w-4 text-amber-600" />Pausar (não receber novos)</DropdownMenuItem>
             )}
+            {companies.length > 1 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Trocar de empresa</DropdownMenuLabel>
+                {companies.map((c) => (
+                  <DropdownMenuItem key={c.id} disabled={c.current} onSelect={() => switchCompany(c.id)}>
+                    {c.current ? <Check className="mr-2 h-4 w-4 text-primary" /> : <Building2 className="mr-2 h-4 w-4" />}
+                    <span className="truncate">{c.name}</span>
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => navigate("/profile")}><User className="mr-2 h-4 w-4" />Meu perfil</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSugerir(true)}><Lightbulb className="mr-2 h-4 w-4" />Sugerir melhoria</DropdownMenuItem>
             <DropdownMenuItem onSelect={sair}><LogOut className="mr-2 h-4 w-4" />Sair</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <SuggestDialog open={sugerir} onOpenChange={setSugerir} />
       </div>
     </header>
   );

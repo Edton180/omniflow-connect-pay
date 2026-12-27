@@ -45,18 +45,22 @@ class RpcController extends Controller
             ->leftJoin('tenants as t', 't.id', '=', 'p.tenant_id')
             ->orderByDesc('p.created_at')
             ->select('p.id', 'u.email', 'p.full_name', 'p.phone', 'p.tenant_id', 't.name as tenant_name', 'p.created_at');
+        $memberOf = [];
         if (! $viewer->isSuperAdmin) {
             abort_unless($viewer->adminTenantIds, 403, 'Apenas administradores.');
-            $q->whereIn('p.tenant_id', $viewer->adminTenantIds);
+            // Também quem faz parte da empresa com a empresa ativa em outra (trabalha em mais de uma)
+            $memberOf = DB::table('user_roles')->whereIn('tenant_id', $viewer->adminTenantIds)->pluck('tenant_id', 'user_id')->all();
+            $q->where(fn ($w) => $w->whereIn('p.tenant_id', $viewer->adminTenantIds)->orWhereIn('p.id', array_keys($memberOf)));
         }
+        $names = $memberOf ? DB::table('tenants')->whereIn('id', array_unique($memberOf))->pluck('name', 'id')->all() : [];
 
         return $q->get()->map(fn ($r) => [
             'id' => $r->id,
             'email' => $r->email ?? 'user_'.substr($r->id, 0, 8).'@system.local',
             'full_name' => $r->full_name,
             'phone' => $r->phone,
-            'tenant_id' => $r->tenant_id,
-            'tenant_name' => $r->tenant_name,
+            'tenant_id' => in_array($r->tenant_id, $viewer->adminTenantIds, true) || ! isset($memberOf[$r->id]) ? $r->tenant_id : $memberOf[$r->id],
+            'tenant_name' => in_array($r->tenant_id, $viewer->adminTenantIds, true) || ! isset($memberOf[$r->id]) ? $r->tenant_name : ($names[$memberOf[$r->id]] ?? null),
             'created_at' => Schema::isoDate($r->created_at),
         ])->all();
     }

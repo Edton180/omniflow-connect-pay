@@ -107,6 +107,13 @@ class Hooks
             throw new DataException('Limite de '.\App\Services\Calls\CallMenus::MAX.' menus de voz atingido.', 422);
         }
 
+        if ($table === 'custom_actions') {
+            if (! empty($row['tenant_id']) && DB::table('custom_actions')->where('tenant_id', $row['tenant_id'])->count() >= \App\Services\Integrations\Integrations::MAX_ACTIONS) {
+                throw new DataException('Limite de '.\App\Services\Integrations\Integrations::MAX_ACTIONS.' ações personalizadas atingido.', 422);
+            }
+            self::checkActionUrl($row);
+        }
+
         if ($table === 'csat_surveys' && ! empty($row['tenant_id'])
             && DB::table('csat_surveys')->where('tenant_id', $row['tenant_id'])->count() >= EvaluationService::MAX_SURVEYS) {
             throw new DataException('Limite de '.EvaluationService::MAX_SURVEYS.' pesquisas de satisfação atingido.', 422);
@@ -199,6 +206,9 @@ class Hooks
             return $changes;
         }
         self::guardTenant($table, $changes, $old, $viewer);
+        if ($table === 'custom_actions') {
+            self::checkActionUrl($changes);
+        }
         if (Schema::hasColumn($table, 'updated_at') && ! array_key_exists('updated_at', $changes)) {
             $changes['updated_at'] = self::now();
         }
@@ -636,12 +646,19 @@ class Hooks
                 EventBus::emit($row['tenant_id'] ?? null, 'evaluation.received', $row);
                 break;
             case 'messages':
-                if (! empty($row['is_from_contact']) && ! empty($row['ticket_id'])) {
-                    $ticket = DB::table('tickets')->where('id', $row['ticket_id'])->first(['tenant_id', 'channel_id']);
+                if (! empty($row['ticket_id']) && (! empty($row['is_from_contact']) || ! empty($row['is_private']))) {
+                    $ticket = DB::table('tickets')->where('id', $row['ticket_id'])->first(['tenant_id', 'channel_id', 'queue_id']);
                     if ($ticket) {
-                        EventBus::emit($ticket->tenant_id, 'message.received', $row + ['channel_id' => $ticket->channel_id]);
+                        $event = ! empty($row['is_from_contact']) ? 'message.received' : 'note.created';
+                        EventBus::emit($ticket->tenant_id, $event, $row + ['channel_id' => $ticket->channel_id, 'queue_id' => $ticket->queue_id]);
                     }
                 }
+                break;
+            case 'crm_leads':
+                EventBus::emit($row['tenant_id'] ?? null, 'lead.created', $row);
+                break;
+            case 'quick_replies':
+                EventBus::emit($row['tenant_id'] ?? null, 'template.created', $row);
                 break;
         }
     }
@@ -662,6 +679,25 @@ class Hooks
             }
             if (($new['queue_id'] ?? null) !== ($old['queue_id'] ?? null) && ! empty($old['queue_id'])) {
                 EventBus::emit($tenant, 'ticket.transferred', $data + ['old_queue_id' => $old['queue_id']]);
+            }
+        }
+        if ($table === 'crm_leads') {
+            $data = self::decode('crm_leads', $new);
+            if (($new['column_id'] ?? null) !== ($old['column_id'] ?? null)) {
+                EventBus::emit($tenant, 'lead.stage_changed', $data + ['old_column_id' => $old['column_id'] ?? null]);
+            }
+            if (in_array($new['status'] ?? null, ['won', 'lost'], true) && ($new['status'] ?? null) !== ($old['status'] ?? null)) {
+                EventBus::emit($tenant, 'lead.'.$new['status'], $data);
+            }
+        }
+        if ($table === 'contacts') {
+            $tags = fn ($v) => array_values((array) (is_string($v) ? json_decode($v, true) : $v));
+            $now = $tags($new['tags'] ?? null);
+            $before = $tags($old['tags'] ?? null);
+            if (array_diff($now, $before) || array_diff($before, $now)) {
+                EventBus::emit($tenant, 'contact.tags_changed', self::decode('contacts', $new) + [
+                    'tags_added' => array_values(array_diff($now, $before)), 'tags_removed' => array_values(array_diff($before, $now)),
+                ]);
             }
         }
         if ($table === 'invoices' && ($new['status'] ?? null) === 'paid' && ($old['status'] ?? null) !== 'paid') {
@@ -698,6 +734,17 @@ class Hooks
         }
         if ($new !== null && ! $viewer->canAccessTenant($new)) {
             throw $denied;
+        }
+    }
+
+    /** Ação personalizada só abre endereço http(s) (nada de javascript: ou data:). */
+    private static function checkActionUrl(array $row): void
+    {
+        if (array_key_exists('url', $row) && ! preg_match('#^https?://[^\s]+$#i', (string) $row['url'])) {
+            throw new DataException('O endereço da ação precisa começar com https:// (ou http://).', 422);
+        }
+        if (array_key_exists('placement', $row) && ! in_array($row['placement'], ['conversation', 'menu'], true)) {
+            throw new DataException('Local da ação inválido.', 422);
         }
     }
 
