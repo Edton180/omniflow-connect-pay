@@ -51,6 +51,30 @@ class SeoTest extends TestCase
         $this->assertSame(['Organization', 'WebSite', 'SoftwareApplication'], $tipos);
     }
 
+    public function test_site_mostra_todas_as_funcoes_e_perguntas_editaveis(): void
+    {
+        // Sem nada salvo no Editor: usa a lista padrão de funções e perguntas do sistema
+        $page = $this->seo('/');
+        $this->assertStringContainsString('Segurança do Trabalho', $page['body']);
+        $this->assertStringContainsString('PDV, estoque e nota fiscal', $page['body']);
+        $this->assertContains('FAQPage', array_column($page['jsonld'], '@type'));
+
+        // Editado no Editor: a lista salva troca a padrão; seção oculta sai da página
+        DB::table('landing_page_settings')->insert([
+            'id' => (string) Str::uuid(),
+            'hero_title' => 'Minha Marca',
+            'modules' => json_encode([['icon' => 'Bot', 'title' => 'Robô da Loja', 'description' => 'Vende sozinho', 'items' => ['24 horas']]]),
+            'sections' => json_encode(['faq' => false]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $page = $this->seo('/');
+        $this->assertStringContainsString('Robô da Loja', $page['body']);
+        $this->assertStringNotContainsString('Segurança do Trabalho', $page['body']);
+        $this->assertNotContains('FAQPage', array_column($page['jsonld'], '@type'));
+        $this->assertContains('Robô da Loja', $page['jsonld'][0]['@graph'][2]['featureList']);
+    }
+
     public function test_cadastro_entra_na_busca_e_telas_internas_ficam_fora(): void
     {
         $signup = $this->seo('/signup');

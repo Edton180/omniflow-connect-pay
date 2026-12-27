@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.160.0] - 2026-12-27
+## [12.161.0] - 2026-12-27
 
 ### Adicionado
 - **Empresas de demonstração na instalação:** a instalação nova já vem com empresas fictícias completas para
@@ -18,9 +18,24 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   fictícias e pode ligar em Configurações. `OMNIFLOW_DEMO_COMPANIES=0` instala sem elas. Migração `000149`
   (`tenants.is_demo`).
 
+## [12.159.0] - 2026-12-27
+
+- **Site com todas as funções do sistema:** nova seção **Tudo o que o sistema faz** com 16 módulos (atendimento
+  multicanal, WhatsApp, chamadas, agentes de IA, chatbot e fluxos, campanhas, CRM, PDV e nota fiscal, restaurante,
+  cobranças, Segurança do Trabalho, relatórios, integrações, marca branca e revenda, segurança e LGPD, acesso de
+  qualquer lugar) e **Perguntas frequentes**, com atalhos **Funções** e **Dúvidas** no topo. As duas também vão para
+  o Google (lista de funções e resultado com perguntas).
+- **Site 100% editável** no Editor da Landing Page, com prévia: aba **Funções** (adicionar, editar, ordenar, remover
+  e restaurar o padrão), aba **Perguntas**, aba **Textos** (todos os textos fixos: menu, selos, títulos das seções,
+  garantias, rodapé; vazio = texto padrão traduzido) e aba **Seções** (mostrar ou esconder cada parte do site).
+  Lista igual à padrão fica salva vazia, para o site acompanhar as funções novas do sistema. Migração `000150`.
+
+### Alterado
+- **Começar agora** e o botão da chamada final abrem o cadastro (ou Entrar, se o cadastro estiver fechado).
+- O editor deixou de ter dois formulários iguais (com e sem prévia): agora é um só.
+
 ## [12.158.0] - 2026-12-27
 
-### Adicionado
 - **Limites de cada empresa:** em Empresas › Editar, o quadro **Limites desta empresa** define usuários, atendimentos
   por mês e canais só para ela (vazio = ilimitado). Escolher um plano preenche os limites dele; o limite da empresa
   vale antes do limite do plano. Migração `000151` (coluna `max_connections`).

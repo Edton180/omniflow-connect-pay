@@ -4,6 +4,9 @@ import { Monitor, Smartphone, Star, MessageSquare, TrendingUp, Zap, Shield, Quot
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { buildBrandGradient, getReadableForeground, hexToHsla } from "@/lib/color-utils";
+import * as LucideIcons from "lucide-react";
+import { useLanguage } from "@/hooks/useLanguage";
+import { landingText, type LandingFaq, type LandingModule } from "@/lib/landing/content";
 
 interface BannerItem {
   image_url: string;
@@ -17,9 +20,16 @@ interface LandingPreviewProps {
   showSupportChat?: boolean;
   supportChatMode?: string;
   bannerRotationSpeed?: number;
+  modules?: LandingModule[];
+  faq?: LandingFaq[];
+  texts?: Record<string, string>;
+  sections?: Record<string, boolean>;
 }
 
-export function LandingPreview({ formData, banners = [], showSupportChat = false, supportChatMode = "direct", bannerRotationSpeed = 5 }: LandingPreviewProps) {
+export function LandingPreview({ formData, banners = [], showSupportChat = false, supportChatMode = "direct", bannerRotationSpeed = 5, modules = [], faq = [], texts = {}, sections = {} }: LandingPreviewProps) {
+  const { t } = useLanguage();
+  const tx = landingText({ texts }, t);
+  const on = (key: string) => sections[key] !== false;
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
   const [currentBanner, setCurrentBanner] = useState(0);
 
@@ -171,7 +181,7 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
           </div>
 
           {/* Banners Carousel Preview */}
-          {validBanners.length > 0 && (
+          {on("banners") && validBanners.length > 0 && (
             <div className="p-4 bg-background">
               <div className="rounded-xl overflow-hidden shadow-md relative group">
                 <img
@@ -205,7 +215,7 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
           )}
 
           {/* Stats Section */}
-          <div className="p-6 bg-muted/20">
+          {on("stats") && <div className="p-6 bg-muted/20">
             <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-3"}`}>
               {[1, 2, 3].map((num) => (
                 <div key={num} className="text-center p-3 bg-card rounded-lg border">
@@ -218,11 +228,11 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Features Section */}
-          <div className="p-6">
-            <h2 className="text-lg font-bold text-center mb-4">Recursos</h2>
+          {on("features") && <div className="p-6">
+            <h2 className="text-lg font-bold text-center mb-4">{tx("featuresTitle")}</h2>
             <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
               {[1, 2, 3, 4].map((num) => (
                 <div key={num} className="p-3 border rounded-lg">
@@ -238,10 +248,36 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
+
+          {/* Todas as funções */}
+          {on("modules") && modules.length > 0 && (
+            <div className="p-6 bg-muted/20">
+              <h2 className="text-lg font-bold text-center mb-4">{tx("modulesTitle")}</h2>
+              <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-3"}`}>
+                {modules.filter((m) => m.title).map((m, i) => {
+                  const Icon = (LucideIcons as any)[m.icon] || LucideIcons.Star;
+                  return (
+                    <div key={i} className="p-3 border rounded-lg bg-card">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Icon className="w-4 h-4 shrink-0" style={{ color: colors.primary }} />
+                        <h3 className="font-semibold text-sm">{m.title}</h3>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{m.description}</p>
+                      {m.items.filter(Boolean).length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-[11px]">
+                          {m.items.filter(Boolean).map((item, j) => <li key={j} className="flex gap-1"><Check className="w-3 h-3 shrink-0" style={{ color: colors.primary }} />{item}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Benefits Section */}
-          <div className="p-6 bg-muted/10">
+          {on("benefits") && <div className="p-6 bg-muted/10">
             <h2 className="text-lg font-bold text-center mb-4">Por que escolher?</h2>
             <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
               {[1, 2, 3, 4].map((num) => {
@@ -261,10 +297,10 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
                 );
               })}
             </div>
-          </div>
+          </div>}
 
           {/* Testimonials Section */}
-          {(formData.testimonial_1_text || formData.testimonial_2_text || formData.testimonial_3_text) && (
+          {on("testimonials") && (formData.testimonial_1_text || formData.testimonial_2_text || formData.testimonial_3_text) && (
             <div className="p-6">
               <h2 className="text-lg font-bold text-center mb-4">Depoimentos</h2>
               <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-3"}`}>
@@ -300,8 +336,23 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
             </div>
           )}
 
+          {/* Perguntas frequentes */}
+          {on("faq") && faq.some((q) => q.question) && (
+            <div className="p-6">
+              <h2 className="text-lg font-bold text-center mb-4">{tx("faqTitle")}</h2>
+              <div className="space-y-2">
+                {faq.filter((q) => q.question).map((q, i) => (
+                  <div key={i} className="p-3 border rounded-lg">
+                    <p className="text-sm font-semibold">{q.question}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{q.answer}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* CTA Section */}
-          <div className="p-6 text-center" style={{ background: `linear-gradient(135deg, ${colors.secondary}15, ${colors.primary}15)` }}>
+          {on("cta") && <div className="p-6 text-center" style={{ background: `linear-gradient(135deg, ${colors.secondary}15, ${colors.primary}15)` }}>
             <h2 className="text-lg font-bold mb-2" style={{ color: colors.primary }}>
               {formData.cta_title || "Pronto para começar?"}
             </h2>
@@ -311,7 +362,7 @@ export function LandingPreview({ formData, banners = [], showSupportChat = false
             <button className="px-5 py-2 rounded-full font-semibold text-white text-sm" style={{ backgroundColor: colors.primary }}>
               {formData.cta_button_text || "Começar"}
             </button>
-          </div>
+          </div>}
 
           {/* Footer Preview */}
           <div className="p-4 bg-card border-t">
