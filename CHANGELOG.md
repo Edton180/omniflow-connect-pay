@@ -19,6 +19,10 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Lista da Revenda:** busca, filtros (revenda suspensa, saldo baixo, limite cheio, faturas vencidas), faturamento
   mensal e faturas vencidas por revendedor, e cadastro de empresa nova já como parceira.
 - **Planos do revendedor com módulo opcional:** quando liberado, o plano ganha a chave "Incluir o módulo".
+- **Ganhos mês a mês e alertas na Revenda:** gráfico dos seus ganhos nos últimos 12 meses e o quadro "Precisa de atenção"
+  (carteira zerada com os dias até suspender os clientes, saldo baixo, limite de clientes cheio ou quase, faturas
+  vencidas e revendas suspensas).
+- **Exportar planilha da Revenda:** revendedores com todos os números e uma aba com os seus ganhos com cada um, mês a mês.
 
 ## [12.168.0] - 2026-12-27
 

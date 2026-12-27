@@ -13,7 +13,9 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buildXlsx } from "@/lib/xlsx-lite";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +24,7 @@ import { ResellerSettingsDialog, resellerCall, type ResellerRules } from "@/comp
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { ExternalLink, FileText, Info, Pencil, Plus, Power, Search, Store } from "lucide-react";
+import { AlertTriangle, Download, ExternalLink, FileText, Info, Pencil, Plus, Power, Search, Store } from "lucide-react";
 
 type Tenant = {
   id: string; name: string; is_active: boolean; is_partner: boolean; parent_tenant_id: string | null;
@@ -34,9 +36,12 @@ type ResellerNumbers = {
   clients: number; active_clients: number; mrr: number; overdue: number; overdue_amount: number;
   earned_month: number; earned_total: number; low_balance: boolean; admin_email: string | null; admin_name: string | null;
 };
-type Overview = { partners: Record<string, ResellerNumbers>; months: Record<string, number> };
+type Overview = { partners: Record<string, ResellerNumbers>; months: Record<string, number>; by_month: Record<string, Record<string, number>> };
 
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const monthLabel = (k: string) => `${MONTHS[Number(k.slice(5, 7)) - 1]}/${k.slice(2, 4)}`;
+const DAY = 86_400_000;
 const modulesOf = (v: Tenant["partner_allowed_modules"]): string[] => (Array.isArray(v) ? v : (() => { try { return JSON.parse(v ?? "[]") ?? []; } catch { return []; } })());
 
 const FILTERS: Record<string, { label: string; test: (t: Tenant, n?: ResellerNumbers) => boolean }> = {
@@ -92,6 +97,45 @@ export default function SuperAdminResellers() {
     queryClient.invalidateQueries({ queryKey: ["admin-reseller-overview"] });
   };
 
+  // Pontos de atenção: carteira, limite, faturas vencidas e revendas suspensas
+  const alerts = partners.flatMap((t) => {
+    const n = numbers[t.id];
+    const out: { id: string; name: string; text: string; tone: "danger" | "warning" }[] = [];
+    if (t.partner_suspended_at) out.push({ id: t.id, name: t.name, text: "revenda suspensa", tone: "danger" });
+    if (t.partner_wallet_empty_since && n?.low_balance) {
+      const ends = new Date(t.partner_wallet_empty_since.replace(" ", "T") + "Z").getTime() + (t.partner_grace_days ?? 7) * DAY;
+      const days = Math.ceil((ends - Date.now()) / DAY);
+      out.push({ id: t.id, name: t.name, text: days > 0 ? `carteira zerada: os clientes são suspensos em ${days} dia(s)` : "carteira zerada: clientes suspensos", tone: "danger" });
+    } else if (n?.low_balance) {
+      out.push({ id: t.id, name: t.name, text: `saldo baixo na carteira (${money(Number(t.partner_wallet_balance ?? 0))})`, tone: "warning" });
+    }
+    const used = clientsOf[t.id] ?? 0;
+    if (t.partner_max_clients != null && t.partner_max_clients > 0 && used >= t.partner_max_clients * 0.9) {
+      out.push({ id: t.id, name: t.name, text: used >= t.partner_max_clients ? `limite de clientes cheio (${used} de ${t.partner_max_clients})` : `perto do limite de clientes (${used} de ${t.partner_max_clients})`, tone: "warning" });
+    }
+    if (n?.overdue) out.push({ id: t.id, name: t.name, text: `${n.overdue} fatura(s) vencida(s) dos clientes (${money(n.overdue_amount)})`, tone: "warning" });
+    return out;
+  });
+  const chart = Object.entries(overview?.months ?? {}).map(([k, v]) => ({ month: monthLabel(k), value: v }));
+
+  const exportXlsx = () => {
+    const monthKeys = Object.keys(overview?.months ?? {});
+    const list = partners.map((t) => {
+      const n = numbers[t.id];
+      return [t.name, n?.admin_email ?? "", clientsOf[t.id] ?? 0, t.partner_max_clients ?? "sem limite", n?.mrr ?? 0, n?.overdue ?? 0, n?.overdue_amount ?? 0,
+        Number(t.partner_fee_percent ?? 0), payoutLabel(t), Number(t.partner_wallet_balance ?? 0), n?.earned_month ?? 0, n?.earned_total ?? 0,
+        t.partner_suspended_at ? "Revenda suspensa" : t.is_active ? "Ativa" : "Inativa"];
+    });
+    const blob = buildXlsx([
+      { name: "Revendedores", rows: [["Revendedor", "Administrador", "Clientes", "Limite", "Faturamento/mês (R$)", "Faturas vencidas", "Valor vencido (R$)",
+        "Taxa (%)", "Recebimento", "Carteira (R$)", "Seus ganhos no mês (R$)", "Seus ganhos no total (R$)", "Situação"], ...list] },
+      { name: "Ganhos por mês", rows: [["Revendedor", ...monthKeys.map(monthLabel)],
+        ...partners.map((t) => [t.name, ...monthKeys.map((k) => overview?.by_month?.[t.id]?.[k] ?? 0)]),
+        ["Total", ...monthKeys.map((k) => overview?.months?.[k] ?? 0)]] },
+    ]);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `revenda-${new Date().toISOString().slice(0, 10)}.xlsx`; a.click(); URL.revokeObjectURL(a.href);
+  };
+
   const turnOff = async (t: Tenant) => {
     if ((clientsOf[t.id] ?? 0) > 0 && !window.confirm(`${t.name} tem ${clientsOf[t.id]} cliente(s). Os clientes continuam funcionando, mas o parceiro perde o painel de revenda. Desligar?`)) return;
     setSaving(true);
@@ -120,7 +164,12 @@ export default function SuperAdminResellers() {
           icon={Store}
           title="Revenda"
           description="Empresas parceiras que revendem o sistema com a marca delas: clientes, faturamento, taxa da plataforma, carteira e os seus ganhos."
-          actions={<Button onClick={() => setEditing(null)}><Plus className="mr-2 h-4 w-4" /> Nova empresa parceira</Button>}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={!partners.length} onClick={exportXlsx}><Download className="mr-2 h-4 w-4" /> Exportar planilha</Button>
+              <Button onClick={() => setEditing(null)}><Plus className="mr-2 h-4 w-4" /> Nova empresa parceira</Button>
+            </div>
+          }
         />
 
         <Alert>
@@ -138,6 +187,34 @@ export default function SuperAdminResellers() {
           <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Seus ganhos com a revenda (total)</p><p className="text-2xl font-bold">{money(totals.total)}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Faturamento mensal dos revendedores</p><p className="text-2xl font-bold">{money(totals.mrr)}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Empresas parceiras · clientes delas</p><p className="text-2xl font-bold">{partners.length} · {partners.reduce((n, t) => n + (clientsOf[t.id] ?? 0), 0)}</p></CardContent></Card>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-base">Seus ganhos com a revenda, mês a mês</CardTitle></CardHeader>
+            <CardContent className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chart}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="month" fontSize={12} />
+                  <YAxis fontSize={12} width={60} tickFormatter={(v) => `R$ ${v}`} />
+                  <Tooltip formatter={(v: number) => money(v)} />
+                  <Bar dataKey="value" name="Ganhos" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4" /> Precisa de atenção</CardTitle></CardHeader>
+            <CardContent className="max-h-56 space-y-2 overflow-y-auto">
+              {!alerts.length ? <p className="text-sm text-muted-foreground">Nada pendente: carteiras com saldo, limites folgados e nenhuma fatura vencida.</p> : alerts.map((a, i) => (
+                <div key={i} className="flex items-start gap-2 text-sm">
+                  <StatusBadge label={a.tone === "danger" ? "Urgente" : "Atenção"} tone={a.tone} />
+                  <span><Link to={`/admin/revenda/${a.id}`} className="font-medium hover:underline">{a.name}</Link>: {a.text}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </div>
 
         <div className="flex flex-wrap gap-2">

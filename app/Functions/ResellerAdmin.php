@@ -81,7 +81,8 @@ class ResellerAdmin extends ServerFunction
             ];
         }
 
-        return ['success' => true, 'partners' => (object) $out, 'months' => PartnerWallet::earningsByMonth(null, 12)];
+        return ['success' => true, 'partners' => (object) $out, 'months' => PartnerWallet::earningsByMonth(null, 12),
+            'by_month' => (object) PartnerWallet::earningsByPartnerMonth(12)];
     }
 
     private function detail(object $p): array

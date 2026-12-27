@@ -143,15 +143,42 @@ class PartnerWallet
      */
     public static function earningsByMonth(?string $partnerId = null, int $months = 12): array
     {
-        $out = [];
-        for ($i = $months - 1; $i >= 0; $i--) {
-            $out[now()->utc()->startOfMonth()->subMonths($i)->format('Y-m')] = 0.0;
-        }
+        $out = self::emptyMonths($months);
         foreach (self::feeRows($partnerId) as [, $amount, $at]) {
             $key = substr($at, 0, 7);
             if (isset($out[$key])) {
                 $out[$key] = round($out[$key] + $amount, 2);
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ganhos mês a mês de cada parceiro (para o relatório e a planilha da Revenda).
+     *
+     * @return array<string, array<string, float>> parceiro => ("AAAA-MM" => valor)
+     */
+    public static function earningsByPartnerMonth(int $months = 12): array
+    {
+        $out = [];
+        foreach (self::feeRows() as [$partner, $amount, $at]) {
+            $out[$partner] ??= self::emptyMonths($months);
+            $key = substr($at, 0, 7);
+            if (isset($out[$partner][$key])) {
+                $out[$partner][$key] = round($out[$partner][$key] + $amount, 2);
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, float> os últimos $months meses zerados, do mais antigo ao atual */
+    private static function emptyMonths(int $months): array
+    {
+        $out = [];
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $out[now()->utc()->startOfMonth()->subMonths($i)->format('Y-m')] = 0.0;
         }
 
         return $out;

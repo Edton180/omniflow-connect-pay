@@ -179,6 +179,19 @@ class ResellerAdminTest extends TestCase
         $this->assertNull(DB::table('tenants')->where('id', $client)->value('parent_tenant_id'));
     }
 
+    public function test_ganhos_mes_a_mes_por_revendedor(): void
+    {
+        DB::table('partner_wallet_entries')->insert(['id' => Schema::newId(), 'tenant_id' => $this->partner, 'kind' => 'fee', 'amount' => -15, 'balance_after' => 85, 'created_at' => now()->utc()->format('Y-m-d H:i:s.u')]);
+        DB::table('partner_wallet_entries')->insert(['id' => Schema::newId(), 'tenant_id' => $this->partner, 'kind' => 'fee', 'amount' => -5, 'balance_after' => 80, 'created_at' => now()->utc()->subMonthsNoOverflow(2)->format('Y-m-d H:i:s.u')]);
+
+        $res = $this->admin(['action' => 'overview']);
+        $months = $res['by_month']->{$this->partner};
+        $this->assertCount(12, $months);
+        $this->assertEquals(15.0, $months[now()->utc()->format('Y-m')]);
+        $this->assertEquals(5.0, $months[now()->utc()->subMonthsNoOverflow(2)->format('Y-m')]);
+        $this->assertEquals(20.0, array_sum($res['months']));
+    }
+
     public function test_anotacoes_internas(): void
     {
         $id = $this->admin(['action' => 'add_note', 'partner_id' => $this->partner, 'body' => 'Contrato renovado até 2027.'])['id'];
