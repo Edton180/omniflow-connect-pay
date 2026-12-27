@@ -1,6 +1,6 @@
 ---
 titulo: Revenda: empresas parceiras
-resumo: Libere a revenda para uma empresa, defina o limite de clientes e a taxa da plataforma e acompanhe a carteira.
+resumo: Cadastre revendedores, defina limite, taxa e regras, acompanhe faturamento, faturas vencidas, carteira e os seus ganhos.
 categoria: Super admin
 ordem: 3
 telas: /admin/revenda
@@ -8,30 +8,35 @@ perfil: super
 video: super-admin/revenda
 ---
 
-Na **Revenda**, uma empresa parceira vende o sistema com a marca dela para os próprios clientes. A plataforma cobra uma taxa da parceira, paga pela carteira dela.
+Na **Revenda**, uma empresa parceira vende o sistema com a marca dela para os próprios clientes. A plataforma cobra uma taxa da parceira, paga pela carteira dela ou separada na hora pelo gateway.
 
 ![Revenda](midia/super-admin/revenda-1.jpg)
 
-## Seus ganhos com a revenda
+## Números da revenda
 
-No alto da tela ficam **Seus ganhos com a revenda neste mês**, o **total** e quantas parceiras e clientes existem. O ganho é a taxa da plataforma sobre cada fatura paga pelos clientes das parceiras:
+No alto da tela ficam **Seus ganhos com a revenda neste mês**, o **total**, o **faturamento mensal dos revendedores** (soma dos planos dos clientes ativos deles) e quantas parceiras e clientes existem. O ganho é a taxa da plataforma sobre cada fatura paga pelos clientes das parceiras:
 
 - na **divisão automática**, o gateway já separa a sua parte no pagamento, e ela fica registrada na fatura;
 - com o **gateway da parceira**, a taxa sai da carteira pré-paga dela.
 
-## Lista de parceiras
+## Lista de revendedores
 
-Cada linha mostra a empresa, os clientes (usados e o limite), a taxa da plataforma, como a parceira recebe dos clientes, o saldo da carteira, **seus ganhos** com ela (no mês e no total) e a situação.
+Cada linha mostra a empresa e o e-mail do administrador, os clientes (usados e o limite), o faturamento por mês, as **faturas vencidas** dos clientes, a taxa e como a parceira recebe, o saldo da carteira e **seus ganhos** com ela (no mês e no total). Revenda suspensa aparece em vermelho embaixo do nome.
 
-- **Abrir painel**: abre a tela Meus clientes da parceira.
-- O lápis edita o limite e a taxa.
-- **Desligar** tira a revenda da empresa.
+Use a busca (nome ou e-mail) e o filtro: **Ativos**, **Revenda suspensa**, **Saldo baixo**, **Limite de clientes cheio** e **Com faturas vencidas**.
+
+Ícones de cada linha:
+
+- **Ficha** (ou clique no nome): tudo sobre o revendedor (veja [Ficha do revendedor](#super-admin/ficha-do-revendedor)).
+- **Abrir painel**: abre a tela Meus clientes da parceira. Em cada cliente, **Entrar** abre o sistema como o administrador daquela empresa (a faixa roxa embaixo mostra de quem é a conta) e **Voltar ao super admin** traz você de volta.
+- **Lápis**: as regras da revenda.
+- **Desligar** (vermelho): tira a revenda da empresa. Os clientes dela continuam funcionando.
 
 ## Nova empresa parceira
 
-1. Crie a empresa antes em [Empresas](#super-admin/empresas), se ela ainda não existir.
-2. Clique em **Nova empresa parceira**.
-3. Escolha a **Empresa**, o **Limite de clientes** (vazio = sem limite) e a **Taxa da plataforma (%)**.
+1. Clique em **Nova empresa parceira**.
+2. Escolha a **Empresa**. Se ela ainda não existe, clique em **Cadastrar empresa nova já como parceira**: abre o cadastro de [Empresas](#super-admin/empresas) com a revenda ligada.
+3. Preencha as regras: **Limite de clientes** (vazio = sem limite), **Taxa da plataforma (%)**, **Dias com saldo zerado até suspender** (padrão 7), **Avisar quando o saldo ficar abaixo de** (padrão R$ 50) e os **módulos opcionais que ele pode vender** (por exemplo, Segurança do Trabalho).
 4. Clique em **Salvar**.
 
 ![Nova empresa parceira](midia/super-admin/revenda-2.jpg)

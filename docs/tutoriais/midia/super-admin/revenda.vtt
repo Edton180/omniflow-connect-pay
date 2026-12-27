@@ -1,17 +1,25 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:06.816
+00:00:00.000 --> 00:00:06.899
 Revenda: empresas parceiras que vendem o sistema com a marca delas para os próprios clientes.
 
 2
-00:00:06.816 --> 00:00:12.815
-Cada parceira mostra clientes, limite, taxa da plataforma, carteira e como recebe.
+00:00:06.899 --> 00:00:14.345
+No alto: seus ganhos no mês e no total, o faturamento mensal dos revendedores e quantos clientes eles têm.
 
 3
-00:00:12.815 --> 00:00:21.945
-Nova empresa parceira: escolha a empresa (criada antes em Empresas), o limite de clientes e a taxa da plataforma.
+00:00:14.345 --> 00:00:22.022
+Cada revendedor mostra clientes e limite, faturamento por mês, faturas vencidas, taxa, carteira e seus ganhos.
 
 4
-00:00:21.945 --> 00:00:29.593
-O administrador da parceira passa a ver Revenda › Meus clientes no menu. Desligar tira a revenda.
+00:00:22.022 --> 00:00:30.230
+Busque pelo nome ou e-mail e filtre: revenda suspensa, saldo baixo, limite cheio ou com faturas vencidas.
+
+5
+00:00:30.230 --> 00:00:39.789
+Nova empresa parceira: escolha uma empresa que já existe ou cadastre uma nova já como parceira, com as regras da revenda.
+
+6
+00:00:39.789 --> 00:00:46.062
+Nos ícones de cada linha: ficha, abrir painel, regras e desligar a revenda.

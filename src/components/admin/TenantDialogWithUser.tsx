@@ -16,9 +16,11 @@ interface TenantDialogWithUserProps {
   onOpenChange: (open: boolean) => void;
   tenant?: any;
   onSuccess: () => void;
+  /** Empresa nova já marcada como parceira (aberta por Revenda › Nova empresa parceira). */
+  defaultPartner?: boolean;
 }
 
-export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: TenantDialogWithUserProps) => {
+export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess, defaultPartner = false }: TenantDialogWithUserProps) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
@@ -96,7 +98,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         max_connections: "",
         subscription_status: "trial",
         is_active: true,
-        is_partner: false,
+        is_partner: defaultPartner,
         partner_max_clients: "",
         partner_fee_percent: "",
         admin_name: "",
@@ -104,7 +106,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         admin_password: "",
       });
     }
-  }, [tenant, open]);
+  }, [tenant, open, defaultPartner]);
 
   const fetchPlans = async () => {
     try {

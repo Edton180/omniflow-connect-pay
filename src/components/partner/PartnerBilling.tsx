@@ -18,18 +18,20 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ALL_MODULES, isOptionalModule } from "@/hooks/useFeatureAccess";
 import { toast } from "sonner";
 import { CheckCircle2, Loader2, Pencil, Plus } from "lucide-react";
 
 export type PartnerPlan = {
   id: string; name: string; description: string | null; price: number; currency: string; billing_period: "monthly" | "yearly";
   max_users: number | null; max_tickets: number | null; is_active: boolean; clients: number;
+  modules: Record<string, boolean>;
 };
 type Payout = {
   mode: "own_gateway" | "split"; accounts: Record<string, string>; fee_percent: number | null;
   split_gateways: { gateway_name: string; name: string }[];
 };
-type PlansResponse = { plans: PartnerPlan[]; gateways: string[]; payout: Payout };
+type PlansResponse = { plans: PartnerPlan[]; gateways: string[]; payout: Payout; optional_modules?: { key: string; label: string }[] };
 type Invoice = {
   id: string; client_id: string; client_name: string | null; amount: number; currency: string; status: string;
   due_date: string | null; paid_at: string | null; description: string | null; gateway: string | null;
@@ -130,7 +132,9 @@ function PayoutCard({ partnerId, payout, ownGateways }: { partnerId: string; pay
   );
 }
 
-const EMPTY_PLAN = { id: "", name: "", description: "", price: "", billing_period: "monthly", max_users: "", max_tickets: "", is_active: true };
+const EMPTY_PLAN = { id: "", name: "", description: "", price: "", billing_period: "monthly", max_users: "", max_tickets: "", is_active: true, modules: {} as Record<string, boolean> };
+// Mapa completo (módulos comuns ligados): plano com só o opcional marcado desligaria os demais
+const STANDARD_MODULES = () => Object.fromEntries(ALL_MODULES.filter((m) => !isOptionalModule(m.key)).map((m) => [m.key, true]));
 
 export function PartnerPlans({ partnerId }: { partnerId: string }) {
   const queryClient = useQueryClient();
@@ -138,6 +142,7 @@ export function PartnerPlans({ partnerId }: { partnerId: string }) {
   const [form, setForm] = useState<typeof EMPTY_PLAN | null>(null);
   const [saving, setSaving] = useState(false);
   const plans = data?.plans ?? [];
+  const optional = data?.optional_modules ?? [];
 
   const save = async () => {
     if (!form) return;
@@ -148,6 +153,7 @@ export function PartnerPlans({ partnerId }: { partnerId: string }) {
         action: "save_plan", tenant_id: partnerId, id: form.id || undefined, name: form.name, description: form.description || null,
         price: Number(form.price), billing_period: form.billing_period, is_active: form.is_active,
         max_users: form.max_users ? Number(form.max_users) : null, max_tickets: form.max_tickets ? Number(form.max_tickets) : null,
+        ...(optional.length ? { modules: { ...STANDARD_MODULES(), ...form.modules } } : {}),
       });
       toast.success("Plano salvo.");
       setForm(null);
@@ -181,9 +187,11 @@ export function PartnerPlans({ partnerId }: { partnerId: string }) {
               <CardContent className="space-y-2 text-sm text-muted-foreground">
                 {p.description && <p>{p.description}</p>}
                 <p>{p.max_users ? `Até ${p.max_users} usuários` : "Usuários sem limite do plano"} · {p.clients} cliente(s)</p>
+                {optional.filter((m) => p.modules?.[m.key]).map((m) => <Badge key={m.key} variant="outline">Inclui {m.label}</Badge>)}
                 <Button size="sm" variant="outline" onClick={() => setForm({
                   id: p.id, name: p.name, description: p.description ?? "", price: String(p.price), billing_period: p.billing_period,
                   max_users: p.max_users ? String(p.max_users) : "", max_tickets: p.max_tickets ? String(p.max_tickets) : "", is_active: p.is_active,
+                  modules: p.modules ?? {},
                 })}><Pencil className="h-4 w-4 mr-1" /> Editar</Button>
               </CardContent>
             </Card>
@@ -214,6 +222,12 @@ export function PartnerPlans({ partnerId }: { partnerId: string }) {
                 <div className="space-y-1"><Label>Limite de atendimentos</Label><Input type="number" min={1} placeholder="Sem limite" value={form.max_tickets} onChange={(e) => setForm({ ...form, max_tickets: e.target.value })} /></div>
               </div>
               <div className="flex items-center justify-between"><Label>Plano ativo (aparece para escolher)</Label><Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></div>
+              {optional.map((m) => (
+                <div key={m.key} className="flex items-center justify-between">
+                  <Label htmlFor={`mod-${m.key}`}>Incluir o módulo {m.label}</Label>
+                  <Switch id={`mod-${m.key}`} checked={!!form.modules[m.key]} onCheckedChange={(v) => setForm({ ...form, modules: { ...form.modules, [m.key]: v } })} />
+                </div>
+              ))}
             </div>
           )}
           <DialogFooter>

@@ -42,6 +42,12 @@ class PartnerClientsFunction extends ServerFunction
     /** Marca do parceiro copiada para os clientes. */
     public const BRAND = ['logo_url', 'primary_color', 'secondary_color', 'accent_color', 'login_bg_color', 'login_welcome_text', 'font_family', 'slogan'];
 
+    /** Módulos vendidos à parte: o parceiro só os coloca nos planos dele quando o super admin libera. */
+    public const OPTIONAL_MODULES = ['sst' => 'Segurança do Trabalho'];
+
+    /** Com a revenda suspensa, o parceiro só consulta (e recarrega a carteira). */
+    private const READ_ONLY = ['list', 'plans', 'invoices', 'wallet', 'wallet_topup', 'wallet_adjust'];
+
     public function handle(Request $request, Viewer $viewer): array
     {
         $partnerId = (string) $request->input('tenant_id', '');
@@ -50,7 +56,12 @@ class PartnerClientsFunction extends ServerFunction
             $this->fail('Esta empresa não é parceira ou você não a administra.', 403);
         }
 
-        return match ((string) $request->input('action', 'list')) {
+        $action = (string) $request->input('action', 'list');
+        if ($partner->partner_suspended_at && ! $viewer->isSuperAdmin && ! in_array($action, self::READ_ONLY, true)) {
+            $this->fail('A sua revenda está suspensa pelo administrador do sistema. Você pode consultar clientes, faturas e a carteira, mas não pode fazer alterações.', 403);
+        }
+
+        return match ($action) {
             'list' => $this->list($partner),
             'create' => $this->create($partner, $request, $viewer),
             'set_active' => $this->setActive($partner, $request, $viewer),
@@ -81,7 +92,8 @@ class PartnerClientsFunction extends ServerFunction
 
         return [
             'success' => true,
-            'partner' => ['id' => $partner->id, 'name' => $partner->name, 'max_clients' => $partner->partner_max_clients !== null ? (int) $partner->partner_max_clients : null],
+            'partner' => ['id' => $partner->id, 'name' => $partner->name, 'max_clients' => $partner->partner_max_clients !== null ? (int) $partner->partner_max_clients : null,
+                'suspended' => (bool) $partner->partner_suspended_at],
             'clients' => $clients->map(fn ($c) => [
                 'id' => $c->id, 'name' => $c->name, 'slug' => $c->slug, 'is_active' => (bool) $c->is_active,
                 'subscription_status' => $c->subscription_status, 'expiry_date' => $c->expiry_date, 'whatsapp' => $c->whatsapp, 'created_at' => $c->created_at,
@@ -199,7 +211,7 @@ class PartnerClientsFunction extends ServerFunction
     private function plans(object $partner): array
     {
         $plans = DB::table('plans')->where('tenant_id', $partner->id)->orderBy('price')
-            ->get(['id', 'name', 'description', 'price', 'currency', 'billing_period', 'max_users', 'max_tickets', 'is_active']);
+            ->get(['id', 'name', 'description', 'price', 'currency', 'billing_period', 'max_users', 'max_tickets', 'features', 'is_active']);
         $using = DB::table('tenants')->where('parent_tenant_id', $partner->id)->whereNotNull('plan_id')
             ->selectRaw('plan_id, COUNT(*) AS n')->groupBy('plan_id')->pluck('n', 'plan_id');
 
@@ -211,7 +223,10 @@ class PartnerClientsFunction extends ServerFunction
                 'max_users' => $p->max_users !== null ? (int) $p->max_users : null,
                 'max_tickets' => $p->max_tickets !== null ? (int) $p->max_tickets : null,
                 'is_active' => (bool) $p->is_active, 'clients' => (int) ($using[$p->id] ?? 0),
+                'modules' => (object) ((json_decode((string) $p->features, true) ?: [])['modules'] ?? []),
             ])->values()->all(),
+            // Módulos opcionais que o super admin liberou para este parceiro vender
+            'optional_modules' => array_map(fn ($key) => ['key' => $key, 'label' => self::OPTIONAL_MODULES[$key]], self::allowedModules($partner)),
             // Sem gateway ativo o cliente não consegue pagar pelo sistema
             'gateways' => array_column(app(PaymentManager::class)->available($partner->id), 'name'),
             'payout' => $this->payout($partner),
@@ -230,6 +245,8 @@ class PartnerClientsFunction extends ServerFunction
                 'max_users' => ['nullable', 'integer', 'min:1', 'max:100000'],
                 'max_tickets' => ['nullable', 'integer', 'min:1', 'max:100000000'],
                 'is_active' => ['nullable', 'boolean'],
+                'modules' => ['nullable', 'array'],
+                'modules.*' => ['boolean'],
             ]);
         } catch (ValidationException $e) {
             $this->fail(collect($e->errors())->flatten()->first() ?? 'Dados inválidos.');
@@ -244,9 +261,13 @@ class PartnerClientsFunction extends ServerFunction
             'max_tickets' => $data['max_tickets'] ?? null,
             'is_active' => array_key_exists('is_active', $data) && $data['is_active'] !== null ? (bool) $data['is_active'] : true,
         ];
+        $existing = ! empty($data['id']) ? $this->plan($partner, $data['id']) : null;
+        if (isset($data['modules'])) {
+            $values['features'] = ['modules' => self::planModules($partner, $data['modules'])] + (json_decode((string) ($existing->features ?? ''), true) ?: []);
+        }
         $db = Store::system();
-        if (! empty($data['id'])) {
-            $id = $this->plan($partner, $data['id'])->id;
+        if ($existing) {
+            $id = $existing->id;
             $db->update('plans', $id, $values);
         } else {
             $id = $db->insert('plans', $values + ['tenant_id' => $partner->id])['id'];
@@ -254,6 +275,31 @@ class PartnerClientsFunction extends ServerFunction
         Audit::log('partner.plan_saved', ['plan' => $values['name'], 'price' => $values['price']], 'plans', $id, $partner->id, $viewer->id);
 
         return ['success' => true, 'message' => 'Plano salvo.', 'id' => $id];
+    }
+
+    /** Módulos opcionais liberados para o parceiro (partner_allowed_modules). */
+    public static function allowedModules(object $partner): array
+    {
+        $allowed = json_decode((string) ($partner->partner_allowed_modules ?? ''), true);
+
+        return array_values(array_intersect(array_keys(self::OPTIONAL_MODULES), is_array($allowed) ? $allowed : []));
+    }
+
+    /**
+     * Módulos do plano do parceiro: os comuns ele liga e desliga à vontade; os opcionais só valem
+     * quando liberados pelo super admin. O mapa completo evita que módulos não citados fiquem desligados.
+     */
+    private static function planModules(object $partner, array $modules): array
+    {
+        $allowed = self::allowedModules($partner);
+        $out = [];
+        foreach ($modules as $key => $on) {
+            if (is_string($key) && preg_match('/^[a-z_]{2,40}$/', $key)) {
+                $out[$key] = (bool) $on && (! isset(self::OPTIONAL_MODULES[$key]) || in_array($key, $allowed, true));
+            }
+        }
+
+        return $out;
     }
 
     private function setPlan(object $partner, Request $request, Viewer $viewer): array
@@ -400,7 +446,7 @@ class PartnerClientsFunction extends ServerFunction
             ->get(['id', 'kind', 'amount', 'balance_after', 'description', 'created_at'])
             ->map(fn ($e) => ['amount' => (float) $e->amount, 'balance_after' => (float) $e->balance_after] + (array) $e)->all();
         $balance = (float) $partner->partner_wallet_balance;
-        $graceEnds = $partner->partner_wallet_empty_since ? \Illuminate\Support\Carbon::parse($partner->partner_wallet_empty_since)->addDays(PartnerWallet::GRACE_DAYS)->toIso8601String() : null;
+        $graceEnds = $partner->partner_wallet_empty_since ? \Illuminate\Support\Carbon::parse($partner->partner_wallet_empty_since)->addDays(PartnerWallet::graceDays($partner))->toIso8601String() : null;
         $pending = DB::table('invoices')->where('tenant_id', $partner->id)->whereIn('status', ['pending', 'overdue'])
             ->where('metadata', 'like', '%'.PartnerWallet::TOPUP.'%')->orderByDesc('created_at')->first(['id', 'amount']);
 
@@ -408,7 +454,7 @@ class PartnerClientsFunction extends ServerFunction
             'applies' => PartnerWallet::applies($partner),
             'balance' => $balance,
             'fee_percent' => (float) ($partner->partner_fee_percent ?? 0),
-            'low' => PartnerWallet::applies($partner) && $balance < PartnerWallet::LOW_BALANCE,
+            'low' => PartnerWallet::applies($partner) && $balance < PartnerWallet::lowBalance($partner),
             'empty' => PartnerWallet::empty($partner),
             'grace_ends_at' => PartnerWallet::empty($partner) ? $graceEnds : null,
             'suspended_clients' => DB::table('tenants')->where('parent_tenant_id', $partner->id)->whereNotNull('wallet_suspended_status')->count(),

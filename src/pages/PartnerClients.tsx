@@ -32,7 +32,7 @@ type Client = {
   created_at: string; users: number; channels: number; admin_email: string | null;
   plan_id: string | null; plan_name: string | null; expiry_date: string | null;
 };
-type ListResponse = { partner: { id: string; name: string; max_clients: number | null }; clients: Client[] };
+type ListResponse = { partner: { id: string; name: string; max_clients: number | null; suspended?: boolean }; clients: Client[] };
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await db.functions.invoke("partner-clients", { body });
@@ -164,6 +164,13 @@ export default function PartnerClients() {
             <Button onClick={() => setForm({ ...EMPTY })} disabled={full}><Plus className="h-4 w-4 mr-2" /> Novo cliente</Button>
           </div>
         </div>
+
+        {data?.partner.suspended && (
+          <Alert variant="destructive">
+            <AlertTitle>Revenda suspensa</AlertTitle>
+            <AlertDescription>A revenda foi suspensa pelo administrador do sistema. Você consulta clientes, faturas e a carteira, mas não pode criar nem alterar nada até ela ser reativada.</AlertDescription>
+          </Alert>
+        )}
 
         <Tabs defaultValue="clients">
           <TabsList>
