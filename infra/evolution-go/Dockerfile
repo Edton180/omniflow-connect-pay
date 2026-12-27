@@ -13,7 +13,7 @@
 # compilação seguem o Dockerfile oficial do projeto (Apache License 2.0).
 # =============================================================================
 
-ARG GO_VERSION=1.25.0
+ARG GO_VERSION=1.26
 
 FROM golang:${GO_VERSION}-alpine AS source
 ARG EVOLUTION_GO_REPO=https://github.com/evolution-foundation/evolution-go.git
@@ -25,6 +25,8 @@ RUN git clone --depth 1 --branch "${EVOLUTION_GO_REF}" "${EVOLUTION_GO_REPO}" . 
      && git fetch --depth 1 origin "${EVOLUTION_GO_REF}" && git checkout -q FETCH_HEAD)
 
 FROM golang:${GO_VERSION}-alpine AS build
+# Versão nova da Evolution Go pode pedir um Go mais novo que a imagem: baixa o Go pedido no go.mod
+ENV GOTOOLCHAIN=auto
 RUN apk add --no-cache git build-base libjpeg-turbo-dev libwebp-dev
 WORKDIR /build
 COPY --from=source /src/go.mod /src/go.sum ./

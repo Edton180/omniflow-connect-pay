@@ -87,6 +87,33 @@ class ExtrasTest extends TestCase
         $this->assertStringContainsString('não faz parte', $this->fails(fn () => $this->fn(CompaniesFunction::class, ['action' => 'switch', 'tenantId' => $outra], new Viewer($ana))));
     }
 
+    public function test_pessoa_de_duas_empresas_so_acessa_a_empresa_ativa(): void
+    {
+        $ana = $this->user('ana@x.test', $this->a, 'tenant_admin');
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $ana, 'tenant_id' => $this->b, 'role' => 'agent', 'created_at' => now()]);
+
+        $v = new Viewer($ana);
+        $this->assertSame([$this->a], $v->tenantIds);
+        $this->assertTrue($v->isAdminOf($this->a));
+        $this->assertFalse($v->canAccessTenant($this->b));
+        $this->assertFalse($v->hasRole('agent'));
+
+        $this->fn(CompaniesFunction::class, ['action' => 'switch', 'tenantId' => $this->b], $v);
+        $v = new Viewer($ana);
+        $this->assertSame([$this->b], $v->tenantIds);
+        $this->assertFalse($v->canAccessTenant($this->a));
+        $this->assertFalse($v->isAdminOf($this->a));
+        $this->assertFalse($v->hasRole('tenant_admin'));
+        $this->assertTrue($v->hasRole('agent'));
+
+        // O administrador do sistema continua vendo tudo, mesmo com papel em outra empresa
+        $root = $this->user('root@x.test', $this->a, 'super_admin');
+        DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $root, 'tenant_id' => $this->b, 'role' => 'tenant_admin', 'created_at' => now()]);
+        DB::table('profiles')->where('id', $root)->update(['tenant_id' => $this->b]);
+        $this->assertTrue((new Viewer($root))->isSuperAdmin);
+        $this->assertTrue((new Viewer($root))->canAccessTenant($this->a));
+    }
+
     public function test_administrador_adiciona_pessoa_que_ja_tem_conta(): void
     {
         $ana = $this->user('ana@x.test', $this->a);
