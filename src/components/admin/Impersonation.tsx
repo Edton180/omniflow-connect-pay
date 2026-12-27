@@ -47,12 +47,14 @@ export function ImpersonationBar() {
   };
 
   return (
-    <div role="status" className="fixed inset-x-0 bottom-3 z-[100] mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-center gap-2 rounded-full bg-violet-700 px-4 py-1.5 text-xs text-white shadow-lg sm:text-sm">
+    <div role="status" className="fixed inset-x-0 bottom-3 z-[100] mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-center gap-2 rounded-full border border-white/20 px-4 py-1.5 text-xs font-medium shadow-lg sm:text-sm"
+      // Cores fixas: o tema da empresa (cores, modo escuro) não pode deixar o aviso ilegível
+      style={{ backgroundColor: "#4c1d95", color: "#ffffff" }}>
       <ShieldAlert className="h-4 w-4 shrink-0" />
       <span>
         Você está usando a conta de <strong>{who}</strong> ({user?.email}) como super admin.
       </span>
-      <Button size="sm" variant="secondary" onClick={back} disabled={busy}>Voltar ao super admin</Button>
+      <Button size="sm" onClick={back} disabled={busy} style={{ backgroundColor: "#ffffff", color: "#4c1d95" }} className="font-semibold hover:opacity-90">Voltar ao super admin</Button>
     </div>
   );
 }

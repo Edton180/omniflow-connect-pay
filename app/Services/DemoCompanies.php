@@ -27,6 +27,14 @@ class DemoCompanies
 
     public const PASSWORD = 'demo12345';
 
+    /**
+     * Versão dos dados de demonstração. Subir sempre que o DemoSeeder ganhar dados novos: na próxima
+     * atualização (db:seed), quem está com a demonstração ligada recebe as empresas recriadas.
+     */
+    public const DATA_VERSION = 2;
+
+    private const VERSION_KEY = 'demo_companies_version';
+
     /** Logins da demonstração mostrados em Configurações. */
     public const LOGINS = [
         ['email' => 'dono@demo.omniflow', 'role' => 'Dono da empresa (administrador)'],
@@ -72,6 +80,8 @@ class DemoCompanies
     public static function installOnFirstRun(): bool
     {
         if (DB::table('system_settings')->where('key', self::DECIDED)->exists()) {
+            self::refreshIfOutdated();
+
             return false;
         }
         $fresh = ! DB::table('tenants')->where('slug', '!=', 'master-admin')->exists() && ! DB::table('contacts')->exists();
@@ -92,6 +102,20 @@ class DemoCompanies
         self::remove();
         DB::transaction(fn () => (new DemoSeeder)->install());
         self::markDecided();
+        DB::table('system_settings')->where('key', self::VERSION_KEY)->delete();
+        DB::table('system_settings')->insert(['id' => Schema::newId(), 'key' => self::VERSION_KEY, 'value' => (string) self::DATA_VERSION, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Demonstração ligada com dados de uma versão antiga: recria (são só dados fictícios). */
+    public static function refreshIfOutdated(): bool
+    {
+        if (! self::enabled() || (int) DB::table('system_settings')->where('key', self::VERSION_KEY)->value('value') >= self::DATA_VERSION) {
+            return false;
+        }
+        self::remove();
+        self::install();
+
+        return true;
     }
 
     /** Apaga as empresas de demonstração e tudo delas. Devolve quantas empresas saíram. */
