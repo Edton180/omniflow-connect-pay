@@ -96,6 +96,24 @@ class MasterTenantTest extends TestCase
         $this->assertSame($agent, DB::table('tickets')->where('id', $ticket['id'])->value('assigned_to'));
     }
 
+    public function test_responder_atendimento_espiado_aceita_e_sai_de_pendente(): void
+    {
+        $loja = Schema::newId();
+        DB::table('tenants')->insert(['id' => $loja, 'name' => 'Loja', 'slug' => 'loja', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $contact = Store::system()->insert('contacts', ['tenant_id' => $loja, 'name' => 'Ana', 'phone' => '5511999990002']);
+        $ticket = Store::system()->insert('tickets', ['tenant_id' => $loja, 'contact_id' => $contact['id'], 'status' => 'pending', 'channel' => 'webchat']);
+
+        // nota interna de quem espia não aceita
+        $agent = $this->user('bia@loja.dev', $loja);
+        Store::system()->insert('messages', ['ticket_id' => $ticket['id'], 'sender_id' => $agent, 'content' => 'nota', 'is_from_contact' => false, 'is_private' => true, 'status' => 'sent']);
+        $this->assertSame('pending', DB::table('tickets')->where('id', $ticket['id'])->value('status'));
+
+        Store::system()->insert('messages', ['ticket_id' => $ticket['id'], 'sender_id' => $agent, 'content' => 'Olá', 'is_from_contact' => false, 'status' => 'sent']);
+        $row = DB::table('tickets')->where('id', $ticket['id'])->first();
+        $this->assertSame($agent, $row->assigned_to);
+        $this->assertSame('open', $row->status);
+    }
+
     public function test_limite_de_canais_da_empresa_vale_antes_do_plano(): void
     {
         $loja = Schema::newId();

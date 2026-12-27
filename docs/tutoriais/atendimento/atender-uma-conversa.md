@@ -30,6 +30,7 @@ O número em cada aba mostra quantas conversas há nela.
 
 1. Abra a aba **Pendentes**.
 2. Clique em **Espiar** para ler a conversa sem assumir, ou em **Aceitar** para atender. Ao aceitar, a conversa passa a ser sua e vai para **Abertos**.
+   Enquanto espia, um aviso acima da caixa de texto traz o botão **Aceitar**, e responder também faz a conversa ser sua.
 
 ![Aceitar ou espiar](midia/atendimento/atender-uma-conversa-2.jpg)
 
@@ -68,4 +69,4 @@ Mesmo depois de resolvida, a conversa aceita **nota interna** pelo cadeado (a ca
 ## Dicas
 
 - Na lista, as conversas com bolinha roxa têm mensagens não lidas.
-- Use **Espiar** para ajudar um colega sem tirar a conversa dele.
+- Use **Espiar** para ler a conversa que aguarda na fila antes de decidir: ela continua na fila e o cliente não recebe o tique azul.

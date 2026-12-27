@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.167.0] - 2026-12-27
+## [12.168.0] - 2026-12-27
 
 ### Corrigido
 - **Revenda › Abrir painel › Entrar não entrava no cliente:** o super admin voltava para o próprio Painel Super Admin.
@@ -10,6 +10,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Parceiro também não entrava no cliente:** a escolha do cliente era apagada durante a própria recarga da página. Agora
   **Entrar** abre a empresa-cliente e **Voltar para minha empresa** retorna.
 - **Botão Entrar e selo Ativo ilegíveis** em alguns temas (fundo branco sem texto): cores fixas e legíveis.
+
+## [12.167.0] - 2026-12-27
+
+### Corrigido
+- **Espiar atendimento:** ao espiar uma conversa que aguarda na fila, aparece um aviso "Você está espiando" com o botão
+  Aceitar dentro da própria conversa (antes só dava para aceitar voltando à lista, o que no celular exigia sair da
+  conversa). Espiar continua sem assumir o atendimento e sem marcar a mensagem do cliente como lida no WhatsApp.
+- **Responder enquanto espia:** quem responde uma conversa aguardando passa a ser o responsável e ela sai de
+  "Pendente" para "Aberto", igual ao botão Aceitar (antes ficava dele, mas ainda como pendente). Nota interna não aceita.
 
 ## [12.166.0] - 2026-12-27
 

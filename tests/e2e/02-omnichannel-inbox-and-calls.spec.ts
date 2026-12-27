@@ -22,6 +22,20 @@ test.describe("caixa de entrada omnichannel (Atendente)", () => {
     await expect(page.getByText(messages[0].content, { exact: false }).first()).toBeVisible();
   });
 
+  test("Espiar abre a conversa aguardando sem assumir e permite aceitar dali", async ({ page }) => {
+    await open(page, "/view-tickets");
+    const waiting = (await select(page, "tickets", [{ column: "status", op: "eq", value: "pending" }])).filter((t) => !t.assigned_to);
+    expect(waiting.length, "há atendimento aguardando na demonstração").toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Espiar" }).first().click();
+    await expect(page.getByTestId("espiando")).toBeVisible();
+    const still = (await select(page, "tickets", [{ column: "status", op: "eq", value: "pending" }])).filter((t) => !t.assigned_to);
+    expect(still.length, "espiar não assume o atendimento").toBe(waiting.length);
+    await page.getByTestId("espiando").getByRole("button", { name: "Aceitar" }).click();
+    await expect(page.getByTestId("espiando")).toBeHidden();
+    const mine = (await select(page, "tickets", [{ column: "status", op: "eq", value: "pending" }])).filter((t) => !t.assigned_to);
+    expect(mine.length).toBe(waiting.length - 1);
+  });
+
   test("quadro kanban de atendimentos carrega", async ({ page }) => {
     await open(page, "/ticket-kanban");
   });
