@@ -1,6 +1,6 @@
 ---
-titulo: Indicadores e assistente de IA
-resumo: Exames em dia, treinamentos, EPI, plano de ação, acidentes e absenteísmo; saúde da população atendida; e o assistente de IA que sugere exames, escreve o rascunho do PCMSO, aponta riscos numa foto, lê atestados e resume a situação para a empresa.
+titulo: Indicadores
+resumo: Exames em dia, treinamentos, EPI, plano de ação, acidentes e absenteísmo; saúde da população atendida; resumo para a diretoria pela IA e onde fica cada função de IA do SST.
 categoria: Segurança do Trabalho
 ordem: 30
 telas: /sst/indicadores
@@ -9,9 +9,9 @@ video: seguranca-do-trabalho/indicadores
 ---
 ## Para que serve
 
-Em **Segurança do Trabalho › Indicadores e IA** você acompanha os números de cada empresa atendida (ou de todas juntas) e usa a IA para adiantar o trabalho técnico. No alto da tela, escolha a **empresa** e o **período** (3, 6, 12 ou 24 meses).
+Em **Segurança do Trabalho › Indicadores** você acompanha os números de cada empresa atendida (ou de todas juntas). No alto da tela, escolha a **empresa** e o **período** (3, 6, 12 ou 24 meses).
 
-![Indicadores e IA](midia/seguranca-do-trabalho/indicadores-1.jpg)
+![Indicadores](midia/seguranca-do-trabalho/indicadores-1.jpg)
 
 ## Indicadores
 
@@ -43,24 +43,27 @@ Use esse retrato no relatório analítico do PCMSO e para escolher as campanhas 
 
 ![Saúde da população](midia/seguranca-do-trabalho/indicadores-3.jpg)
 
-## Assistente de IA
+## IA do SST
 
-O assistente usa a chave cadastrada em **Chatbot › Provedores de IA**. Para ler fotos e atestados, a chave precisa ser da OpenAI, da Anthropic ou do Google. Tudo o que a IA devolve é **sugestão**: você confere e só então aplica. Nomes e CPF não vão para a IA; fotos e atestados vão para o provedor de IA escolhido.
+O botão **Resumo para a diretoria** escreve, a partir dos indicadores do período (só números, sem nomes), a situação geral, os pontos de atenção e as ações prioritárias. Use **Copiar** para mandar à empresa.
 
-| Ferramenta | O que faz |
+Usa a IA que a empresa já cadastrou em **Chatbot › Provedores de IA** (não há chave separada para o SST). A janela mostra qual IA vai responder e, se a empresa ainda não tiver uma, o botão **Configurar IA** abre essa tela. Tudo é **sugestão** para conferir; nomes e CPF não vão para a IA.
+
+As outras funções de IA ficam na tela onde o trabalho é feito:
+
+| Função | Onde fica |
 | --- | --- |
-| **Exames do cargo** | Escolha a empresa e o cargo: a IA lê os riscos do inventário e sugere os exames pela NR-7, com a periodicidade e o motivo. Marque os que quer e clique em **Incluir no PCMSO do cargo** |
-| **Rascunho do PCMSO** | Escreve o texto do programa a partir dos riscos e das regras de exame. Use **Copiar** para levar ao documento |
-| **Riscos na foto** | Mande a foto do ambiente: a IA aponta os perigos visíveis, já na escala da matriz de risco da empresa. Marque e clique em **Incluir no inventário de riscos** |
-| **Ler atestado** | Mande a foto ou o PDF: a IA lê CID, dias, início, médico e CRM. Escolha o funcionário e clique em **Lançar afastamento** |
-| **Resumo para a empresa** | Resume os indicadores para a diretoria, com os pontos de atenção e as ações prioritárias |
+| **Sugerir exames do cargo** e **Rascunho do PCMSO** | Empresa atendida › aba **PCMSO** |
+| **Riscos pela foto** | Empresa atendida › aba **Riscos** |
+| **Preencher pelo atestado** | **Afastamentos** › Novo afastamento |
+| **Ler o atestado com IA** | **Portais**, ao aprovar o atestado do funcionário |
 
-Nos **Portais**, ao aprovar um atestado mandado pelo funcionário, o botão **Ler o atestado com IA** preenche o início, os dias e o CID.
+Quem não usa IA pode desligar: o super admin desliga no sistema todo em **Configurações › Geral › IA da Segurança do Trabalho**, numa empresa em **Empresas › Funcionalidades** ou num plano em **Planos › Módulos**. Desligada, os botões de IA somem das telas do SST.
 
-![Assistente de IA](midia/seguranca-do-trabalho/indicadores-4.jpg)
+![Resumo para a diretoria](midia/seguranca-do-trabalho/indicadores-4.jpg)
 
 ## Histórico da IA
 
-Cada uso fica no **Histórico da IA**, com quem pediu, a empresa e o provedor. Clique numa linha para rever o resultado.
+Cada uso fica no **Histórico da IA** (botão no alto da tela), com quem pediu, a empresa e a IA que respondeu. Clique numa linha para rever o resultado.
 
 ![Histórico da IA](midia/seguranca-do-trabalho/indicadores-5.jpg)

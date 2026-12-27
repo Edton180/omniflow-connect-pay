@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { db } from "@/lib/db";
+import { SstAiButton } from "@/components/sst/SstAi";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -91,7 +92,11 @@ export function PcmsoRules({ companyId, tenantId }: { companyId: string; tenantI
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-base">Exames do PCMSO</CardTitle>
-          <Button size="sm" onClick={() => setEdit({ on_admission: true, periodic_months: 12 })} disabled={!exams.length}><Plus className="h-4 w-4 mr-1" />Adicionar exame</Button>
+          <div className="flex flex-wrap gap-2">
+            <SstAiButton tenant={tenantId} kind="exams" companyId={companyId} onApplied={load} />
+            <SstAiButton tenant={tenantId} kind="pcmso" companyId={companyId} />
+            <Button size="sm" onClick={() => setEdit({ on_admission: true, periodic_months: 12 })} disabled={!exams.length}><Plus className="h-4 w-4 mr-1" />Adicionar exame</Button>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {!exams.length ? <p className="px-6 pb-6 text-sm text-muted-foreground">Cadastre os exames em Segurança do Trabalho › Exames antes de montar o PCMSO.</p>

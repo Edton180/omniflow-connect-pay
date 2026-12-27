@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
  * sst-ai {action, tenant_id, ...}
  *
  * Indicadores: indicators, population (company_id opcional, months).
- * Assistente de IA: exams, apply_exams, pcmso, photo, add_risks, atestado, summary, history.
+ * IA (a mesma da empresa, de Chatbot › Provedores de IA): status, exams, apply_exams, pcmso, photo, add_risks, atestado, summary, history.
  * Qualquer pessoa da equipe da empresa; o que grava passa pelas mesmas regras das telas.
  */
 class SstAiFunction extends ServerFunction
@@ -42,6 +42,7 @@ class SstAiFunction extends ServerFunction
                 'add_risks' => SstAi::addRisks($viewer, $tenantId, $company, ($in['sector_id'] ?? null) ?: null, $items),
                 'atestado' => SstAi::readAtestado($viewer, $tenantId, ($in['image'] ?? null) ?: null, ($in['request_id'] ?? null) ?: null),
                 'summary' => SstAi::summary($viewer, $tenantId, $company ?: null, $months),
+                'status' => SstAi::status($tenantId),
                 'history' => ['runs' => SstAi::history($tenantId, in_array($in['kind'] ?? '', SstAi::KINDS, true) ? $in['kind'] : null)],
                 default => $this->fail('Ação inválida.', 400),
             };

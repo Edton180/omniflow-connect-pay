@@ -71,7 +71,7 @@ export function AccessProfilesEditor({ tenantId }: { tenantId: string | null | u
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {ALL_MODULES.map((m) => (
+            {ALL_MODULES.filter((m) => !("defaultOn" in m)).map((m) => (
               <label key={m.key} className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={(p.modules ?? ALL_MODULES.map((x) => x.key)).includes(m.key)}
