@@ -49,6 +49,18 @@ export default function SuperAdminResellers() {
     },
   });
 
+  // Ganhos da plataforma (seus) com cada parceiro: taxa da carteira + parte da divisão automática
+  const { data: earnings = {} } = useQuery({
+    queryKey: ["admin-reseller-earnings"],
+    queryFn: async () => {
+      const { data, error } = await db.functions.invoke("partner-earnings");
+      if (error) throw error;
+      return (data?.earnings ?? {}) as Record<string, { month: number; total: number }>;
+    },
+  });
+  const earned = (id: string) => earnings[id] ?? { month: 0, total: 0 };
+  const totals = Object.values(earnings).reduce((a, e) => ({ month: a.month + e.month, total: a.total + e.total }), { month: 0, total: 0 });
+
   const partners = tenants.filter((t) => t.is_partner);
   const clientsOf = useMemo(() => {
     const n: Record<string, number> = {};
@@ -113,6 +125,12 @@ export default function SuperAdminResellers() {
           </AlertDescription>
         </Alert>
 
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Seus ganhos com a revenda neste mês</p><p className="text-2xl font-bold">{money(totals.month)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Seus ganhos com a revenda (total)</p><p className="text-2xl font-bold">{money(totals.total)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Empresas parceiras · clientes delas</p><p className="text-2xl font-bold">{partners.length} · {partners.reduce((n, t) => n + (clientsOf[t.id] ?? 0), 0)}</p></CardContent></Card>
+        </div>
+
         <Card>
           <CardContent className="p-0">
             {isLoading ? (
@@ -128,6 +146,7 @@ export default function SuperAdminResellers() {
                     <TableHead>Taxa</TableHead>
                     <TableHead>Recebimento</TableHead>
                     <TableHead>Carteira</TableHead>
+                    <TableHead className="text-right whitespace-nowrap" title="No mês · no total">Seus ganhos</TableHead>
                     <TableHead>Situação</TableHead>
                     <TableHead className="text-right">Ações</TableHead>
                   </TableRow>
@@ -148,6 +167,7 @@ export default function SuperAdminResellers() {
                             ? <StatusBadge label={money(balance)} tone={balance <= 0 ? "danger" : balance < 50 ? "warning" : "success"} />
                             : <span className="text-muted-foreground">Não usa</span>}
                         </TableCell>
+                        <TableCell className="text-right tabular-nums">{money(earned(t.id).month)} · <span className="text-muted-foreground">{money(earned(t.id).total)}</span></TableCell>
                         <TableCell><StatusBadge status={t.is_active ? "active" : "inactive"} label={t.is_active ? "Ativa" : "Inativa"} /></TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">

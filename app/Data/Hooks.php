@@ -308,7 +308,7 @@ class Hooks
             case 'tenants':
                 // Plano, validade, limites e revenda só mudam pelo administrador do sistema ou pelo pagamento
                 if (! $viewer->isSuperAdmin && ! $viewer->isService) {
-                    $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets',
+                    $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets', 'max_connections',
                         'is_partner', 'partner_max_clients', 'parent_tenant_id',
                         'partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent',
                         'partner_wallet_balance', 'partner_wallet_empty_since', 'wallet_suspended_status']));
@@ -763,9 +763,10 @@ class Hooks
         if ($viewer->isSuperAdmin || empty($row['tenant_id']) || \App\Support\MasterTenant::is((string) $row['tenant_id'])) {
             return;
         }
-        $planId = DB::table('tenants')->where('id', $row['tenant_id'])->value('plan_id');
-        $features = $planId ? json_decode((string) DB::table('plans')->where('id', $planId)->value('features'), true) : null;
-        $limit = (int) ($features['num_connections'] ?? 0);
+        // Limite individual da empresa (Empresas › Editar) vale antes do limite do plano
+        $tenant = DB::table('tenants')->where('id', $row['tenant_id'])->first(['plan_id', 'max_connections']);
+        $features = $tenant?->plan_id ? json_decode((string) DB::table('plans')->where('id', $tenant->plan_id)->value('features'), true) : null;
+        $limit = (int) ($tenant?->max_connections ?? $features['num_connections'] ?? 0);
         if ($limit > 0 && DB::table('channels')->where('tenant_id', $row['tenant_id'])->count() >= $limit) {
             throw new DataException("Limite de {$limit} canais do plano atingido. Fale com o suporte para ampliar o plano.", 403);
         }
