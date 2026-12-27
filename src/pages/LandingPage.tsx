@@ -17,6 +17,8 @@ import { useCallback, useRef } from "react";
 
 import omniflowLogo from "@/assets/omniflow-logo.png";
 import { landingTitle, setPageSeo } from "@/lib/seo";
+import { landingFaq, landingModules, landingText, sectionOn } from "@/lib/landing/content";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 function WebchatScriptInjector({ script }: { script: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -310,6 +312,12 @@ const Index = () => {
     );
   }
 
+  // Tudo editável no Editor: textos fixos (vazio = padrão do idioma), seções visíveis, funções e perguntas
+  const tx = landingText(settings, t);
+  const show = (key: string) => sectionOn(settings, key);
+  const modules = landingModules(settings);
+  const faq = landingFaq(settings).filter((q) => q.question && q.answer);
+
   const Feature1Icon = getIcon(settings.feature_1_icon);
   const Feature2Icon = getIcon(settings.feature_2_icon);
   const Feature3Icon = getIcon(settings.feature_3_icon);
@@ -326,18 +334,18 @@ const Index = () => {
   const usefulLinks = pick([1, 2, 3, 4].map((n) => ({ url: settings[`footer_link_${n}_url`], text: settings[`footer_link_${n}_text`] })));
   const supportLinks = [
     ...pick([
-      { url: settings.support_help_url, text: t('landing.footer.helpCenter') },
-      { url: settings.support_docs_url, text: t('landing.footer.documentation') },
+      { url: settings.support_help_url, text: tx('footer.helpCenter') },
+      { url: settings.support_docs_url, text: tx('footer.documentation') },
     ]),
     // Página pública de status do sistema: sempre existe
-    { url: has(settings.support_status_url) ? settings.support_status_url : '/status', text: t('landing.footer.systemStatus') },
-    ...pick([{ url: settings.support_contact_url, text: t('landing.footer.contact') }]),
-    { url: '/auth', text: t('landing.nav.login') },
+    { url: has(settings.support_status_url) ? settings.support_status_url : '/status', text: tx('footer.systemStatus') },
+    ...pick([{ url: settings.support_contact_url, text: tx('footer.contact') }]),
+    { url: '/auth', text: tx('nav.login') },
   ];
   const legalLinks = pick([
-    { url: settings.legal_terms_url, text: t('landing.footer.termsOfUse') },
-    { url: settings.legal_privacy_url, text: t('landing.footer.privacy') },
-    { url: settings.legal_cookies_url, text: t('landing.footer.cookies') },
+    { url: settings.legal_terms_url, text: tx('footer.termsOfUse') },
+    { url: settings.legal_privacy_url, text: tx('footer.privacy') },
+    { url: settings.legal_cookies_url, text: tx('footer.cookies') },
   ]);
   const hasTestimonials = Boolean(settings.testimonial_1_text || settings.testimonial_2_text || settings.testimonial_3_text);
 
@@ -352,18 +360,20 @@ const Index = () => {
             <span className="hidden sm:inline font-bold">{settings.hero_title || "OmniFlow"}</span>
           </a>
           <div className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
-            <a href="#features" className="hover:text-primary transition-colors">{t('landing.nav.features')}</a>
-            {plans.length > 0 && <a href="#planos" className="hover:text-primary transition-colors">{t('landing.nav.plans')}</a>}
+            {show('features') && <a href="#features" className="hover:text-primary transition-colors">{tx('nav.features')}</a>}
+            {show('modules') && modules.length > 0 && <a href="#funcoes" className="hover:text-primary transition-colors">{tx('nav.modules')}</a>}
+            {show('plans') && plans.length > 0 && <a href="#planos" className="hover:text-primary transition-colors">{tx('nav.plans')}</a>}
+            {show('faq') && faq.length > 0 && <a href="#duvidas" className="hover:text-primary transition-colors">{tx('nav.faq')}</a>}
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <LanguageSelector variant="ghost" />
             {user ? (
-              <Button size="sm" onClick={() => navigate('/dashboard')}>{t('landing.nav.dashboard')}</Button>
+              <Button size="sm" onClick={() => navigate('/dashboard')}>{tx('nav.dashboard')}</Button>
             ) : (
               <>
-                <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>{t('landing.nav.login')}</Button>
+                <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>{tx('nav.login')}</Button>
                 {allowSignups && (
-                  <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/signup')}>{t('landing.nav.signup')}</Button>
+                  <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/signup')}>{tx('nav.signup')}</Button>
                 )}
               </>
             )}
@@ -386,7 +396,7 @@ const Index = () => {
 
                 <Badge variant="outline" className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium border-primary/20">
                   <Zap className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
-                  {t('landing.badge')}
+                  {tx('badge')}
                 </Badge>
 
                 <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-balance">
@@ -403,7 +413,7 @@ const Index = () => {
                   <Button
                     size="lg"
                     className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 rounded-full hover-scale shadow-xl hover:shadow-2xl transition-all duration-300 group"
-                    onClick={() => navigate('/auth')}
+                    onClick={() => navigate(allowSignups ? '/signup' : '/auth')}
                   >
                     {settings.hero_cta_text}
                     <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5 group-hover:translate-x-1 transition-transform" />
@@ -413,26 +423,26 @@ const Index = () => {
                     variant="outline"
                     className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 rounded-full hover-scale border-2"
                     onClick={() => {
-                      const featuresSection = document.getElementById('features');
+                      const featuresSection = document.getElementById(show('modules') ? 'funcoes' : 'features');
                       featuresSection?.scrollIntoView({ behavior: 'smooth' });
                     }}
                   >
-                    {t('landing.learnMore')}
+                    {tx('learnMore')}
                   </Button>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-6 pt-2 text-xs sm:text-sm text-muted-foreground flex-wrap">
                   <div className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                    <span>{t('landing.noCard')}</span>
+                    <span>{tx('noCard')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                    <span>{t('landing.quickSetup')}</span>
+                    <span>{tx('quickSetup')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                    <span>{t('landing.support247')}</span>
+                    <span>{tx('support247')}</span>
                   </div>
                 </div>
               </div>
@@ -447,21 +457,21 @@ const Index = () => {
                       <div className="aspect-16/10 sm:aspect-4/3 lg:aspect-4/5 p-4 sm:p-5 md:p-7 text-primary-foreground">
                         <div className="flex h-full flex-col justify-between rounded-2xl sm:rounded-3xl border border-white/20 bg-white/10 p-3 sm:p-4 backdrop-blur-xs">
                           <div className="flex items-center justify-between">
-                            <Badge className="bg-white/15 text-white border-0 text-xs">Omnichannel</Badge>
+                            <Badge className="bg-white/15 text-white border-0 text-xs">{tx('heroCardBadge')}</Badge>
                             <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
                           </div>
                           <div className="space-y-3 sm:space-y-4">
                             <div>
-                              <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] opacity-80">{t('landing.heroCardKicker')}</p>
-                              <h3 className="mt-1 sm:mt-2 text-lg sm:text-xl md:text-2xl font-bold leading-tight text-balance">{t('landing.heroCardTitle')}</h3>
+                              <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] sm:tracking-[0.28em] opacity-80">{tx('heroCardKicker')}</p>
+                              <h3 className="mt-1 sm:mt-2 text-lg sm:text-xl md:text-2xl font-bold leading-tight text-balance">{tx('heroCardTitle')}</h3>
                             </div>
                             <div className="grid grid-cols-2 gap-2 sm:gap-3">
                               <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
-                                <p className="text-[10px] sm:text-xs opacity-80">Tickets</p>
+                                <p className="text-[10px] sm:text-xs opacity-80">{settings.stats_1_label}</p>
                                 <p className="text-sm sm:text-lg font-bold">{settings.stats_1_value}</p>
                               </div>
                               <div className="rounded-xl sm:rounded-2xl bg-white/12 p-2 sm:p-3">
-                                <p className="text-[10px] sm:text-xs opacity-80">SLA</p>
+                                <p className="text-[10px] sm:text-xs opacity-80">{settings.stats_2_label}</p>
                                 <p className="text-sm sm:text-lg font-bold">{settings.stats_2_value}</p>
                               </div>
                             </div>
@@ -485,7 +495,7 @@ const Index = () => {
       </section>
 
       {/* Banner Carousel Section */}
-      {(() => {
+      {show('banners') && (() => {
         // Prefer JSONB banners array, fallback to legacy banner_1/2/3 fields
         let bannerList: any[];
         if (settings.banners && Array.isArray(settings.banners) && settings.banners.length > 0) {
@@ -531,7 +541,7 @@ const Index = () => {
       )}
 
       {/* Stats Section - Animated Counters */}
-      <section className="py-12 sm:py-16 md:py-20 bg-background">
+      {show('stats') && <section className="py-12 sm:py-16 md:py-20 bg-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 md:gap-8 max-w-5xl mx-auto">
             <AnimatedCounter value={settings.stats_1_value} label={settings.stats_1_label} color="from-primary to-secondary" />
@@ -539,18 +549,18 @@ const Index = () => {
             <AnimatedCounter value={settings.stats_3_value} label={settings.stats_3_label} color="from-accent to-primary" />
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Features Section - Responsive */}
-      <section id="features" className="py-12 sm:py-16 md:py-24 relative scroll-mt-16">
+      {show('features') && <section id="features" className="py-12 sm:py-16 md:py-24 relative scroll-mt-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12 md:mb-16 animate-fade-in">
-            <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{t('landing.features')}</Badge>
+            <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{tx('features')}</Badge>
             <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 bg-clip-text text-transparent bg-linear-to-r from-primary to-secondary px-2">
-              {t('landing.featuresTitle')}
+              {tx('featuresTitle')}
             </h2>
             <p className="text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto px-4">
-              {t('landing.featuresSubtitle')}
+              {tx('featuresSubtitle')}
             </p>
           </div>
 
@@ -625,28 +635,64 @@ const Index = () => {
                   style={{ color: settings.secondary_color }}
                 />
               </div>
-              <h3 className="text-lg sm:text-xl md:text-2xl font-bold mb-2 sm:mb-3">{settings.feature_4_title || t('landing.smartAutomations')}</h3>
+              <h3 className="text-lg sm:text-xl md:text-2xl font-bold mb-2 sm:mb-3">{settings.feature_4_title || tx('smartAutomations')}</h3>
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                {settings.feature_4_description || t('landing.smartAutomationsDesc')}
+                {settings.feature_4_description || tx('smartAutomationsDesc')}
               </p>
             </Card>
           </div>
         </div>
-      </section>
+      </section>}
+
+      {/* Todas as funções do sistema (lista editável no Editor › Funções) */}
+      {show('modules') && modules.length > 0 && (
+        <section id="funcoes" className="py-12 sm:py-16 md:py-24 bg-muted/30 scroll-mt-16">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-8 sm:mb-12 max-w-3xl mx-auto">
+              <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{tx('modulesBadge')}</Badge>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 text-balance">{tx('modulesTitle')}</h2>
+              <p className="text-base sm:text-lg text-muted-foreground text-balance">{tx('modulesSubtitle')}</p>
+            </div>
+            <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto">
+              {modules.map((m, i) => {
+                const Icon = getIcon(m.icon);
+                return (
+                  <Card key={`${m.title}-${i}`} className="h-full border-2 hover:border-primary/40 transition-colors">
+                    <CardContent className="p-5 sm:p-6 space-y-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+                        <h3 className="text-lg font-bold leading-tight">{m.title}</h3>
+                      </div>
+                      {m.description && <p className="text-sm text-muted-foreground">{m.description}</p>}
+                      {m.items?.length > 0 && (
+                        <ul className="space-y-1.5 text-sm">
+                          {m.items.filter(Boolean).map((item, j) => (
+                            <li key={j} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{item}</span></li>
+                          ))}
+                        </ul>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Benefits Section - Responsive */}
-      <section className="py-12 sm:py-16 md:py-24 bg-background">
+      {show('benefits') && <section className="py-12 sm:py-16 md:py-24 bg-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-5xl mx-auto">
             <div className="text-center mb-8 sm:mb-12 md:mb-16 space-y-3 sm:space-y-4">
               <Badge variant="outline" className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium border-secondary/20">
                 <Shield className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
-                {t('landing.whyChoose')}
+                {tx('whyChoose')}
               </Badge>
               <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold px-2">
-                {t('landing.whyChooseExcellence')}
+                {tx('whyChooseExcellence')}
                 <span className="block bg-clip-text text-transparent bg-linear-to-r from-secondary to-accent">
-                  {t('landing.excellenceService')}
+                  {tx('excellenceService')}
                 </span>
               </h2>
             </div>
@@ -701,21 +747,21 @@ const Index = () => {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Testimonials Section - Responsive */}
-      {hasTestimonials && <section className="py-12 sm:py-16 md:py-24 bg-muted/30">
+      {show('testimonials') && hasTestimonials && <section className="py-12 sm:py-16 md:py-24 bg-muted/30">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-8 sm:mb-12 md:mb-16 space-y-3 sm:space-y-4">
               <Badge variant="outline" className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium border-accent/20">
                 <Quote className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
-                {t('landing.testimonials')}
+                {tx('testimonials')}
               </Badge>
               <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold px-2">
-                {t('landing.testimonialsTitle')}
+                {tx('testimonialsTitle')}
                 <span className="block bg-clip-text text-transparent bg-linear-to-r from-accent to-primary">
-                  {t('landing.testimonialsTitleHighlight')}
+                  {tx('testimonialsTitleHighlight')}
                 </span>
               </h2>
             </div>
@@ -798,12 +844,12 @@ const Index = () => {
       </section>}
 
       {/* Planos ativos do sistema (Planos e preços do super admin) */}
-      {plans.length > 0 && (
+      {show('plans') && plans.length > 0 && (
         <section id="planos" className="py-12 sm:py-16 md:py-24 scroll-mt-16">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-8 sm:mb-12 max-w-2xl mx-auto">
-              <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{t('landing.nav.plans')}</Badge>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3">{settings.pricing_title || t('landing.pricingTitle')}</h2>
+              <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{tx('nav.plans')}</Badge>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3">{settings.pricing_title || tx('pricingTitle')}</h2>
               {settings.pricing_subtitle && <p className="text-muted-foreground text-base sm:text-lg">{settings.pricing_subtitle}</p>}
             </div>
             <div className="flex flex-wrap justify-center gap-4 sm:gap-6 max-w-6xl mx-auto">
@@ -816,14 +862,14 @@ const Index = () => {
                     </div>
                     <p className="text-3xl font-bold">
                       {Number(plan.price || 0).toLocaleString("pt-BR", { style: "currency", currency: plan.currency || "BRL" })}
-                      <span className="text-base font-normal text-muted-foreground">{plan.billing_period === "yearly" ? t('landing.pricingYear') : t('landing.pricingMonth')}</span>
+                      <span className="text-base font-normal text-muted-foreground">{plan.billing_period === "yearly" ? tx('pricingYear') : tx('pricingMonth')}</span>
                     </p>
                     <ul className="space-y-2 text-sm">
-                      <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_users ? `${plan.max_users} ${t('landing.pricingUsers')}` : t('landing.pricingUsersUnlimited')}</li>
-                      <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_tickets ? `${Number(plan.max_tickets).toLocaleString("pt-BR")} ${t('landing.pricingTickets')}` : t('landing.pricingTicketsUnlimited')}</li>
+                      <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_users ? `${plan.max_users} ${tx('pricingUsers')}` : tx('pricingUsersUnlimited')}</li>
+                      <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary" />{plan.max_tickets ? `${Number(plan.max_tickets).toLocaleString("pt-BR")} ${tx('pricingTickets')}` : tx('pricingTicketsUnlimited')}</li>
                     </ul>
                     <Button className="mt-auto w-full" onClick={() => navigate(allowSignups ? `/signup?plano=${plan.id}` : '/auth')}>
-                      {t('landing.pricingChoose')}
+                      {tx('pricingChoose')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -833,14 +879,34 @@ const Index = () => {
         </section>
       )}
 
+      {/* Perguntas frequentes (editáveis no Editor › Perguntas) */}
+      {show('faq') && faq.length > 0 && (
+        <section id="duvidas" className="py-12 sm:py-16 md:py-24 scroll-mt-16">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
+            <div className="text-center mb-8 sm:mb-10">
+              <Badge className="mb-3 sm:mb-4 text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2">{tx('faqBadge')}</Badge>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold">{tx('faqTitle')}</h2>
+            </div>
+            <Accordion type="single" collapsible className="rounded-2xl border bg-card px-4 sm:px-6">
+              {faq.map((q, i) => (
+                <AccordionItem key={i} value={`q${i}`} className={i === faq.length - 1 ? "border-b-0" : undefined}>
+                  <AccordionTrigger className="text-left text-base font-semibold">{q.question}</AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground whitespace-pre-line">{q.answer}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+        </section>
+      )}
+
       {/* CTA Section - Responsive */}
-      <section className="py-12 sm:py-16 md:py-24 relative overflow-hidden bg-linear-to-br from-primary/10 via-secondary/5 to-accent/10">
+      {show('cta') && <section className="py-12 sm:py-16 md:py-24 relative overflow-hidden bg-linear-to-br from-primary/10 via-secondary/5 to-accent/10">
         <div className="absolute inset-0 bg-grid-white/5 bg-size-[20px_20px] sm:bg-size-[40px_40px]" />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6 md:space-y-8">
             <Badge variant="outline" className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium border-primary/20">
               <Zap className="w-3 h-3 mr-1.5 sm:mr-2 inline" />
-              {t('landing.startNow')}
+              {tx('startNow')}
             </Badge>
             
             <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold tracking-tight px-2">
@@ -857,7 +923,7 @@ const Index = () => {
               <Button
                 size="lg"
                 className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 md:px-10 py-5 sm:py-6 md:py-7 rounded-full hover-scale shadow-2xl group"
-                onClick={() => navigate('/auth')}
+                onClick={() => navigate(allowSignups ? '/signup' : '/auth')}
               >
                 {settings.cta_button_text}
                 <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5 group-hover:translate-x-1 transition-transform" />
@@ -868,7 +934,7 @@ const Index = () => {
                 className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 md:px-10 py-5 sm:py-6 md:py-7 rounded-full hover-scale border-2"
                 onClick={() => navigate('/auth')}
               >
-                {t('landing.viewDemo')}
+                {tx('viewDemo')}
               </Button>
             </div>
 
@@ -876,20 +942,20 @@ const Index = () => {
             <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-6 md:gap-8 pt-6 sm:pt-8 text-xs sm:text-sm text-muted-foreground px-4">
               <div className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                <span>{t('landing.freeTrial')}</span>
+                <span>{tx('freeTrial')}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                <span>{t('landing.cancelAnytime')}</span>
+                <span>{tx('cancelAnytime')}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                <span>{t('landing.noHiddenFees')}</span>
+                <span>{tx('noHiddenFees')}</span>
               </div>
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Footer - Responsive */}
       <footer className="border-t bg-card/80 backdrop-blur-xs">
@@ -921,7 +987,7 @@ const Index = () => {
             {/* Links Úteis (só os que têm endereço) */}
             {usefulLinks.length > 0 && (
               <div>
-                <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{t('landing.footer.usefulLinks')}</h3>
+                <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{tx('footer.usefulLinks')}</h3>
                 <ul className="space-y-2 sm:space-y-3">
                   {usefulLinks.map((l) => (
                     <li key={l.url + l.text}><a href={l.url} className="text-sm sm:text-base text-muted-foreground hover:text-primary transition-colors">{l.text}</a></li>
@@ -932,7 +998,7 @@ const Index = () => {
 
             {/* Suporte */}
             <div>
-              <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{t('landing.footer.support')}</h3>
+              <h3 className="font-semibold mb-3 sm:mb-4 text-base sm:text-lg">{tx('footer.support')}</h3>
               <ul className="space-y-2 sm:space-y-3 text-muted-foreground">
                 {supportLinks.map((l) => (
                   <li key={l.text}><a href={l.url} className="text-sm sm:text-base hover:text-primary transition-colors">{l.text}</a></li>

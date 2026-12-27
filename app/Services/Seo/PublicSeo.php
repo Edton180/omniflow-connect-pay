@@ -141,6 +141,8 @@ class PublicSeo
             ];
         }
 
+        [$modules, $faq] = $this->siteContent($landing);
+
         $logo = $this->absolute($base, $landing['logo_url'] ?? null) ?: $base.'/icon-512.png';
         $sameAs = array_values(array_filter(array_map(
             fn ($k) => filter_var($landing[$k] ?? '', FILTER_VALIDATE_URL) ?: null,
@@ -154,7 +156,7 @@ class PublicSeo
             '@type' => 'SoftwareApplication', '@id' => $base.'/#sistema', 'name' => $site, 'url' => $base.'/',
             'description' => $page['description'], 'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web',
             'inLanguage' => 'pt-BR', 'image' => $page['image'], 'publisher' => ['@id' => $base.'/#organizacao'],
-            'featureList' => array_map(fn ($f) => $f[0], $features),
+            'featureList' => array_values(array_unique(array_merge(array_map(fn ($f) => $f[0], $features), array_column($modules, 'title')))),
         ];
         $page['jsonld'][] = ['@context' => 'https://schema.org', '@graph' => [
             $org,
@@ -164,6 +166,18 @@ class PublicSeo
 
         $html = '<h1>'.e($site).'</h1><p>'.e($subtitle).'</p><p>'.e($page['description']).'</p>';
         $html .= '<h2>Recursos</h2><ul>'.implode('', array_map(fn ($f) => '<li><strong>'.e($f[0]).'</strong>: '.e($f[1]).'</li>', $features)).'</ul>';
+        $html .= $modules ? '<h2>Todas as funções</h2>' : '';
+        foreach ($modules as $m) {
+            $html .= '<h3>'.e($m['title']).'</h3><p>'.e($m['description']).'</p>';
+            if ($m['items']) {
+                $html .= '<ul>'.implode('', array_map(fn ($i) => '<li>'.e($i).'</li>', $m['items'])).'</ul>';
+            }
+        }
+        if ($faq) {
+            $page['jsonld'][] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn ($q) => [
+                '@type' => 'Question', 'name' => $q['question'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q['answer']]], $faq)];
+            $html .= '<h2>Perguntas frequentes</h2>'.implode('', array_map(fn ($q) => '<h3>'.e($q['question']).'</h3><p>'.e($q['answer']).'</p>', $faq));
+        }
         if ($benefits) {
             $html .= '<h2>Vantagens</h2><ul>'.implode('', array_map(fn ($f) => '<li><strong>'.e($f[0]).'</strong>: '.e($f[1]).'</li>', $benefits)).'</ul>';
         }
@@ -239,6 +253,37 @@ class PublicSeo
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * Funções e perguntas do site: as salvas no Editor ou, vazias, o padrão do sistema
+     * (o mesmo arquivo que a página usa). Seção oculta no Editor não entra.
+     *
+     * @return array{0: list<array{title: string, description: string, items: list<string>}>, 1: list<array{question: string, answer: string}>}
+     */
+    private function siteContent(array $landing): array
+    {
+        $json = fn ($v) => is_string($v) ? json_decode($v, true) : $v;
+        $sections = (array) ($json($landing['sections'] ?? null) ?: []);
+        $default = json_decode((string) @file_get_contents(base_path('src/lib/landing/conteudo-padrao.json')), true) ?: [];
+        $pick = function (string $key) use ($json, $landing, $sections, $default): array {
+            if (($sections[$key] ?? true) === false) {
+                return [];
+            }
+            $saved = $json($landing[$key] ?? null);
+
+            return is_array($saved) && $saved ? $saved : (array) ($default[$key] ?? []);
+        };
+        $modules = array_values(array_filter(array_map(fn ($m) => [
+            'title' => trim((string) ($m['title'] ?? '')),
+            'description' => (string) ($m['description'] ?? ''),
+            'items' => array_values(array_filter(array_map('strval', (array) ($m['items'] ?? [])))),
+        ], $pick('modules')), fn ($m) => $m['title'] !== ''));
+        $faq = array_values(array_filter(array_map(fn ($q) => [
+            'question' => trim((string) ($q['question'] ?? '')), 'answer' => trim((string) ($q['answer'] ?? '')),
+        ], $pick('faq')), fn ($q) => $q['question'] !== '' && $q['answer'] !== ''));
+
+        return [$modules, $faq];
     }
 
     private function siteName(array $landing): string
