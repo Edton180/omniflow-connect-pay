@@ -50,6 +50,7 @@ class PlatformTeamFunction extends ServerFunction
         return [
             'success' => true,
             'master_id' => $master,
+            'master_name' => DB::table('tenants')->where('id', $master)->value('name'),
             'areas' => collect(PlatformTeam::AREAS)->map(fn ($a, $key) => ['key' => $key, 'label' => $a['label'], 'description' => $a['description']])->values()->all(),
             'members' => $members->map(function ($m) use ($roles) {
                 $mine = collect($roles[$m->id] ?? [])->pluck('role');

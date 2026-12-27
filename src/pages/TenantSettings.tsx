@@ -528,7 +528,7 @@ export default function TenantSettings() {
                 <AccessProfilesEditor tenantId={tenant?.id} />
               </CardContent>
             </Card>
-            {isSuperAdmin && <PlatformTeamEditor tenantId={tenant?.id} />}
+            {isSuperAdmin && <PlatformTeamEditor />}
             <UserManagement />
           </TabsContent>
 

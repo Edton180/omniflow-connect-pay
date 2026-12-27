@@ -11,11 +11,12 @@ type Member = { id: string; full_name: string | null; email: string; is_active: 
 /**
  * Equipe da Empresa Master: o super admin escolhe o que cada pessoa da empresa dele pode fazer na
  * plataforma (empresas, revenda, suporte, cobrança, site). Servidor e configurações do sistema
- * continuam só com o super admin. Aparece só nas configurações da Empresa Master.
+ * continuam só com o super admin. Vale sempre para a Empresa Master, qualquer que seja a empresa aberta no topo.
  */
-export function PlatformTeamEditor({ tenantId }: { tenantId: string | null | undefined }) {
+export function PlatformTeamEditor() {
   const { toast } = useToast();
   const [master, setMaster] = useState<string | null>(null);
+  const [masterName, setMasterName] = useState("");
   const [areas, setAreas] = useState<Area[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
 
@@ -23,12 +24,13 @@ export function PlatformTeamEditor({ tenantId }: { tenantId: string | null | und
     db.functions.invoke("platform-team", { body: { action: "list" } }).then(({ data }) => {
       if (!data?.success) return;
       setMaster(data.master_id);
+      setMasterName(data.master_name || "");
       setAreas(data.areas || []);
       setMembers(data.members || []);
     });
   }, []);
 
-  if (!master || master !== tenantId) return null;
+  if (!master) return null;
 
   const toggle = async (m: Member, key: string, on: boolean) => {
     const next = on ? [...new Set([...m.areas, key])] : m.areas.filter((a) => a !== key);
@@ -43,9 +45,9 @@ export function PlatformTeamEditor({ tenantId }: { tenantId: string | null | und
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Equipe da plataforma</CardTitle>
+        <CardTitle>Equipe da plataforma{masterName ? ` (${masterName})` : ""}</CardTitle>
         <CardDescription>
-          Cadastre as pessoas da sua empresa em Usuários (atendentes, supervisores, gerentes) e marque aqui o que cada uma
+          Cadastre as pessoas da sua empresa (a Empresa Master) em Usuários (atendentes, supervisores, gerentes) e marque aqui o que cada uma
           também pode fazer na plataforma. Servidor, backup, atualização, domínios e configurações do sistema ficam só com você.
         </CardDescription>
       </CardHeader>

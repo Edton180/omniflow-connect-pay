@@ -6,7 +6,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### Adicionado
 - **Equipe da plataforma:** o super admin cadastra as pessoas da Empresa Master (atendentes, supervisores, gerentes)
-  em Usuários, como em qualquer empresa, e em Configurações da empresa › Usuários › **Equipe da plataforma** marca o
+  em Usuários, como em qualquer empresa, e em Configurações da empresa › Usuários › **Equipe da plataforma** (vale sempre
+  para a Empresa Master, qualquer que seja a empresa aberta no topo) marca o
   que cada uma também pode fazer na plataforma: **Empresas e usuários** (criar e editar empresas, plano, validade,
   limites e os usuários delas), **Revenda** (parceiras, clientes e ganhos), **Suporte às empresas** (atender e ver as
   conversas, canais, CRM, produtos e ordens de serviço de todas as empresas e entrar como um usuário delas, sem aviso de
