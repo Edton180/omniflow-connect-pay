@@ -325,7 +325,8 @@ class Hooks
                     $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets', 'max_connections',
                         'is_partner', 'is_demo', 'partner_max_clients', 'parent_tenant_id',
                         'partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent',
-                        'partner_wallet_balance', 'partner_wallet_empty_since', 'wallet_suspended_status']));
+                        'partner_wallet_balance', 'partner_wallet_empty_since', 'wallet_suspended_status',
+                        'partner_suspended_at', 'partner_hold_status', 'partner_allowed_modules', 'partner_grace_days', 'partner_low_balance']));
                 }
                 $changes = ContactWallets::validateSettings($changes);
                 break;

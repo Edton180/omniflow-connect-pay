@@ -35,9 +35,14 @@ O quadro Como funciona mostra quantos clientes você usa do seu contrato.
 ## Planos, faturas e carteira
 
 - **Planos e preços**: crie os seus planos. Escolha como recebe: pelo seu gateway (o cliente paga direto para você) ou pela plataforma. Com um plano pago, o sistema gera as faturas.
+  Quando a plataforma libera um módulo opcional para você (por exemplo, Segurança do Trabalho), o plano ganha a chave **Incluir o módulo**: ligue para que os clientes desse plano tenham o módulo.
 - **Faturas**: as cobranças dos seus clientes.
 - **Carteira**: o saldo usado para pagar a taxa da plataforma. **Recarregar** adiciona saldo; o **Extrato** mostra o histórico.
 
 ![Planos e preços](midia/empresa/revenda-meus-clientes-3.jpg)
 
 ![Carteira](midia/empresa/revenda-meus-clientes-4.jpg)
+
+## Revenda suspensa
+
+Se a plataforma suspender a sua revenda, aparece o aviso **Revenda suspensa** no alto da tela. Você continua consultando clientes, faturas e a carteira (e pode recarregar), mas não cria nem altera nada até a revenda ser reativada.

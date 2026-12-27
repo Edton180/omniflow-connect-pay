@@ -137,3 +137,23 @@ admin. O cliente de um parceiro também não envia comprovante para a plataforma
   aviso do gateway chega em `/api/webhooks/pagamentos/{gateway}/{parceiro}`, que já recebia as cobranças do
   parceiro. Um aviso do parceiro nunca baixa fatura da plataforma, nem o contrário.
 - Testes em `tests/Feature/Tenants/PartnerBillingTest.php`.
+
+## Gestão dos revendedores pelo super admin
+
+A tela **Revenda** tem busca, filtros (ativos, revenda suspensa, saldo baixo, limite cheio, com faturas
+vencidas) e, por revendedor, o faturamento mensal dos clientes e as faturas vencidas. A **ficha do
+revendedor** (`/admin/revenda/<id>`, função `reseller-admin`) reúne:
+
+- resumo com dados e regras; clientes com plano, vencimento e situação; ganhos dos últimos 12 meses;
+  extrato da carteira; histórico (registros `partner.*` e `reseller.*` da auditoria); anotações internas
+  (tabela `reseller_notes`, só o super admin lê);
+- **Regras** por revendedor: limite, taxa, modo de recebimento, prazo com a carteira zerada
+  (`partner_grace_days`, padrão 7) e aviso de saldo baixo (`partner_low_balance`, padrão R$ 50), e os
+  módulos opcionais liberados para os planos dele (`partner_allowed_modules`, hoje `sst`). Retirar um
+  módulo tira o módulo também dos planos do revendedor;
+- **Suspender revenda** (`partner_suspended_at`): o parceiro só consulta (lista, planos, faturas, carteira
+  e recarga). Com "suspender também os clientes", a situação de cada cliente fica guardada em
+  `partner_hold_status` e volta ao reativar;
+- **Mover** um cliente para outro revendedor ou para a plataforma, e **Vincular** uma empresa sem
+  revendedor. O plano do revendedor antigo sai, as faturas em aberto cobradas por ele são canceladas e o
+  limite do destino é respeitado.

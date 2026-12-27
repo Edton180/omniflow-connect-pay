@@ -141,6 +141,9 @@ Todas as capturas da documentação, refeitas pelo script [`capturar-telas.cjs`]
 | ![treinamentos › turmas e eventos](../screenshots/abas/treinamentos--turmas-e-eventos.png)<br>treinamentos › turmas e eventos | ![typebot › aparencia](../screenshots/abas/typebot--aparencia.png)<br>typebot › aparencia |
 | ![typebot › canais](../screenshots/abas/typebot--canais.png)<br>typebot › canais | ![typebot › documentacao](../screenshots/abas/typebot--documentacao.png)<br>typebot › documentacao |
 | ![typebot › embed](../screenshots/abas/typebot--embed.png)<br>typebot › embed |  |
+| ![revenda ficha › resumo](../screenshots/abas/revenda-ficha--resumo.png)<br>revenda ficha › resumo | ![revenda ficha › clientes](../screenshots/abas/revenda-ficha--clientes.png)<br>revenda ficha › clientes |
+| ![revenda ficha › ganhos](../screenshots/abas/revenda-ficha--ganhos.png)<br>revenda ficha › ganhos | ![revenda ficha › carteira](../screenshots/abas/revenda-ficha--carteira.png)<br>revenda ficha › carteira |
+| ![revenda ficha › historico](../screenshots/abas/revenda-ficha--historico.png)<br>revenda ficha › historico |  |
 
 ## Empresa
 

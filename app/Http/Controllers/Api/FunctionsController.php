@@ -101,6 +101,7 @@ class FunctionsController extends Controller
         'ai-setup' => Functions\AiSetupFunction::class,
         'partner-clients' => Functions\PartnerClientsFunction::class,
         'partner-earnings' => Functions\PartnerEarnings::class,
+        'reseller-admin' => Functions\ResellerAdmin::class,
         'google-calendar-sync' => Functions\GoogleCalendarSync::class,
 
         // Pagamentos

@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.906
+Clique no nome do revendedor para abrir a ficha dele.
+
+2
+00:00:05.906 --> 00:00:13.517
+A ficha mostra clientes ativos, faturamento mensal dos clientes, faturas vencidas e os seus ganhos com ele.
+
+3
+00:00:13.517 --> 00:00:24.243
+Clientes: plano, vencimento e situação de cada um. Entrar abre a empresa do cliente; Mover passa o cliente para outro revendedor ou para você.
+
+4
+00:00:24.243 --> 00:00:32.437
+Mover: escolha o destino. O plano do revendedor antigo sai e as faturas em aberto dele são canceladas.
+
+5
+00:00:32.437 --> 00:00:41.131
+Para trazer uma empresa que não tem revendedor, escolha-a e clique em Vincular a este revendedor.
+
+6
+00:00:41.131 --> 00:00:48.005
+Ganhos: quanto você ganhou com este revendedor em cada um dos últimos 12 meses.
+
+7
+00:00:48.005 --> 00:00:54.522
+Carteira: recargas, taxas e ajustes, com o saldo depois de cada movimento.
+
+8
+00:00:54.522 --> 00:01:00.414
+Histórico: tudo o que aconteceu na revenda, com data e quem fez.
+
+9
+00:01:00.414 --> 00:01:09.506
+Anotações: lembretes internos sobre o revendedor. Só você vê.
+
+10
+00:01:09.506 --> 00:01:20.004
+Regras: limite de clientes, taxa, como ele recebe, prazo com a carteira zerada, aviso de saldo e os módulos opcionais que ele pode vender.
+
+11
+00:01:20.004 --> 00:01:31.563
+Suspender revenda: ele só consulta o painel. Marque para suspender os clientes juntos; ao reativar, cada um volta como estava.
+
+12
+00:01:31.563 --> 00:01:40.519
+Abrir painel mostra a tela do revendedor e Entrar na empresa abre o sistema como o administrador dele.

@@ -3,12 +3,13 @@
  *
  * Título padrão das telas internas (ícone, nome, descrição e ações à direita), igual em todas.
  */
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 interface PageHeaderProps {
   icon?: LucideIcon;
   title: string;
-  description?: string;
+  description?: ReactNode;
   actions?: React.ReactNode;
 }
 

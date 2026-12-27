@@ -2,6 +2,28 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.174.0] - 2026-12-27
+
+### Adicionado
+- **Ficha do revendedor (super admin):** em Revenda, o nome de cada revendedor abre a ficha com clientes ativos,
+  faturamento mensal dos clientes, faturas vencidas e os seus ganhos dos últimos 12 meses (gráfico mês a mês), e as abas
+  Resumo, Clientes, Ganhos, Carteira, Histórico e Anotações internas (o revendedor não vê).
+- **Regras por revendedor:** além de limite e taxa, o super admin escolhe como ele recebe, quantos dias a carteira
+  pode ficar zerada antes de suspender os clientes e a partir de qual saldo avisar. Também libera os módulos
+  opcionais (Segurança do Trabalho) que o revendedor pode colocar nos planos dele; retirar a liberação tira o módulo
+  dos planos.
+- **Suspender e reativar a revenda:** o revendedor passa a só consultar o painel; dá para suspender os clientes dele
+  junto, e ao reativar cada cliente volta à situação que tinha.
+- **Mover e vincular clientes:** passe um cliente para outro revendedor ou para a plataforma, ou traga uma empresa sem
+  revendedor. O plano antigo sai, as faturas em aberto do revendedor anterior são canceladas e o limite do destino vale.
+- **Lista da Revenda:** busca, filtros (revenda suspensa, saldo baixo, limite cheio, faturas vencidas), faturamento
+  mensal e faturas vencidas por revendedor, e cadastro de empresa nova já como parceira.
+- **Planos do revendedor com módulo opcional:** quando liberado, o plano ganha a chave "Incluir o módulo".
+- **Ganhos mês a mês e alertas na Revenda:** gráfico dos seus ganhos nos últimos 12 meses e o quadro "Precisa de atenção"
+  (carteira zerada com os dias até suspender os clientes, saldo baixo, limite de clientes cheio ou quase, faturas
+  vencidas e revendas suspensas).
+- **Exportar planilha da Revenda:** revendedores com todos os números e uma aba com os seus ganhos com cada um, mês a mês.
+
 ## [12.173.0] - 2026-12-27
 
 ### Adicionado

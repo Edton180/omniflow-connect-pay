@@ -25,8 +25,20 @@ class PartnerWallet
 
     public const MIN_TOPUP = 10.0;
 
-    /** shortcut: limite fixo do aviso de saldo baixo; virar configuração do super admin se pedirem. */
+    /** Aviso de saldo baixo padrão (o super admin muda por revendedor em Revenda). */
     public const LOW_BALANCE = 50.0;
+
+    /** Dias com saldo zerado até suspender os clientes (partner_grace_days ou o padrão). */
+    public static function graceDays(object $partner): int
+    {
+        return isset($partner->partner_grace_days) ? (int) $partner->partner_grace_days : self::GRACE_DAYS;
+    }
+
+    /** Valor do aviso de saldo baixo (partner_low_balance ou o padrão). */
+    public static function lowBalance(object $partner): float
+    {
+        return isset($partner->partner_low_balance) ? (float) $partner->partner_low_balance : self::LOW_BALANCE;
+    }
 
     /** A carteira vale para este parceiro? (modo "meu gateway" com taxa definida.) */
     public static function applies(object $partner): bool
@@ -113,25 +125,82 @@ class PartnerWallet
     {
         $since = now()->utc()->startOfMonth()->format('Y-m-d H:i:s.u');
         $out = [];
-        $add = function (string $partner, float $amount, bool $thisMonth) use (&$out) {
+        foreach (self::feeRows() as [$partner, $amount, $at]) {
             $out[$partner] ??= ['month' => 0.0, 'total' => 0.0];
             $out[$partner]['total'] = round($out[$partner]['total'] + $amount, 2);
-            if ($thisMonth) {
+            if ($at >= $since) {
                 $out[$partner]['month'] = round($out[$partner]['month'] + $amount, 2);
-            }
-        };
-        foreach (DB::table('partner_wallet_entries')->where('kind', 'fee')->get(['tenant_id', 'amount', 'created_at']) as $e) {
-            $add((string) $e->tenant_id, -(float) $e->amount, (string) $e->created_at >= $since);
-        }
-        // shortcut: lê as faturas pagas com taxa anotada em PHP; com muitas faturas, guardar a taxa numa coluna própria
-        foreach (DB::table('invoices')->where('status', 'paid')->where('metadata', 'like', '%platform_fee%')->get(['metadata', 'paid_at']) as $inv) {
-            $meta = json_decode((string) $inv->metadata, true) ?: [];
-            if (! empty($meta['partner_id']) && isset($meta['platform_fee'])) {
-                $add((string) $meta['partner_id'], (float) $meta['platform_fee'], (string) $inv->paid_at >= $since);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Ganhos mês a mês (últimos $months meses, do mais antigo ao atual), de um parceiro ou de todos.
+     *
+     * @return array<string, float> chave "AAAA-MM"
+     */
+    public static function earningsByMonth(?string $partnerId = null, int $months = 12): array
+    {
+        $out = self::emptyMonths($months);
+        foreach (self::feeRows($partnerId) as [, $amount, $at]) {
+            $key = substr($at, 0, 7);
+            if (isset($out[$key])) {
+                $out[$key] = round($out[$key] + $amount, 2);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ganhos mês a mês de cada parceiro (para o relatório e a planilha da Revenda).
+     *
+     * @return array<string, array<string, float>> parceiro => ("AAAA-MM" => valor)
+     */
+    public static function earningsByPartnerMonth(int $months = 12): array
+    {
+        $out = [];
+        foreach (self::feeRows() as [$partner, $amount, $at]) {
+            $out[$partner] ??= self::emptyMonths($months);
+            $key = substr($at, 0, 7);
+            if (isset($out[$partner][$key])) {
+                $out[$partner][$key] = round($out[$partner][$key] + $amount, 2);
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, float> os últimos $months meses zerados, do mais antigo ao atual */
+    private static function emptyMonths(int $months): array
+    {
+        $out = [];
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $out[now()->utc()->startOfMonth()->subMonths($i)->format('Y-m')] = 0.0;
+        }
+
+        return $out;
+    }
+
+    /** @return \Generator<array{0: string, 1: float, 2: string}> parceiro, valor e data de cada ganho */
+    private static function feeRows(?string $partnerId = null): \Generator
+    {
+        $fees = DB::table('partner_wallet_entries')->where('kind', 'fee');
+        if ($partnerId) {
+            $fees->where('tenant_id', $partnerId);
+        }
+        foreach ($fees->get(['tenant_id', 'amount', 'created_at']) as $e) {
+            yield [(string) $e->tenant_id, -(float) $e->amount, (string) $e->created_at];
+        }
+        // shortcut: lê as faturas pagas com taxa anotada em PHP; com muitas faturas, guardar a taxa numa coluna própria
+        foreach (DB::table('invoices')->where('status', 'paid')->where('metadata', 'like', '%platform_fee%')->get(['metadata', 'paid_at']) as $inv) {
+            $meta = json_decode((string) $inv->metadata, true) ?: [];
+            if (! empty($meta['partner_id']) && isset($meta['platform_fee']) && (! $partnerId || $meta['partner_id'] === $partnerId)) {
+                yield [(string) $meta['partner_id'], (float) $meta['platform_fee'], (string) $inv->paid_at];
+            }
+        }
     }
 
     /** Ajuste manual do super admin (positivo ou negativo). */
@@ -176,14 +245,14 @@ class PartnerWallet
         }
     }
 
-    /** Rotina de hora em hora: suspende os clientes de quem está sem saldo há mais de GRACE_DAYS. */
+    /** Rotina de hora em hora: suspende os clientes de quem está sem saldo há mais que o prazo do revendedor. */
     public static function enforce(): int
     {
-        $limit = now()->utc()->subDays(self::GRACE_DAYS)->format('Y-m-d H:i:s.u');
-        $partners = DB::table('tenants')->where('is_partner', true)->where('partner_wallet_empty_since', '<=', $limit)->get();
+        $partners = DB::table('tenants')->where('is_partner', true)->whereNotNull('partner_wallet_empty_since')->get();
         $n = 0;
         foreach ($partners as $p) {
-            if (! self::empty($p)) {
+            $limit = now()->utc()->subDays(self::graceDays($p))->format('Y-m-d H:i:s.u');
+            if (! self::empty($p) || (string) $p->partner_wallet_empty_since > $limit) {
                 continue;
             }
             // Inclui quem voltou a ficar ativo (ex.: pagou a fatura) enquanto o parceiro segue sem saldo

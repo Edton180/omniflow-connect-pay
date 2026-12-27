@@ -63,6 +63,7 @@ const AiAgents = lazy(() => import("./pages/AiAgents"));
 const AiSetupAssistant = lazy(() => import("./pages/AiSetupAssistant"));
 const PartnerClients = lazy(() => import("./pages/PartnerClients"));
 const SuperAdminResellers = lazy(() => import("./pages/SuperAdminResellers"));
+const SuperAdminResellerDetail = lazy(() => import("./pages/SuperAdminResellerDetail"));
 const N8NIntegration = lazy(() => import("./pages/N8NIntegration"));
 const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -280,6 +281,7 @@ const App = () => (
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
             <Route path="/ai-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiSetupAssistant /></AuthGuard>} />
             <Route path="/admin/revenda" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="revenda"><SuperAdminResellers /></AuthGuard>} />
+            <Route path="/admin/revenda/:id" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="revenda"><SuperAdminResellerDetail /></AuthGuard>} />
             <Route path="/partner/clients" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><PartnerClients /></AuthGuard>} />
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
             <Route path="/export-reports" element={<Navigate to="/advanced-analytics?aba=exportar" replace />} />
