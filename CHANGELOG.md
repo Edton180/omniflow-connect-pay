@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.155.0] - 2026-12-27
+## [12.156.0] - 2026-12-27
 
 ### Adicionado
 - **Site (página inicial):** barra no topo com a logo, Recursos, Planos, idioma, **Entrar** e **Criar conta** (ou
@@ -20,6 +20,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Empresa do dono do sistema (Empresa Master):** sem limite de usuários, atendimentos, canais e espaço de
   Segurança do Trabalho e sem vencimento, mesmo com plano. A lista de Empresas mostra **Ilimitado**. Migração `000148`.
+
+## [12.155.0] - 2026-12-27
+
+### Corrigido
+- **Testes de ponta a ponta:** a atendente da demonstração voltou a ter uma empresa só. O vínculo com a Loja do Centro
+  (usado no tutorial Meu perfil para mostrar Trocar de empresa) passou a ser criado pelo próprio roteiro do tutorial.
 
 ## [12.154.0] - 2026-12-27
 
