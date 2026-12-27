@@ -9,6 +9,8 @@ interface AuthGuardProps {
   children: React.ReactNode;
   requireAuth?: boolean;
   requiredRoles?: string[];
+  /** Área da plataforma que também abre a tela (equipe da Empresa Master liberada pelo super admin). */
+  platformArea?: string;
 }
 
 // Pages that should bypass all auth checks
@@ -32,8 +34,8 @@ const CACHE_TTL = 60 * 1000;
 /** Esquece a situação guardada (depois de pagar a fatura). */
 export const clearSubscriptionCache = () => subscriptionCheckCache.clear();
 
-export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: AuthGuardProps) => {
-  const { user, roles, loading, isSuperAdmin: userIsSuperAdmin, effectiveTenantId } = useAuth();
+export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [], platformArea }: AuthGuardProps) => {
+  const { user, roles, loading, isSuperAdmin: userIsSuperAdmin, effectiveTenantId, platformAreas } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isReady, setIsReady] = useState(false);
@@ -52,9 +54,10 @@ export const AuthGuard = ({ children, requireAuth = true, requiredRoles = [] }: 
     if (requiredRoles.length === 0) return true;
     // Super admin abre tudo, como no menu (ex.: Administração › Configurações da empresa)
     if (userIsSuperAdmin) return true;
+    if (platformArea && platformAreas.includes(platformArea)) return true;
     if (roles.length === 0) return false;
     return requiredRoles.some(role => roles.some(r => r.role === role));
-  }, [roles, requiredRoles, userIsSuperAdmin]);
+  }, [roles, requiredRoles, userIsSuperAdmin, platformArea, platformAreas]);
 
   // Check if user is super admin (bypasses subscription checks)
   const isSuperAdmin = userIsSuperAdmin;

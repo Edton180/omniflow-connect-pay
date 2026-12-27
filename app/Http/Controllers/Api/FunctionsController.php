@@ -63,6 +63,7 @@ class FunctionsController extends Controller
         'ads-report' => Functions\AdsReport::class,
         'custom-actions' => Functions\CustomActionsFunction::class,
         'companies' => Functions\CompaniesFunction::class,
+        'platform-team' => Functions\PlatformTeamFunction::class,
         'suggestions' => Functions\SuggestionsFunction::class,
         'status-incidents' => Functions\StatusIncidents::class,
         'unique-contacts' => Functions\UniqueContacts::class,

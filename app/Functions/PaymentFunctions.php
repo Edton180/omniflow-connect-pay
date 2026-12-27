@@ -90,7 +90,7 @@ class PaymentFunctions extends ServerFunction
 
     private function processInvoice(Request $r, Viewer $viewer): array
     {
-        $this->requireSuperAdmin($viewer);
+        $this->requirePlatform($viewer, 'financeiro');
         $invoice = $this->invoice($r, $viewer);
         if ($r->input('action') === 'reject') {
             $meta = (array) ($invoice['metadata'] ?? []);

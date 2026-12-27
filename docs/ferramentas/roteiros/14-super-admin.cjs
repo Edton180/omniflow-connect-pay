@@ -62,6 +62,28 @@ module.exports = [
         ],
     },
     {
+        video: 'super-admin/equipe-da-plataforma',
+        login: 'super',
+        inicio: '/dashboard',
+        // Uma pessoa da Empresa Master para receber as permissões (o banco de demonstração não traz)
+        preparar: async (h) => {
+            require('child_process').execFileSync('php', ['artisan', 'tinker', '--execute', "$m = App\\Support\\MasterTenant::id(); if (! DB::table('users')->where('email', 'equipe@demo.omniflow')->exists()) { $id = (string) Str::uuid(); DB::table('users')->insert(['id' => $id, 'name' => 'Paula Lima', 'email' => 'equipe@demo.omniflow', 'password' => Hash::make('demo12345'), 'is_active' => true, 'email_verified_at' => now(), 'created_at' => now(), 'updated_at' => now()]); DB::table('profiles')->insert(['id' => $id, 'tenant_id' => $m, 'full_name' => 'Paula Lima', 'setup_completed' => true, 'created_at' => now(), 'updated_at' => now()]); DB::table('user_roles')->insert(['id' => (string) Str::uuid(), 'user_id' => $id, 'tenant_id' => $m, 'role' => 'supervisor', 'created_at' => now()]); } $u = DB::table('users')->where('email', 'equipe@demo.omniflow')->value('id'); DB::table('user_roles')->where('user_id', $u)->where('role', 'like', 'platform_%')->delete();"], { stdio: 'pipe' });
+            await h.ir('/tenant/settings?tab=users');
+        },
+        passos: [
+            { legenda: 'A sua empresa, a Empresa Master, também tem equipe: atendentes, supervisores e gerentes cadastrados em Usuários.',
+                acao: (h) => h.mostrar('main :text("Equipe da plataforma")') },
+            { legenda: 'Em Equipe da plataforma você marca o que cada pessoa também pode fazer na plataforma.', foto: true,
+                acao: (h) => h.mostrar('main div.rounded-md:has-text("Paula Lima")') },
+            { legenda: 'Suporte às empresas: atende e vê as conversas, canais e CRM de todas as empresas e entra como um usuário delas.',
+                acao: (h) => h.clicar('main [role=checkbox][aria-label="Suporte às empresas para Paula Lima"]', 1500) },
+            { legenda: 'Empresas e usuários: cria e edita as empresas clientes e os usuários delas. Salva na hora.', foto: true,
+                acao: (h) => h.clicar('main [role=checkbox][aria-label="Empresas e usuários para Paula Lima"]', 1500) },
+            { legenda: 'No menu da pessoa aparecem só as telas liberadas. Servidor, backup, atualização e configurações do sistema ficam só com você.',
+                acao: (h) => h.mostrar('main :text("ficam só com você")', 1500) },
+        ],
+    },
+    {
         video: 'super-admin/revenda',
         login: 'super',
         inicio: '/admin/revenda',

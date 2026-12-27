@@ -15,7 +15,7 @@ class PartnerEarnings extends ServerFunction
 {
     public function handle(Request $request, Viewer $viewer): array
     {
-        $this->requireSuperAdmin($viewer);
+        $this->requirePlatform($viewer, 'revenda');
 
         return ['success' => true, 'earnings' => PartnerWallet::earnings()];
     }

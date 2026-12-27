@@ -16,7 +16,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Super admin › Revenda: administração dos revendedores (empresas parceiras).
+ * Super admin › Revenda: administração dos revendedores (empresas parceiras). Também a equipe da
+ * plataforma com a área Revenda liberada.
  *  reseller-admin {action: overview}                                  números de cada revendedor
  *                 {action: detail, partner_id}                        ficha: clientes, carteira, ganhos, histórico e anotações
  *                 {action: save, partner_id, max_clients?, fee_percent?, payout_mode?, grace_days?, low_balance?, allowed_modules?}
@@ -29,7 +30,7 @@ class ResellerAdmin extends ServerFunction
 {
     public function handle(Request $request, Viewer $viewer): array
     {
-        $this->requireSuperAdmin($viewer);
+        $this->requirePlatform($viewer, 'revenda');
 
         return match ((string) $request->input('action', 'overview')) {
             'overview' => $this->overview(),

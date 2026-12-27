@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.169.0] - 2026-12-27
+## [12.170.0] - 2026-12-27
 
 ### Adicionado
 - **Ficha do revendedor (super admin):** em Revenda, o nome de cada revendedor abre a ficha com clientes ativos,
@@ -23,6 +23,21 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   (carteira zerada com os dias até suspender os clientes, saldo baixo, limite de clientes cheio ou quase, faturas
   vencidas e revendas suspensas).
 - **Exportar planilha da Revenda:** revendedores com todos os números e uma aba com os seus ganhos com cada um, mês a mês.
+
+## [12.169.0] - 2026-12-27
+
+### Adicionado
+- **Equipe da plataforma:** o super admin cadastra as pessoas da Empresa Master (atendentes, supervisores, gerentes)
+  em Usuários, como em qualquer empresa, e em Configurações da empresa › Usuários › **Equipe da plataforma** (vale sempre
+  para a Empresa Master, qualquer que seja a empresa aberta no topo) marca o
+  que cada uma também pode fazer na plataforma: **Empresas e usuários** (criar e editar empresas, plano, validade,
+  limites e os usuários delas), **Revenda** (parceiras, clientes e ganhos), **Suporte às empresas** (atender e ver as
+  conversas, canais, CRM, produtos e ordens de serviço de todas as empresas e entrar como um usuário delas, sem aviso de
+  que alguém assumiu), **Cobrança da plataforma** (receita, faturas, comprovantes e baixa de pagamentos) e **Aparência
+  e site** (editor do site e temas). Cada pessoa vê no menu só as telas liberadas.
+- O dono continua sendo o super admin: só ele libera ou tira essas áreas, cria outro super admin e mexe na conta dele.
+  Servidor, backup, atualização, domínios, configurações do sistema e gateways de pagamento ficam só com ele. A equipe
+  do suporte não entra na conta de quem é da Empresa Master, e ninguém da equipe apaga empresas.
 
 ## [12.168.0] - 2026-12-27
 

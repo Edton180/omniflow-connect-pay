@@ -57,7 +57,7 @@ class PartnerClientsFunction extends ServerFunction
         }
 
         $action = (string) $request->input('action', 'list');
-        if ($partner->partner_suspended_at && ! $viewer->isSuperAdmin && ! in_array($action, self::READ_ONLY, true)) {
+        if ($partner->partner_suspended_at && ! $viewer->canPlatform('revenda') && ! in_array($action, self::READ_ONLY, true)) {
             $this->fail('A sua revenda está suspensa pelo administrador do sistema. Você pode consultar clientes, faturas e a carteira, mas não pode fazer alterações.', 403);
         }
 

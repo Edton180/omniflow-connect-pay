@@ -213,7 +213,7 @@ const App = () => (
             <Route path="/emergency-reset" element={<EmergencyReset />} />
             <Route path="/payment-required" element={<PaymentRequired />} />
             <Route path="/manual-payment-proof" element={<AuthGuard requireAuth><ManualPaymentProof /></AuthGuard>} />
-            <Route path="/admin/payment-proofs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ManualPaymentProofs /></AuthGuard>} />
+            <Route path="/admin/payment-proofs" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="financeiro"><ManualPaymentProofs /></AuthGuard>} />
             <Route path="/dashboard" element={<AuthGuard requireAuth><Dashboard /></AuthGuard>} />
             {/* Atendimentos: chat + quadro de tickets (lista e kanban) numa só tela */}
             <Route path="/view-tickets" element={<AuthGuard requireAuth><TicketsImproved /></AuthGuard>} />
@@ -235,15 +235,15 @@ const App = () => (
             <Route path="/financial-reports" element={<Navigate to="/admin/revenue?aba=relatorios" replace />} />
             <Route path="/webhook-config" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><WebhookConfig /></AuthGuard>} />
             <Route path="/branding" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Branding /></AuthGuard>} />
-            <Route path="/landing-page-editor" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><LandingPageEditor /></AuthGuard>} />
-            <Route path="/admin/tenants" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><TenantManagement /></AuthGuard>} />
-            <Route path="/admin/users" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><Users /></AuthGuard>} />
+            <Route path="/landing-page-editor" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="site"><LandingPageEditor /></AuthGuard>} />
+            <Route path="/admin/tenants" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="empresas"><TenantManagement /></AuthGuard>} />
+            <Route path="/admin/users" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="empresas"><Users /></AuthGuard>} />
             <Route path="/admin/settings" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><Settings /></AuthGuard>} />
-            <Route path="/admin/revenue" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><Revenue /></AuthGuard>} />
-            <Route path="/admin/all-tickets" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminTickets /></AuthGuard>} />
-            <Route path="/admin/all-channels" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminChannels /></AuthGuard>} />
-            <Route path="/admin/all-crm" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminCRM /></AuthGuard>} />
-            <Route path="/admin/invoices" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminInvoices /></AuthGuard>} />
+            <Route path="/admin/revenue" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="financeiro"><Revenue /></AuthGuard>} />
+            <Route path="/admin/all-tickets" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="suporte"><SuperAdminTickets /></AuthGuard>} />
+            <Route path="/admin/all-channels" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="suporte"><SuperAdminChannels /></AuthGuard>} />
+            <Route path="/admin/all-crm" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="suporte"><SuperAdminCRM /></AuthGuard>} />
+            <Route path="/admin/invoices" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="financeiro"><SuperAdminInvoices /></AuthGuard>} />
             <Route path="/admin/backup" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminBackup /></AuthGuard>} />
             <Route path="/admin/atualizacao" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SystemUpdate /></AuthGuard>} />
             <Route path="/admin/evolution-go" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminEvolutionGo /></AuthGuard>} />
@@ -272,12 +272,12 @@ const App = () => (
             <Route path="/agent-reports" element={<Navigate to="/advanced-analytics?aba=agentes" replace />} />
             <Route path="/audit-logs" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><AuditLogs /></AuthGuard>} />
             <Route path="/privacidade" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><Privacy /></AuthGuard>} />
-            <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><ThemeManagement /></AuthGuard>} />
+            <Route path="/admin/themes" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="site"><ThemeManagement /></AuthGuard>} />
             <Route path="/advanced-analytics" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AdvancedAnalytics /></AuthGuard>} />
             <Route path="/ai-agents" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiAgents /></AuthGuard>} />
             <Route path="/ai-setup" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><AiSetupAssistant /></AuthGuard>} />
-            <Route path="/admin/revenda" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminResellers /></AuthGuard>} />
-            <Route path="/admin/revenda/:id" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminResellerDetail /></AuthGuard>} />
+            <Route path="/admin/revenda" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="revenda"><SuperAdminResellers /></AuthGuard>} />
+            <Route path="/admin/revenda/:id" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="revenda"><SuperAdminResellerDetail /></AuthGuard>} />
             <Route path="/partner/clients" element={<AuthGuard requireAuth requiredRoles={['tenant_admin']}><PartnerClients /></AuthGuard>} />
             <Route path="/chatbot-settings" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><ChatbotSettings /></AuthGuard>} />
             <Route path="/export-reports" element={<Navigate to="/advanced-analytics?aba=exportar" replace />} />
@@ -327,8 +327,8 @@ const App = () => (
             <Route path="/calendar" element={<AuthGuard requireAuth><AppointmentsCalendar /></AuthGuard>} />
             <Route path="/products" element={<AuthGuard requireAuth><ProductCatalog /></AuthGuard>} />
             <Route path="/fiscal-reports" element={<AuthGuard requireAuth requiredRoles={['super_admin', 'tenant_admin']}><FiscalReports /></AuthGuard>} />
-            <Route path="/admin/all-service-orders" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminServiceOrders /></AuthGuard>} />
-            <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']}><SuperAdminProducts /></AuthGuard>} />
+            <Route path="/admin/all-service-orders" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="suporte"><SuperAdminServiceOrders /></AuthGuard>} />
+            <Route path="/admin/all-products" element={<AuthGuard requireAuth requiredRoles={['super_admin']} platformArea="suporte"><SuperAdminProducts /></AuthGuard>} />
             <Route path="/financeiro" element={<AuthGuard requireAuth><Finance /></AuthGuard>} />
             <Route path="/accounts-receivable" element={<Navigate to="/financeiro?aba=receber" replace />} />
             <Route path="/support" element={<AuthGuard requireAuth><SupportHub /></AuthGuard>} />
