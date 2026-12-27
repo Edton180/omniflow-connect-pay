@@ -142,7 +142,7 @@ class DemoCompanies
         return DB::table('information_schema.columns as c')
             ->join('information_schema.tables as t', fn ($j) => $j->on('t.table_schema', '=', 'c.table_schema')->on('t.table_name', '=', 'c.table_name'))
             ->where('c.table_schema', $db)->where('c.column_name', $column)->where('t.table_type', 'BASE TABLE')
-            ->where('c.table_name', '!=', 'tenants')->pluck('c.table_name')->map(fn ($v) => (string) $v)->all();
+            ->where('c.table_name', '!=', 'tenants')->select('c.table_name as name')->pluck('name')->map(fn ($v) => (string) $v)->all();
     }
 
     /**
@@ -152,6 +152,7 @@ class DemoCompanies
      */
     private static function sweepOrphans(string $db): void
     {
+        // Apelidos em minúsculas: o MySQL 8 devolve as colunas do information_schema em maiúsculas
         $fks = DB::table('information_schema.key_column_usage as k')
             ->join('information_schema.referential_constraints as r', fn ($j) => $j->on('r.constraint_name', '=', 'k.constraint_name')->on('r.constraint_schema', '=', 'k.table_schema'))
             ->where('k.table_schema', $db)->whereNotNull('k.referenced_table_name')
