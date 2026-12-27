@@ -301,7 +301,7 @@ export const useAuth = () => {
   const activeRoles = useMemo(() => {
     const tenants = new Set(roles.map((r) => r.tenant_id).filter(Boolean));
     if (tenants.size < 2 || !profile?.tenant_id) return roles;
-    return roles.filter((r) => !r.tenant_id || r.tenant_id === profile.tenant_id);
+    return roles.filter((r) => r.role === 'super_admin' || !r.tenant_id || r.tenant_id === profile.tenant_id);
   }, [roles, profile?.tenant_id]);
 
   const hasRole = useCallback((role: UserRole) => {

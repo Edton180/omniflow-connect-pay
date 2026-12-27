@@ -49,6 +49,16 @@ class Viewer
 
         $this->profileTenantId = DB::table('profiles')->where('id', $id)->value('tenant_id');
 
+        // Quem trabalha em mais de uma empresa: valem só os papéis da empresa ativa (a do perfil),
+        // para não ler nem mexer nos dados das outras ao mesmo tempo
+        $own = array_unique(array_filter(array_column($this->roles, 'tenant_id')));
+        if (count($own) > 1 && in_array($this->profileTenantId, $own, true)) {
+            $this->roles = array_values(array_filter(
+                $this->roles,
+                fn ($r) => $r['role'] === 'super_admin' || $r['tenant_id'] === null || $r['tenant_id'] === $this->profileTenantId,
+            ));
+        }
+
         foreach ($this->roles as $r) {
             if ($r['role'] === 'super_admin') {
                 $this->isSuperAdmin = true;

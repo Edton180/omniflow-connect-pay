@@ -2,6 +2,12 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.160.0] - 2026-12-27
+
+### Corrigido
+- **Pessoa em mais de uma empresa:** o acesso aos dados vale só para a empresa ativa (a escolhida em Trocar de empresa). Antes, quem trabalhava em duas empresas conseguia ler e mudar dados das duas ao mesmo tempo, e o papel de uma (ex.: administrador) valia na outra. O administrador do sistema continua vendo todas.
+- **Instalação da Evolution Go:** a versão oficial mais nova pede Go 1.26; a compilação passou a usar Go 1.26 e a baixar sozinha o Go que uma versão futura pedir.
+
 ## [12.159.0] - 2026-12-27
 
 - **Site com todas as funções do sistema:** nova seção **Tudo o que o sistema faz** com 16 módulos (atendimento
