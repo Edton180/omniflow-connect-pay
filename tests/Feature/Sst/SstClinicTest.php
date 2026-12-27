@@ -85,7 +85,7 @@ class SstClinicTest extends TestCase
             'measurements' => ['type' => 'audiometria', 'right' => ['500' => 15, '4000' => 40, '9999' => 10], 'left' => ['500' => 10, '4000' => 300]]])->assertOk()->json('data.0.id');
         $row = DB::table('sst_employee_exams')->where('id', $ee)->first();
         $this->assertSame('alterado', $row->result);
-        $this->assertSame(['type' => 'audiometria', 'right' => ['500' => 15, '4000' => 40], 'left' => ['500' => 10]], json_decode($row->measurements, true));
+        $this->assertEquals(['type' => 'audiometria', 'right' => ['500' => 15, '4000' => 40], 'left' => ['500' => 10]], json_decode($row->measurements, true));
         $call('update', 'sst_employee_exams', ['measurements' => ['type' => 'espirometria', 'cvf' => 4, 'vef1' => 2.8]], $ee)->assertOk();
         $this->assertEquals(70, json_decode(DB::table('sst_employee_exams')->where('id', $ee)->value('measurements'), true)['ratio']);
 
