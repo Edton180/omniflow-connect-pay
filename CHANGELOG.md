@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.159.0] - 2026-12-27
+## [12.160.0] - 2026-12-27
 
 ### Adicionado
 - **Empresas de demonstração na instalação:** a instalação nova já vem com empresas fictícias completas para
@@ -17,6 +17,20 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Só instalação nova ganha a demonstração (uma única vez): quem atualiza um sistema já em uso não recebe empresas
   fictícias e pode ligar em Configurações. `OMNIFLOW_DEMO_COMPANIES=0` instala sem elas. Migração `000149`
   (`tenants.is_demo`).
+
+## [12.158.0] - 2026-12-27
+
+### Adicionado
+- **Limites de cada empresa:** em Empresas › Editar, o quadro **Limites desta empresa** define usuários, atendimentos
+  por mês e canais só para ela (vazio = ilimitado). Escolher um plano preenche os limites dele; o limite da empresa
+  vale antes do limite do plano. Migração `000151` (coluna `max_connections`).
+- **Ganhos da revenda:** a tela Revenda mostra quanto o dono do sistema ganhou com cada parceira no mês e no total,
+  somando a taxa debitada da carteira e a parte da plataforma na divisão automática do pagamento.
+
+### Corrigido
+- Salvar uma empresa sem limite trocava o vazio por 5 usuários e 100 atendimentos.
+- Renovar a assinatura no mesmo plano apagava os limites individuais da empresa; agora só um plano novo troca os
+  limites.
 
 ## [12.157.0] - 2026-12-27
 
