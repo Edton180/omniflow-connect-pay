@@ -239,6 +239,21 @@ module.exports = [
         ],
     },
     {
+        video: 'seguranca-do-trabalho/credenciados',
+        login: 'admin',
+        inicio: '/sst/credenciados',
+        passos: [
+            { legenda: 'Credenciados guarda as clínicas e os laboratórios parceiros que fazem exames para você, com a tabela de preço de cada um.', foto: true,
+                acao: (h) => h.mostrar('aside a[href="/sst/credenciados"]') },
+            { legenda: 'Em Novo credenciado, informe o nome, o CNPJ e o contato. Na tabela de preço, diga quanto ele cobra por exame.', foto: true,
+                acao: async (h) => { await h.clicar('main button:has-text("Novo credenciado")'); await h.digitar('#pv-name', 'Clínica Imagem Norte'); await h.digitar('#pv-city', 'Campinas'); await h.digitar('#pv-uf', 'SP'); await h.digitar(dialogo(h).locator('input[aria-label^="Preço de Hemograma"]'), '20'); } },
+            { legenda: 'Clique em Salvar. Na sala de atendimento, cada exame do dia tem o campo Feito por, e o custo sai da tabela do credenciado.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500) },
+            { legenda: 'Na aba Repasses ficam os exames do mês de cada credenciado. Lançar repasse cria a conta em Financeiro, A pagar.', foto: true,
+                acao: (h) => h.clicar('main [role="tab"]:has-text("Repasses")', 1800) },
+        ],
+    },
+    {
         video: 'seguranca-do-trabalho/vacinacao',
         login: 'admin',
         inicio: '/sst/vacinas',

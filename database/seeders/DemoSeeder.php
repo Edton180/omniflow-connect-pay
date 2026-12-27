@@ -899,6 +899,7 @@ TXT]);
         $this->sstAiDemo($tenant, $m);
         $this->sstClinicDemo($tenant, $m);
         $this->sstVaccineDemo($tenant, $m);
+        $this->sstProviderDemo($tenant, $m);
         $this->sstBillingDemo($tenant, $m);
         $this->sstIntegrationDemo($tenant, $m);
     }
@@ -1058,6 +1059,37 @@ TXT]);
                 $dose($emp, $dt, 3, 900 + $i * 30, 2700 - $i * 30);
             }
         }
+    }
+
+    /** Credenciados: laboratório e clínica de imagem com tabela de preço, exames feitos por eles e um repasse do mês passado. */
+    private function sstProviderDemo(string $tenant, string $company): void
+    {
+        $exam = fn (string $name) => DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', $name.'%')->value('id');
+        $lab = $this->row('sst_providers', ['tenant_id' => $tenant, 'name' => 'Laboratório Vida Diagnósticos', 'document' => '11444777000161', 'city' => 'São Paulo', 'state' => 'SP', 'phone' => '1133224455', 'email' => 'atendimento@vidadiagnosticos.exemplo', 'is_active' => true]);
+        $audio = $this->row('sst_providers', ['tenant_id' => $tenant, 'name' => 'Centro Auditivo Escuta', 'document' => '45723174000110', 'city' => 'Guarulhos', 'state' => 'SP', 'phone' => '1124567788', 'is_active' => true]);
+        $prices = [[$lab, 'Hemograma', 18.0], [$lab, 'Espirometria', 45.0], [$audio, 'Audiometria', 32.0], [$audio, 'Acuidade', 15.0]];
+        foreach ($prices as [$p, $name, $price]) {
+            if ($id = $exam($name)) {
+                $this->row('sst_provider_prices', ['tenant_id' => $tenant, 'provider_id' => $p, 'exam_id' => $id, 'price' => $price]);
+            }
+        }
+        // As audiometrias da metalúrgica foram feitas pelo centro auditivo; as do mês passado já repassadas
+        $rows = DB::table('sst_employee_exams')->where('company_id', $company)->where('exam_id', $exam('Audiometria'))->get(['id', 'performed_at']);
+        $last = $this->now->copy()->subMonthNoOverflow()->format('Y-m');
+        foreach ($rows as $r) {
+            DB::table('sst_employee_exams')->where('id', $r->id)->update(['provider_id' => $audio, 'provider_cost' => 32.0]);
+        }
+        // Repasse lançado do mês passado, com exames do mês passado
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->limit(3)->pluck('id')->all();
+        $payable = Schema::newId();
+        $payout = Schema::newId();
+        foreach ($emps as $i => $e) {
+            $this->row('sst_employee_exams', ['tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $e, 'exam_id' => $exam('Hemograma'), 'performed_at' => $this->now->copy()->subMonthNoOverflow()->startOfMonth()->addDays(5 + $i)->toDateString(),
+                'result' => 'normal', 'provider_id' => $lab, 'provider_cost' => 18.0, 'payout_id' => $payout]);
+        }
+        DB::table('accounts_payable')->insert(['id' => $payable, 'tenant_id' => $tenant, 'description' => 'Repasse de exames '.$this->now->copy()->subMonthNoOverflow()->format('m/Y').' · Laboratório Vida Diagnósticos', 'supplier_name' => 'Laboratório Vida Diagnósticos',
+            'amount' => 18.0 * count($emps), 'due_date' => $this->now->copy()->startOfMonth()->addDays(9)->toDateString(), 'status' => 'pending', 'installment_number' => 1, 'total_installments' => 1, 'created_at' => $this->now, 'updated_at' => $this->now]);
+        $this->row('sst_provider_payouts', ['id' => $payout, 'tenant_id' => $tenant, 'provider_id' => $lab, 'period' => $last, 'exams' => count($emps), 'total' => 18.0 * count($emps), 'due_date' => $this->now->copy()->startOfMonth()->addDays(9)->toDateString(), 'payable_id' => $payable]);
     }
 
     /** Fase 9: pedidos e conversas dos portais, um documento no GED e uma entrega de EPI esperando a assinatura remota. */

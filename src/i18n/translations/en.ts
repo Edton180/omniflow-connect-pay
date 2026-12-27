@@ -371,6 +371,7 @@ export const en = {
     sstCompanies: 'Client companies',
     sstEmployees: 'Employees',
     sstProfessionals: 'Professionals',
+    sstProviders: 'Partner clinics',
     sstRiskMatrix: 'Risk matrix',
     sstExams: 'Exams',
     sstVaccines: 'Vaccination',

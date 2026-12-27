@@ -240,6 +240,7 @@ export const ptPT = {
     sstCompanies: 'Empresas atendidas',
     sstEmployees: 'Funcionários',
     sstProfessionals: 'Profissionais',
+    sstProviders: 'Credenciados',
     sstRiskMatrix: 'Matriz de risco',
     sstExams: 'Exames',
     sstVaccines: 'Vacinação',

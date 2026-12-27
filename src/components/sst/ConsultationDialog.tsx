@@ -29,8 +29,9 @@ import {
 } from "@/lib/sst-clinic";
 
 type Emp = { id: string; name: string; cpf: string; birth_date: string | null; role_id: string | null; ghe_id: string | null; sector_id: string | null; company_id: string };
-type Done = { id: string; exam_id: string; result: "normal" | "alterado" | null; measurements: Measurements | null; notes: string | null };
-type Row = { exam: SstExam; done: Done | null; result: "normal" | "alterado" | ""; m: Measurements | null; notes: string };
+type Done = { id: string; exam_id: string; result: "normal" | "alterado" | null; measurements: Measurements | null; notes: string | null; provider_id: string | null };
+type Row = { exam: SstExam; done: Done | null; result: "normal" | "alterado" | ""; m: Measurements | null; notes: string; provider: string };
+const OWN = "__own";
 
 export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: string; c: Consultation; onClose: () => void; onSaved: () => void }) {
   const [emp, setEmp] = useState<Emp | null>(null);
@@ -38,6 +39,7 @@ export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: st
   const [forms, setForms] = useState<ClinicalForm[]>([]);
   const [doctors, setDoctors] = useState<{ id: string; name: string }[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
+  const [providers, setProviders] = useState<{ id: string; name: string }[]>([]);
   const [formId, setFormId] = useState(c.form_id ?? "");
   const [answers, setAnswers] = useState<Record<string, string | number | boolean | null>>(c.answers ?? {});
   const [vitals, setVitals] = useState<Vitals>(c.vitals ?? {});
@@ -53,7 +55,7 @@ export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: st
       db.from("sst_professionals").select("id, name, kind, user_id").eq("tenant_id", tenant).eq("kind", "medico").order("name"),
       db.from("sst_exam_rules").select("*").eq("company_id", c.company_id),
       db.from("sst_exams").select("*").eq("tenant_id", tenant).eq("is_active", true).order("name"),
-      db.from("sst_employee_exams").select("id, exam_id, result, measurements, notes").eq("employee_id", c.employee_id).eq("performed_at", c.day),
+      db.from("sst_employee_exams").select("id, exam_id, result, measurements, notes, provider_id").eq("employee_id", c.employee_id).eq("performed_at", c.day),
     ]);
     const employee = e.data as Emp | null;
     setEmp(employee);
@@ -79,11 +81,12 @@ export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: st
         const dd = doneList.find((y) => y.exam_id === exam.id) ?? null;
         const t = kindOfExam(exam.name);
         const m = dd?.measurements ?? (t === "audiometria" ? { type: t, right: {}, left: {} } : t ? { type: t } as Measurements : null);
-        return { exam, done: dd, result: dd?.result ?? "", m, notes: dd?.notes ?? "" };
+        return { exam, done: dd, result: dd?.result ?? "", m, notes: dd?.notes ?? "", provider: dd?.provider_id ?? OWN };
       }));
     }
   }, [c, tenant, user?.id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { db.from("sst_providers").select("id, name").eq("tenant_id", tenant).eq("is_active", true).order("name").then(({ data }) => setProviders((data as { id: string; name: string }[]) ?? [])); }, [tenant]);
 
   const form = forms.find((f) => f.id === formId);
   const bmi = useMemo(() => (vitals.weight && vitals.height ? Math.round((vitals.weight / vitals.height ** 2) * 10) / 10 : undefined), [vitals.weight, vitals.height]);
@@ -95,7 +98,7 @@ export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: st
       for (const r of rows) {
         const hasData = r.result || (r.m && Object.keys(r.m).length > 1 && (r.m.type !== "audiometria" || Object.keys(r.m.right).length + Object.keys(r.m.left).length > 0));
         if (!hasData && !r.done) continue;
-        const values = { result: r.result || null, measurements: r.m, notes: r.notes || null };
+        const values = { result: r.result || null, measurements: r.m, notes: r.notes || null, provider_id: r.provider === OWN ? null : r.provider };
         const { error } = r.done
           ? await db.from("sst_employee_exams").update(values).eq("id", r.done.id)
           : await db.from("sst_employee_exams").insert({ ...values, tenant_id: tenant, company_id: c.company_id, employee_id: c.employee_id, exam_id: r.exam.id, performed_at: c.day });
@@ -174,6 +177,9 @@ export function ConsultationDialog({ tenant, c, onClose, onSaved }: { tenant: st
                 <div key={r.exam.id} className="rounded-lg border p-3 space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="font-medium flex-1">{r.exam.name}{r.done && <Badge variant="outline" className="ml-2">lançado</Badge>}</div>
+                    {providers.length > 0 && <Select value={r.provider} onValueChange={(v) => setRow(i, { provider: v })}>
+                      <SelectTrigger className="w-48" aria-label={`Feito por (${r.exam.name})`}><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value={OWN}>Feito na clínica</SelectItem>{providers.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>}
                     <Select value={r.result} onValueChange={(v) => setRow(i, { result: v as Row["result"] })} disabled={r.m?.type === "audiometria" && Object.keys((r.m as Audiometry).right).length + Object.keys((r.m as Audiometry).left).length > 0}>
                       <SelectTrigger className="w-40" aria-label={`Resultado de ${r.exam.name}`}><SelectValue placeholder="Resultado" /></SelectTrigger>
                       <SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="alterado">Alterado</SelectItem></SelectContent></Select>

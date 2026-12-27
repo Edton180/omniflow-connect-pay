@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 class SstClinic
 {
-    public const TABLES = ['sst_clinical_forms', 'sst_consultations', 'sst_employee_exams', 'sst_vaccines', 'sst_employee_vaccines'];
+    public const TABLES = ['sst_clinical_forms', 'sst_consultations', 'sst_employee_exams', 'sst_vaccines', 'sst_employee_vaccines', 'sst_providers', 'sst_provider_prices'];
 
     public const FIELD_TYPES = ['section', 'text', 'textarea', 'yesno', 'number', 'select'];
 
@@ -48,6 +48,35 @@ class SstClinic
         }
         if ($table === 'sst_employee_vaccines') {
             return self::dose($changes, $merged);
+        }
+        if ($table === 'sst_providers') {
+            if (trim((string) ($merged['name'] ?? '')) === '') {
+                throw new DataException('Dê um nome ao credenciado.', 422, 'missing_fields');
+            }
+
+            return $changes;
+        }
+        if ($table === 'sst_provider_prices') {
+            if (! is_numeric($merged['price'] ?? null) || $merged['price'] < 0 || $merged['price'] > 99999999) {
+                throw new DataException('Informe um preço válido.', 422, 'invalid_value');
+            }
+
+            return $changes;
+        }
+
+        // Exame feito por credenciado: o custo sai da tabela de preço; exame já repassado não muda mais
+        unset($changes['payout_id']);
+        if ($old && ($old['payout_id'] ?? null) && (array_key_exists('provider_id', $changes) || array_key_exists('provider_cost', $changes))
+            && (($changes['provider_id'] ?? $old['provider_id']) !== $old['provider_id'] || (float) ($changes['provider_cost'] ?? $old['provider_cost']) !== (float) $old['provider_cost'])) {
+            throw new DataException('Este exame já entrou num repasse ao credenciado: o credenciado e o custo não mudam mais.', 409, 'in_payout');
+        }
+        $same = $old && ($merged['provider_id'] ?? null) === ($old['provider_id'] ?? null) && ($merged['exam_id'] ?? null) === ($old['exam_id'] ?? null);
+        if (! $same && ! ($old['payout_id'] ?? null) && (array_key_exists('provider_id', $changes) || array_key_exists('exam_id', $changes))) {
+            if (! ($merged['provider_id'] ?? null)) {
+                $changes['provider_cost'] = null;
+            } elseif (! array_key_exists('provider_cost', $changes) || $changes['provider_cost'] === null || $changes['provider_cost'] === '') {
+                $changes['provider_cost'] = DB::table('sst_provider_prices')->where('provider_id', $merged['provider_id'])->where('exam_id', $merged['exam_id'] ?? null)->value('price');
+            }
         }
 
         if (array_key_exists('measurements', $changes)) {
