@@ -898,6 +898,7 @@ TXT]);
         $this->sstPortalDemo($tenant, $m);
         $this->sstAiDemo($tenant, $m);
         $this->sstClinicDemo($tenant, $m);
+        $this->sstVaccineDemo($tenant, $m);
         $this->sstBillingDemo($tenant, $m);
         $this->sstIntegrationDemo($tenant, $m);
     }
@@ -1022,6 +1023,40 @@ TXT]);
         foreach ($rows as $n => $r) {
             $m = $n === 0 ? $curve([10, 10, 15, 10, 15, 20, 15, 10], [10, 15, 10, 10, 15, 15, 20, 15]) : $curve([15, 10, 15, 20, 30, 40, 30, 20], [10, 15, 15, 20, 25, 35, 30, 20]);
             DB::table('sst_employee_exams')->where('id', $r->id)->update(['measurements' => json_encode($m), 'result' => \App\Services\Sst\SstClinic::audiometryResult($m)]);
+        }
+    }
+
+    /** Vacinação: catálogo comum e carteiras com doses em dia, uma atrasada e um reforço vencendo. */
+    private function sstVaccineDemo(string $tenant, string $company): void
+    {
+        $v = fn (string $name, int $doses, array $iv, ?int $booster) => $this->row('sst_vaccines', ['tenant_id' => $tenant, 'name' => $name, 'doses' => $doses, 'intervals' => json_encode($iv), 'booster_months' => $booster, 'is_active' => true]);
+        $hepb = $v('Hepatite B', 3, [30, 150], null);
+        $dt = $v('Difteria e tétano (dT)', 3, [60, 60], 120);
+        $flu = $v('Influenza (gripe)', 1, [], 12);
+        $v('Febre amarela', 1, [], null);
+        $v('Tríplice viral (sarampo, caxumba e rubéola)', 2, [30], null);
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->get(['id'])->pluck('id')->all();
+        $author = $this->author($tenant);
+        $dose = function (string $emp, string $vac, int $n, int $daysAgo, ?int $nextIn) use ($tenant, $company, $author) {
+            $this->row('sst_employee_vaccines', ['tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $emp, 'vaccine_id' => $vac, 'dose' => $n, 'applied_on' => $this->now->copy()->subDays($daysAgo)->toDateString(),
+                'lot' => 'L'.(2600 + $daysAgo), 'place' => 'Clínica, unidade Centro', 'next_due' => $nextIn === null ? null : $this->now->copy()->addDays($nextIn)->toDateString(), 'created_by' => $author]);
+        };
+        foreach ($emps as $i => $emp) {
+            // Hepatite B: os três primeiros completos, o quarto com a 2ª dose atrasada, o quinto vencendo em 10 dias
+            if ($i < 3) {
+                $dose($emp, $hepb, 1, 400, -370);
+                $dose($emp, $hepb, 2, 370, -220);
+                $dose($emp, $hepb, 3, 220, null);
+            } elseif ($i === 3) {
+                $dose($emp, $hepb, 1, 45, -15);
+            } elseif ($i === 4) {
+                $dose($emp, $hepb, 1, 20, 10);
+            }
+            // Gripe: todo mundo tomou na campanha; dois com o reforço anual vencendo
+            $dose($emp, $flu, 1, $i < 2 ? 350 : 200, $i < 2 ? 15 : 165);
+            if ($i < 4) {
+                $dose($emp, $dt, 3, 900 + $i * 30, 2700 - $i * 30);
+            }
         }
     }
 

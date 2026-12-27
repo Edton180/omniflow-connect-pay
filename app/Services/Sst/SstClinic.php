@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 class SstClinic
 {
-    public const TABLES = ['sst_clinical_forms', 'sst_consultations', 'sst_employee_exams'];
+    public const TABLES = ['sst_clinical_forms', 'sst_consultations', 'sst_employee_exams', 'sst_vaccines', 'sst_employee_vaccines'];
 
     public const FIELD_TYPES = ['section', 'text', 'textarea', 'yesno', 'number', 'select'];
 
@@ -42,6 +42,12 @@ class SstClinic
 
         if ($table === 'sst_consultations') {
             return self::consultation($changes, $old, $merged);
+        }
+        if ($table === 'sst_vaccines') {
+            return self::vaccine($changes, $merged);
+        }
+        if ($table === 'sst_employee_vaccines') {
+            return self::dose($changes, $merged);
         }
 
         if (array_key_exists('measurements', $changes)) {
@@ -194,6 +200,54 @@ class SstClinic
         }
 
         return max($all) > 25 ? 'alterado' : 'normal';
+    }
+
+    /** Vacina do catálogo: de 1 a 10 doses, um intervalo (em dias) entre cada dose e reforço opcional. */
+    private static function vaccine(array $changes, array $merged): array
+    {
+        if (trim((string) ($merged['name'] ?? '')) === '') {
+            throw new DataException('Dê um nome à vacina.', 422, 'missing_fields');
+        }
+        $doses = (int) ($merged['doses'] ?? 1);
+        if ($doses < 1 || $doses > 10) {
+            throw new DataException('A vacina tem de 1 a 10 doses.', 422, 'invalid_value');
+        }
+        if (array_key_exists('intervals', $changes) || array_key_exists('doses', $changes)) {
+            $iv = array_values(array_map('intval', (array) (self::json($merged['intervals'] ?? null) ?? [])));
+            $iv = array_map(fn ($d) => max(1, min(3650, $d)), array_slice(array_pad($iv, $doses - 1, 30), 0, $doses - 1));
+            $changes['intervals'] = self::enc($iv);
+        }
+        if (array_key_exists('booster_months', $changes) && $changes['booster_months'] !== null && $changes['booster_months'] !== '') {
+            $changes['booster_months'] = max(1, min(240, (int) $changes['booster_months']));
+        }
+
+        return $changes;
+    }
+
+    /** Dose aplicada: a próxima dose (ou o reforço) sai do catálogo da vacina. */
+    private static function dose(array $changes, array $merged): array
+    {
+        $vaccine = DB::table('sst_vaccines')->where('id', $merged['vaccine_id'] ?? null)->first();
+        $applied = $merged['applied_on'] ?? null;
+        if (! $vaccine || ! $applied) {
+            throw new DataException('Informe a vacina e a data da aplicação.', 422, 'missing_fields');
+        }
+        $applied = \Illuminate\Support\Carbon::parse($applied)->startOfDay();
+        if ($applied->isAfter(now()->endOfDay())) {
+            throw new DataException('A data da aplicação não pode estar no futuro.', 422, 'invalid_value');
+        }
+        $dose = (int) ($merged['dose'] ?? 1);
+        if ($dose < 1 || $dose > (int) $vaccine->doses + 5) {
+            throw new DataException("Esta vacina tem {$vaccine->doses} dose(s), mais os reforços.", 422, 'invalid_value');
+        }
+        $iv = (array) (json_decode((string) $vaccine->intervals, true) ?? []);
+        $next = $dose < (int) $vaccine->doses ? $applied->copy()->addDays((int) ($iv[$dose - 1] ?? 30))
+            : ($vaccine->booster_months ? $applied->copy()->addMonthsNoOverflow((int) $vaccine->booster_months) : null);
+        $changes['dose'] = $dose;
+        $changes['applied_on'] = $applied->toDateString();
+        $changes['next_due'] = $next?->toDateString();
+
+        return $changes;
     }
 
     private static function enc(array $v): string

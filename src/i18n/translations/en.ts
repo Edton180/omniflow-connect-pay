@@ -373,6 +373,7 @@ export const en = {
     sstProfessionals: 'Professionals',
     sstRiskMatrix: 'Risk matrix',
     sstExams: 'Exams',
+    sstVaccines: 'Vaccination',
     sstExamSchedules: 'Exam schedule',
     sstClinic: 'Exam room',
     sstLeaves: 'Leaves and accidents',

@@ -56,6 +56,7 @@ class SstRules
         'checklist_id' => ['sst_checklists', false],
         'schedule_id' => ['sst_exam_schedules', true],
         'form_id' => ['sst_clinical_forms', false],
+        'vaccine_id' => ['sst_vaccines', false],
     ];
 
     /** Assuntos da NR-12 usados nas não conformidades das máquinas. */
@@ -329,9 +330,11 @@ class SstRules
             'sst_machines' => [['sst_machine_findings', 'machine_id']],
             'sst_actions' => [['sst_machine_findings', 'action_id']],
             'sst_exams' => [['sst_exam_rules', 'exam_id'], ['sst_employee_exams', 'exam_id']],
-            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id'], ['sst_accidents', 'employee_id'], ['sst_leaves', 'employee_id'], ['sst_ppe_deliveries', 'employee_id'], ['sst_training_participants', 'employee_id'], ['sst_cipa_candidates', 'employee_id'], ['sst_cipa_members', 'employee_id'], ['sst_brigade_members', 'employee_id'], ['sst_work_order_signs', 'employee_id'], ['sst_esocial_events', 'employee_id']],
+            'sst_employees' => [['sst_asos', 'employee_id'], ['sst_employee_exams', 'employee_id'], ['sst_exam_schedules', 'employee_id'], ['sst_accidents', 'employee_id'], ['sst_leaves', 'employee_id'], ['sst_ppe_deliveries', 'employee_id'], ['sst_training_participants', 'employee_id'], ['sst_cipa_candidates', 'employee_id'], ['sst_cipa_members', 'employee_id'], ['sst_brigade_members', 'employee_id'], ['sst_work_order_signs', 'employee_id'], ['sst_esocial_events', 'employee_id'], ['sst_consultations', 'employee_id'], ['sst_employee_vaccines', 'employee_id']],
             'sst_ppe' => [['sst_ppe_deliveries', 'ppe_id']],
             'sst_courses' => [['sst_trainings', 'course_id']],
+            'sst_vaccines' => [['sst_employee_vaccines', 'vaccine_id']],
+            'sst_clinical_forms' => [['sst_consultations', 'form_id']],
             default => [],
         };
         foreach ($uses as [$t, $col]) {

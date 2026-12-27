@@ -388,6 +388,7 @@ export const ptBR = {
     sstProfessionals: 'Profissionais',
     sstRiskMatrix: 'Matriz de risco',
     sstExams: 'Exames',
+    sstVaccines: 'Vacinação',
     sstExamSchedules: 'Agenda de exames',
     sstClinic: 'Sala de atendimento',
     sstLeaves: 'Afastamentos e acidentes',

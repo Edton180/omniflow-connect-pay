@@ -122,3 +122,27 @@ export function printGuide(w: Window, g: {
   </body></html>`);
   w.document.close();
 }
+
+/** Vacinação. */
+export interface SstVaccine { id: string; tenant_id: string; name: string; doses: number; intervals: number[] | null; booster_months: number | null; is_active: boolean }
+export interface SstEmployeeVaccine { id: string; company_id: string; employee_id: string; vaccine_id: string; dose: number; applied_on: string; lot: string | null; place: string | null; next_due: string | null; notes: string | null }
+
+/** Vacinas comuns para trabalhadores (calendário do adulto e NR-32); a clínica ajusta no catálogo. */
+export const COMMON_VACCINES: Omit<SstVaccine, "id" | "tenant_id" | "is_active">[] = [
+  { name: "Hepatite B", doses: 3, intervals: [30, 150], booster_months: null },
+  { name: "Difteria e tétano (dT)", doses: 3, intervals: [60, 60], booster_months: 120 },
+  { name: "Tríplice viral (sarampo, caxumba e rubéola)", doses: 2, intervals: [30], booster_months: null },
+  { name: "Febre amarela", doses: 1, intervals: [], booster_months: null },
+  { name: "Influenza (gripe)", doses: 1, intervals: [], booster_months: 12 },
+  { name: "COVID-19", doses: 1, intervals: [], booster_months: 12 },
+  { name: "Hepatite A", doses: 2, intervals: [180], booster_months: null },
+];
+
+/** Texto curto do esquema: "3 doses (0, 30 e 180 dias) · reforço a cada 10 anos". */
+export function vaccineScheme(v: Pick<SstVaccine, "doses" | "intervals" | "booster_months">): string {
+  let acc = 0;
+  const days = [0, ...(v.intervals ?? []).map((d) => (acc += d))];
+  const doses = v.doses === 1 ? "dose única" : `${v.doses} doses (${days.slice(0, v.doses).join(", ").replace(/, (\d+)$/, " e $1")} dias)`;
+  const b = v.booster_months ? ` · reforço a cada ${v.booster_months % 12 === 0 ? `${v.booster_months / 12} ano${v.booster_months > 12 ? "s" : ""}` : `${v.booster_months} meses`}` : "";
+  return doses + b;
+}

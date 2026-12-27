@@ -89,8 +89,24 @@ class SstClinicTest extends TestCase
         $call('update', 'sst_employee_exams', ['measurements' => ['type' => 'espirometria', 'cvf' => 4, 'vef1' => 2.8]], $ee)->assertOk();
         $this->assertEquals(70, json_decode(DB::table('sst_employee_exams')->where('id', $ee)->value('measurements'), true)['ratio']);
 
+        // Vacinação: o intervalo entre doses e o reforço decidem a próxima data
+        $hepb = $call('insert', 'sst_vaccines', ['tenant_id' => $t, 'name' => 'Hepatite B', 'doses' => 3, 'intervals' => [30]])->assertOk()->json('data.0');
+        $this->assertSame([30, 30], is_string($hepb['intervals']) ? json_decode($hepb['intervals'], true) : $hepb['intervals']);
+        $dt = $call('insert', 'sst_vaccines', ['tenant_id' => $t, 'name' => 'dT', 'doses' => 1, 'booster_months' => 120])->json('data.0.id');
+        $call('insert', 'sst_vaccines', ['tenant_id' => $t, 'name' => 'X', 'doses' => 11])->assertStatus(422);
+        $v1 = $call('insert', 'sst_employee_vaccines', ['tenant_id' => $t, 'company_id' => $company, 'employee_id' => $emp, 'vaccine_id' => $hepb['id'], 'dose' => 1, 'applied_on' => '2026-01-10'])->assertOk()->json('data.0');
+        $this->assertSame('2026-02-09', substr($v1['next_due'], 0, 10));
+        $this->assertNotNull($v1['created_by']);
+        $v3 = $call('insert', 'sst_employee_vaccines', ['tenant_id' => $t, 'company_id' => $company, 'employee_id' => $emp, 'vaccine_id' => $hepb['id'], 'dose' => 3, 'applied_on' => '2026-03-10'])->json('data.0');
+        $this->assertNull($v3['next_due']);
+        $b = $call('insert', 'sst_employee_vaccines', ['tenant_id' => $t, 'company_id' => $company, 'employee_id' => $emp, 'vaccine_id' => $dt, 'applied_on' => '2026-01-10'])->json('data.0');
+        $this->assertSame('2036-01-10', substr($b['next_due'], 0, 10));
+        $call('insert', 'sst_employee_vaccines', ['tenant_id' => $t, 'company_id' => $company, 'employee_id' => $emp, 'vaccine_id' => $dt, 'applied_on' => now()->addDays(3)->toDateString()])->assertStatus(422);
+        $call('delete', 'sst_vaccines', [], $dt)->assertStatus(409);
+
         // Outra clínica não vê nem grava
         $this->assertSame([], $call('select', 'sst_consultations', [], null, $stranger)->json('data'));
+        $this->assertSame([], $call('select', 'sst_employee_vaccines', [], null, $stranger)->json('data'));
         $call('insert', 'sst_consultations', ['tenant_id' => $o, 'company_id' => $company, 'employee_id' => $emp, 'kind' => 'periodico'], null, $stranger)->assertStatus(422);
     }
 }

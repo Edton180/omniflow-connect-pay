@@ -3831,6 +3831,48 @@ return [
             ['name' => 'sst_consultations_employee_id_ref', 'column' => 'employee_id', 'table' => 'sst_employees', 'ref' => 'id'],
         ],
     ],
+    'sst_vaccines' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'name' => 'string',
+            'doses' => 'int',
+            'intervals' => 'json',
+            'booster_months' => 'int',
+            'is_active' => 'bool',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+        ],
+    ],
+    'sst_employee_vaccines' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'company_id' => 'uuid',
+            'employee_id' => 'uuid',
+            'vaccine_id' => 'uuid',
+            'dose' => 'int',
+            'applied_on' => 'date',
+            'lot' => 'string',
+            'place' => 'string',
+            'next_due' => 'date',
+            'notes' => 'string',
+            'created_by' => 'uuid',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ],
+        'uuid_pk' => true,
+        'fks' => [
+            ['name' => 'sst_employee_vaccines_company_id_ref', 'column' => 'company_id', 'table' => 'sst_companies', 'ref' => 'id'],
+            ['name' => 'sst_employee_vaccines_employee_id_ref', 'column' => 'employee_id', 'table' => 'sst_employees', 'ref' => 'id'],
+            ['name' => 'sst_employee_vaccines_vaccine_id_ref', 'column' => 'vaccine_id', 'table' => 'sst_vaccines', 'ref' => 'id'],
+        ],
+    ],
     'sst_exam_schedules' => [
         'pk' => 'id',
         'columns' => [

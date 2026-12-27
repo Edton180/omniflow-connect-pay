@@ -19,7 +19,7 @@ import { AudiogramChart, AudiogramSummary } from "@/components/sst/Audiogram";
 import { BookHeart, Loader2 } from "lucide-react";
 
 type ExamRow = { id: string; performed_at: string; result: "normal" | "alterado" | null; next_due: string | null; measurements: Measurements | null; notes: string | null; exam: { name: string } | null };
-type Item = { date: string; kind: "consulta" | "exame" | "aso" | "afastamento" | "acidente"; title: string; detail: string; tone?: string };
+type Item = { date: string; kind: "consulta" | "exame" | "aso" | "afastamento" | "acidente" | "vacina"; title: string; detail: string; tone?: string };
 
 const measureText = (m: Measurements | null) => {
   if (!m) return "";
@@ -43,7 +43,7 @@ export function EmployeeRecord({ tenant, employeeId, onClose }: { tenant: string
 
   useEffect(() => {
     (async () => {
-      const [e, c, x, a, l, ac, f] = await Promise.all([
+      const [e, c, x, a, l, ac, f, vc] = await Promise.all([
         db.from("sst_employees").select("name").eq("id", employeeId).maybeSingle(),
         db.from("sst_consultations").select("*").eq("employee_id", employeeId).order("day", { ascending: false }),
         db.from("sst_employee_exams").select("id, performed_at, result, next_due, measurements, notes, exam:sst_exams(name)").eq("employee_id", employeeId).order("performed_at", { ascending: false }),
@@ -51,6 +51,7 @@ export function EmployeeRecord({ tenant, employeeId, onClose }: { tenant: string
         db.from("sst_leaves").select("reason, cid, starts_on, ends_on, days").eq("employee_id", employeeId).order("starts_on", { ascending: false }),
         db.from("sst_accidents").select("occurred_at, kind, description, cid").eq("employee_id", employeeId).order("occurred_at", { ascending: false }),
         db.from("sst_clinical_forms").select("id, name, fields").eq("tenant_id", tenant),
+        db.from("sst_employee_vaccines").select("dose, applied_on, lot, next_due, vaccine:sst_vaccines(name, doses)").eq("employee_id", employeeId).order("applied_on", { ascending: false }),
       ]);
       setName((e.data as { name: string } | null)?.name ?? "");
       const forms = (f.data as ClinicalForm[]) ?? [];
@@ -71,13 +72,15 @@ export function EmployeeRecord({ tenant, employeeId, onClose }: { tenant: string
         detail: [v.cid ? `CID ${v.cid}` : "", v.days ? `${v.days} dia(s)` : "", v.ends_on ? `até ${fmtDate(v.ends_on)}` : "em aberto"].filter(Boolean).join(" · ") });
       for (const v of (ac.data as { occurred_at: string; kind: string; description: string | null; cid: string | null }[]) ?? []) out.push({ date: v.occurred_at.slice(0, 10), kind: "acidente", title: "Acidente de trabalho", tone: "bg-red-500/15 text-red-700 dark:text-red-300",
         detail: [v.description ?? "", v.cid ? `CID ${v.cid}` : ""].filter(Boolean).join(" · ") });
+      for (const v of (vc.data as { dose: number; applied_on: string; lot: string | null; next_due: string | null; vaccine: { name: string; doses: number } | null }[]) ?? []) out.push({ date: v.applied_on, kind: "vacina",
+        title: `${v.vaccine?.name ?? "Vacina"} · ${v.dose > (v.vaccine?.doses ?? 1) ? "reforço" : `${v.dose}ª dose`}`, detail: [v.lot ? `lote ${v.lot}` : "", v.next_due ? `próxima em ${fmtDate(v.next_due)}` : "esquema completo"].filter(Boolean).join(" · ") });
       out.sort((p, q) => q.date.localeCompare(p.date));
       setItems(out);
       setAudios(exams.filter((r) => r.measurements?.type === "audiometria").map((r) => ({ date: r.performed_at, m: r.measurements as Audiometry })));
     })();
   }, [tenant, employeeId]);
 
-  const label: Record<Item["kind"], string> = { consulta: "Atendimento", exame: "Exame", aso: "ASO", afastamento: "Afastamento", acidente: "Acidente" };
+  const label: Record<Item["kind"], string> = { consulta: "Atendimento", exame: "Exame", aso: "ASO", afastamento: "Afastamento", acidente: "Acidente", vacina: "Vacina" };
   const ref = audios[audios.length - 1];
   const last = audios[0];
   return (
