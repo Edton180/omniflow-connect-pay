@@ -97,14 +97,32 @@ module.exports = [
         passos: [
             { legenda: 'A pesquisa de satisfação é configurada na aba Avaliações.',
                 acao: (h) => aba(h, 'Avaliações') },
-            { legenda: 'Ligue o sistema de avaliação. Com Enviar automaticamente, o cliente recebe a pergunta quando o atendimento é resolvido.', foto: true,
+            { legenda: 'Ligue o sistema de avaliação. Com Enviar automaticamente, o cliente recebe a pergunta quando o atendimento é encerrado.', foto: true,
                 acao: (h) => h.mostrar(rotulo('Sistema de Avaliação Ativo')) },
-            { legenda: 'Escolha a escala: estrelas, notas ou só positivo e negativo.',
-                acao: (h) => h.mostrar(rotulo('Escala de Avaliação')) },
+            { legenda: 'Em Quando enviar, escolha "Somente se um atendente respondeu" para não pesquisar quem só falou com o chatbot ou a IA.',
+                acao: async (h) => { await h.clicar('main #send_rule', 700); await h.clicar('[role=option]:has-text("Somente se um atendente")', 900); } },
+            { legenda: 'Escolha o estilo da nota. A prévia mostra como a pergunta chega ao cliente. Aqui, Emojis com 5 níveis.',
+                acao: async (h) => { await h.clicar('main #csat_style', 900); await h.clicar('[role=option]:has-text("Emojis")', 1200); } },
+            { legenda: 'Também há Estrelas, Carinhas com 3 níveis e a Nota de 0 a 10 (NPS).', foto: true,
+                acao: (h) => h.mostrar('main :text("Prévia:")', 1500) },
+            { legenda: 'Ligue Pedir comentário depois da nota para o cliente escrever o motivo. O comentário aparece no relatório.',
+                acao: (h) => h.mostrar(rotulo('Pedir comentário depois da nota')) },
             { legenda: 'Escreva a mensagem que pede a nota e a mensagem de agradecimento.', foto: true,
                 acao: (h) => h.mostrar(rotulo('Mensagem de Solicitação')) },
-            { legenda: 'Salve. As notas aparecem em Relatórios › Avaliações, com o ranking dos atendentes.',
+            { legenda: 'Salve as configurações.',
                 acao: (h) => h.clicar('main button:has-text("Salvar Configurações")', 1500) },
+            { legenda: 'Em Pesquisas por canal e equipe, crie uma pergunta própria para um canal ou uma equipe. Clique em Nova pesquisa.',
+                acao: async (h) => { await h.mostrar('main :text("Pesquisas por canal e equipe")'); await h.clicar('main button:has-text("Nova pesquisa")', 1200); } },
+            { legenda: 'Dê um nome e marque a equipe Vendas. Nenhum canal marcado vale para todos os canais.',
+                acao: async (h) => { await h.digitar('#csat-name', 'Pós-venda'); await h.clicar(dialogo(h).locator('label:has-text("Vendas")').last(), 900); } },
+            { legenda: 'Escolha o estilo e escreva a pergunta. Campos vazios usam a configuração geral.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button[role=combobox]').first(), 800);
+                    await h.clicar('[role=option]:has-text("Estrelas")', 900);
+                    await h.digitar('#csat-msg', 'De 1 a 5 estrelas, como foi a sua compra com a gente?');
+                } },
+            { legenda: 'Salve. Vale a pesquisa mais específica; sem nenhuma que combine, vale a configuração geral.', foto: true,
+                acao: async (h) => { await h.clicar(dialogo(h).locator('button:has-text("Salvar")').last(), 1500); await h.mostrar('main :text("Pós-venda")', 1500); } },
         ],
     },
     {

@@ -76,6 +76,22 @@ module.exports = [
                 acao: async (h) => { await h.rolar(300); await h.mostrar('main :text("Digite o código de 6")'); } },
             { legenda: 'Meus dados: baixe tudo o que o sistema guarda sobre você, ou peça a exclusão da conta (LGPD).',
                 acao: async (h) => { await h.tecla('Escape'); await h.rolar(900); await h.mostrar('main button:has-text("Baixar meus dados")'); } },
+            { legenda: 'No menu da conta ficam também Sugerir melhoria e, para quem trabalha em mais de uma empresa, Trocar de empresa.', foto: true,
+                acao: async (h) => { await h.clicar('header button[aria-label="Minha conta"]', 1200); await h.mostrar('[role=menu] :text("Trocar de empresa")', 1500); } },
+            { legenda: 'Clique numa empresa da lista para abrir o painel dela. A empresa atual aparece marcada.',
+                acao: (h) => h.mostrar('[role=menuitem]:has-text("Loja do Centro")', 1500) },
+            { legenda: 'Clique em Sugerir melhoria para mandar uma ideia, um problema ou um elogio à equipe do sistema.',
+                acao: (h) => h.clicar('[role=menuitem]:has-text("Sugerir melhoria")', 1200) },
+            { legenda: 'Escolha o tipo, escreva e clique em Enviar. A tela em que você está vai junto.', foto: true,
+                acao: async (h) => { await h.clicar(dialogo(h).locator('[role=radio]:has-text("Ideia de melhoria")'), 600); await h.digitar('#suggest-msg', 'Queria ver o aniversário do cliente no painel da conversa.'); } },
+            { legenda: 'Em Minhas sugestões você acompanha a situação e a resposta da equipe.', foto: true,
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button:has-text("Enviar")'), 1500);
+                    if (!(await h.page.locator('[role=dialog] [role=tab]:has-text("Minhas sugestões")').isVisible())) {
+                        await h.clicar('header button[aria-label="Minha conta"]', 900); await h.clicar('[role=menuitem]:has-text("Sugerir melhoria")', 1200);
+                    }
+                    await h.clicar(dialogo(h).locator('[role=tab]:has-text("Minhas sugestões")'), 1500);
+                } },
         ],
     },
 ];
