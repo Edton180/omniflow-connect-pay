@@ -18,7 +18,8 @@ Etapas da revenda:
 
 A tela Revenda lista todos os parceiros com clientes, taxa, modo de recebimento, saldo da carteira e
 situação. **Abrir painel** mostra ao super admin os clientes, planos, faturas e a carteira do parceiro,
-onde ele também faz o **ajuste manual de saldo**. **Desligar** tira o painel de revenda do parceiro; os
+onde ele também faz o **ajuste manual de saldo**. Lá, **Entrar** em um cliente abre o sistema como o
+administrador daquela empresa; **Voltar ao super admin** (faixa roxa) retorna. **Desligar** tira o painel de revenda do parceiro; os
 clientes dele continuam funcionando. O mesmo ajuste também existe em **Todas Empresas › Editar**.
 
 Só o super admin liga ou desliga o parceiro e muda o limite. O servidor ignora esses campos quando outra

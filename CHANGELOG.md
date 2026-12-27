@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.168.0] - 2026-12-27
+
+### Corrigido
+- **Revenda › Abrir painel › Entrar não entrava no cliente:** o super admin voltava para o próprio Painel Super Admin.
+  Agora **Entrar** abre a empresa do cliente como o administrador dela, com a faixa **Voltar ao super admin**.
+- **Parceiro também não entrava no cliente:** a escolha do cliente era apagada durante a própria recarga da página. Agora
+  **Entrar** abre a empresa-cliente e **Voltar para minha empresa** retorna.
+- **Botão Entrar e selo Ativo ilegíveis** em alguns temas (fundo branco sem texto): cores fixas e legíveis.
+
 ## [12.167.0] - 2026-12-27
 
 ### Corrigido
