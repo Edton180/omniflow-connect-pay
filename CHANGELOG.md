@@ -9,6 +9,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   do navegador deixava descer além do fim do sistema, mostrando uma faixa vazia embaixo e cortando o menu em cima.
   Os campos invisíveis dos botões liga/desliga e das listas de escolha esticavam a página; agora ficam presos dentro
   da área do sistema e só o conteúdo da tela rola.
+- **Quem trabalha em mais de uma empresa via dados da empresa errada:** CRM, Atendimentos, Avaliações e outras telas
+  pegavam a empresa do primeiro papel cadastrado, não a empresa ativa escolhida em Trocar de empresa. Agora usam
+  sempre a empresa ativa.
+
+## [12.155.0] - 2026-12-27
+
+### Corrigido
+- **Testes de ponta a ponta:** a atendente da demonstração voltou a ter uma empresa só. O vínculo com a Loja do Centro
+  (usado no tutorial Meu perfil para mostrar Trocar de empresa) passou a ser criado pelo próprio roteiro do tutorial.
 
 ## [12.154.0] - 2026-12-27
 
