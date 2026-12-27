@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.167.0] - 2026-12-27
+## [12.168.0] - 2026-12-27
 
 ### Adicionado
 - **Equipe da plataforma:** o super admin cadastra as pessoas da Empresa Master (atendentes, supervisores, gerentes)
@@ -16,6 +16,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - O dono continua sendo o super admin: só ele libera ou tira essas áreas, cria outro super admin e mexe na conta dele.
   Servidor, backup, atualização, domínios, configurações do sistema e gateways de pagamento ficam só com ele. A equipe
   do suporte não entra na conta de quem é da Empresa Master, e ninguém da equipe apaga empresas.
+
+## [12.167.0] - 2026-12-27
+
+### Corrigido
+- **Espiar atendimento:** ao espiar uma conversa que aguarda na fila, aparece um aviso "Você está espiando" com o botão
+  Aceitar dentro da própria conversa (antes só dava para aceitar voltando à lista, o que no celular exigia sair da
+  conversa). Espiar continua sem assumir o atendimento e sem marcar a mensagem do cliente como lida no WhatsApp.
+- **Responder enquanto espia:** quem responde uma conversa aguardando passa a ser o responsável e ela sai de
+  "Pendente" para "Aberto", igual ao botão Aceitar (antes ficava dele, mas ainda como pendente). Nota interna não aceita.
 
 ## [12.166.0] - 2026-12-27
 
