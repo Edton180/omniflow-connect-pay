@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MailSettingsTab } from '@/components/settings/MailSettingsTab';
 import { WelcomeSettingsTab } from '@/components/settings/WelcomeSettingsTab';
 import { DemoCompaniesCard } from '@/components/settings/DemoCompaniesCard';
+import { SstAiSystemCard } from '@/components/settings/SstAiSystemCard';
 import { useLanguage } from '@/hooks/useLanguage';
 import { languages } from '@/i18n/languages';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -210,6 +211,7 @@ export default function Settings() {
             {isSuperAdmin && (
               <>
                 <DemoCompaniesCard />
+                <SstAiSystemCard />
                 <Card>
                   <CardHeader>
                     <CardTitle>Webhook URL</CardTitle>

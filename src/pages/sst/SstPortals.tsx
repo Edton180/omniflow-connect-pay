@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
+import { useSstAiStatus } from "@/components/sst/SstAi";
 import { fmtDate } from "@/lib/sst";
 import { ASO_KINDS, type AsoKind } from "@/lib/sst-pcmso";
 import { LEAVE_REASONS } from "@/lib/sst-leaves";
@@ -108,6 +109,7 @@ function CompanyPicker({ companies, company, setCompany }: Pick<Props, "companie
 }
 
 function RequestsTab({ tenant, setDenied, cname, onCount }: Props & { onCount: (n: number) => void }) {
+  const ai = useSstAiStatus(tenant);
   const [status, setStatus] = useState("pending");
   const [rows, setRows] = useState<Req[] | null>(null);
   const [open, setOpen] = useState<{ r: Req; approve: boolean } | null>(null);
@@ -196,7 +198,7 @@ function RequestsTab({ tenant, setDenied, cname, onCount }: Props & { onCount: (
               {!open.r.payload.employee_id && <p className="text-xs text-muted-foreground">O funcionário ainda não está cadastrado: ele entra no cadastro da empresa junto com o agendamento.</p>}
             </>}
             {open?.approve && open.r.kind === "atestado" && <>
-              {open.r.file_url && <Button type="button" variant="outline" size="sm" onClick={() => readAtestado(open.r)} disabled={reading}>{reading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}Ler o atestado com IA</Button>}
+              {open.r.file_url && ai?.enabled && <Button type="button" variant="outline" size="sm" onClick={() => readAtestado(open.r)} disabled={reading}>{reading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}Ler o atestado com IA</Button>}
               <div className="space-y-1"><Label>Motivo do afastamento</Label>
                 <Select value={form.leave_reason || "doenca"} onValueChange={(v) => setForm((f) => ({ ...f, leave_reason: v }))}><SelectTrigger aria-label="Motivo do afastamento"><SelectValue /></SelectTrigger>
                   <SelectContent>{Object.entries(LEAVE_REASONS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent></Select></div>

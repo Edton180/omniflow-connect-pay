@@ -382,7 +382,7 @@ export const en = {
     sstPsychosocial: 'Psychosocial assessment',
     sstEsocial: 'eSocial (SST)',
     sstPortals: 'Portals (OHS)',
-    sstIndicators: 'Indicators and AI (OHS)',
+    sstIndicators: 'Indicators (OHS)',
     sstBilling: 'OHS billing',
     sstIntegration: 'OHS integration',
     sstLinkedClinic: 'OHS clinic',

@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MatrixGrid, LevelBadge } from "@/components/sst/MatrixGrid";
 import { db } from "@/lib/db";
+import { SstAiButton } from "@/components/sst/SstAi";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { fmtDate, type SstCompany, type StructureItem } from "@/lib/sst";
@@ -148,6 +149,7 @@ export function RiskInventory({ company, tenantId, onCompanyChanged }: { company
               <SelectContent><SelectItem value={NONE}>Padrão da clínica</SelectItem>{matrices.map((m) => <SelectItem key={m.id!} value={m.id!}>{m.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          <SstAiButton tenant={tenantId} kind="photo" companyId={company.id} onApplied={load} />
           <Button size="sm" onClick={() => setEdit({ hazard_type: "fisico", assessment: "qualitativa", exposure: "habitual", is_active: true, assessed_at: new Date().toISOString().slice(0, 10) })}><Plus className="h-4 w-4 mr-1" />Novo risco</Button>
         </div>
       </div>

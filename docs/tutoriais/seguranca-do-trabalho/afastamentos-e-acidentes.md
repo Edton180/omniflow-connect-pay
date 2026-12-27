@@ -49,6 +49,10 @@ Em **Precisam de exame de retorno** aparece quem ficou 30 dias ou mais afastado 
 
 A aba **Afastamentos** lista todos, com o lápis para editar e a lixeira para excluir.
 
+### Preencher pelo atestado (IA)
+
+No **Novo afastamento**, em **Preencher pelo atestado**, mande a foto ou o PDF do atestado: a IA lê o CID, o início, os dias, o médico e o CRM e preenche o formulário. Confira e salve. Nos **Portais**, ao aprovar um atestado mandado pelo funcionário, o botão **Ler o atestado com IA** faz o mesmo. Usa a IA que a empresa já cadastrou em **Chatbot › Provedores de IA** (não há chave separada para o SST). A janela mostra qual IA vai responder e, se a empresa ainda não tiver uma, o botão **Configurar IA** abre essa tela. Tudo é **sugestão** para conferir; nomes e CPF não vão para a IA.
+
 ## Registrar um acidente e a CAT
 
 1. Clique em **Registrar acidente**.
