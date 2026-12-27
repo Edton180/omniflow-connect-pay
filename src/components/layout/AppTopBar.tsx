@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ImpersonationChip } from "@/components/admin/Impersonation";
 import { useAuth } from "@/hooks/useAuth";
 import { useBranding } from "@/hooks/useBranding";
 import { db } from "@/lib/db";
@@ -121,6 +122,7 @@ export function AppTopBar() {
       </button>
 
       <div className="ml-auto flex items-center gap-1">
+        <ImpersonationChip />
         <Button size="sm" className="hidden gap-1 sm:inline-flex" onClick={novaConversa}>
           <Plus className="h-4 w-4" />Nova conversa
         </Button>

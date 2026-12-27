@@ -26,9 +26,9 @@ Em **Empresas**, no menu **⋯** da empresa, clique em **Entrar na empresa**. O 
 
 ## Enquanto estiver na conta da pessoa
 
-![Aviso de conta assumida](midia/super-admin/entrar-como-usuario-2.jpg)
+![Selo de conta assumida](midia/super-admin/entrar-como-usuario-2.jpg)
 
-- Um aviso roxo fica embaixo da tela em todas as páginas, com o nome e o e-mail da conta.
+- Um selo roxo pequeno fica no topo da tela, ao lado dos botões do cabeçalho, com o nome da conta (passe o mouse para ver o e-mail). Ele não cobre nenhum botão.
 - Você usa o sistema como a pessoa: o que fizer (responder conversas, mudar cadastros) sai em nome dela.
 - Em **Perfil** dá para mudar os dados dela. Para trocar a senha ou o e-mail, confirme com **a sua senha de super admin**.
 - A verificação em duas etapas da pessoa não é pedida, porque você já passou pela sua.
@@ -36,7 +36,7 @@ Em **Empresas**, no menu **⋯** da empresa, clique em **Entrar na empresa**. O 
 
 ## Voltar ao super admin
 
-Clique em **Voltar ao super admin** no aviso roxo. Você volta para a sua conta, na tela Usuários, sem digitar a senha. Para entrar em outra conta, volte primeiro.
+Clique em **Voltar** no selo roxo do topo. Você volta para a sua conta, na tela Usuários, sem digitar a senha. Para entrar em outra conta, volte primeiro.
 
 ## Segurança
 

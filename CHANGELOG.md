@@ -24,6 +24,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   vencidas e revendas suspensas).
 - **Exportar planilha da Revenda:** revendedores com todos os números e uma aba com os seus ganhos com cada um, mês a mês.
 
+## [12.172.0] - 2026-12-27
+
+### Alterado
+- **Voltar ao super admin:** o aviso grande no rodapé virou um selo pequeno no cabeçalho, ao lado dos botões
+  (nome da conta + botão "Voltar"), sem cobrir nenhum botão da tela. No celular aparecem só os ícones. Nas telas
+  sem cabeçalho (pagamento pendente, assistente inicial) o mesmo selo fica pequeno no canto de cima.
+
 ## [12.171.0] - 2026-12-27
 
 ### Alterado
