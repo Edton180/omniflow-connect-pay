@@ -35,9 +35,11 @@ function AppShell({ children }: AppLayoutProps) {
   const blocked = !isSuperAdmin && !loading && feature !== null && !hasFeature(feature);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
+    // relative: campos invisíveis dos botões liga/desliga e listas (position:absolute) ficam presos aqui
+    // dentro; sem isso eles esticavam a página e a rolagem descia para uma área vazia abaixo do sistema.
+    <div className="relative flex h-screen w-full overflow-hidden bg-background">
       <AppSidebar />
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
         <AppTopBar />
         {partnerClientId && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-amber-100 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
