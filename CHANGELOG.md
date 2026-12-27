@@ -2,6 +2,22 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.153.0] - 2026-12-27
+
+### Adicionado
+- **Empresas de demonstração na instalação:** a instalação nova já vem com empresas fictícias completas para
+  testar tudo: Bella Moda Atacado (atendimento com conversas, filas, canais, chamadas, CRM com funil e negócios
+  ganhos/perdidos, PDV com vendas, caixa e notas, estoque, financeiro com contas e DRE, disparos em massa, modelos e
+  Flows do WhatsApp, IA e Segurança do Trabalho com empresas atendidas, funcionários, ASOs, EPIs, treinamentos, CIPA,
+  acidentes e eSocial), Loja do Centro (revenda), Pet Feliz (cliente da revenda) e Clínica Sorriso (em teste).
+  Acessos: dono@, gerente@, atendente@, parceiro@ e petfeliz@demo.omniflow, senha demo12345.
+- **Configurações › Geral › Empresas de demonstração (super admin):** chave para desativar; ao desligar, as empresas
+  fictícias, os usuários de demonstração e tudo o que foi feito nelas são apagados, sem tocar na empresa do super
+  admin nem nas empresas dos clientes. Ligar de novo recria a demonstração do zero.
+- Só instalação nova ganha a demonstração (uma única vez): quem atualiza um sistema já em uso não recebe empresas
+  fictícias e pode ligar em Configurações. `OMNIFLOW_DEMO_COMPANIES=0` instala sem elas. Migração `000149`
+  (`tenants.is_demo`).
+
 ## [12.152.0] - 2026-12-26
 
 ### Adicionado

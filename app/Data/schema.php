@@ -79,6 +79,7 @@ return [
             'help_center_enabled' => 'bool',
             'help_center_title' => 'string',
             'is_partner' => 'bool',
+            'is_demo' => 'bool',
             'partner_max_clients' => 'int',
             'partner_payout_mode' => 'string',
             'partner_split_accounts' => 'json',

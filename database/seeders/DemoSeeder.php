@@ -22,8 +22,10 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Dados de demonstração usados SÓ para as capturas de tela da documentação
- * (docs/ferramentas/capturar-telas.cjs). Nunca rode numa instalação de verdade.
+ * Dados de demonstração. run(): capturas de tela da documentação (docs/ferramentas/capturar-telas.cjs),
+ * na empresa do super admin; nunca rode numa instalação de verdade. install(): as empresas de
+ * demonstração que a instalação já traz (App\Services\DemoCompanies), que o super admin desliga
+ * em Configurações.
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  *
@@ -40,11 +42,37 @@ class DemoSeeder extends Seeder
             throw new RuntimeException('O DemoSeeder é só para demonstração. Use OMNIFLOW_DEMO=1 num banco separado.');
         }
         $this->now = now();
+        // As capturas usam a empresa do super admin; tira as empresas de demonstração da instalação, se houver
+        \App\Services\DemoCompanies::remove();
 
         $admin = SuperAdmin::create('admin@demo.omniflow', 'demo12345', 'Rafael Monteiro');
         $tenant = DB::table('tenants')->where('slug', 'master-admin')->value('id');
         DB::table('tenants')->where('id', $tenant)->update(['name' => 'Bella Moda Atacado', 'primary_color' => '#7c3aed', 'cnpj_cpf' => '00.000.000/0001-00', 'city' => 'São Paulo', 'state' => 'SP']);
+        // Pix manual da plataforma (tutorial de faturas)
+        $this->row('payment_gateways', ['tenant_id' => null, 'gateway_name' => 'manual', 'is_active' => true,
+            'config' => json_encode(['pix_key' => 'financeiro@omniflow.exemplo', 'pix_name' => 'OmniFlow', 'instructions' => 'Pague pelo Pix e envie o comprovante.'])]);
 
+        $this->company($tenant, $admin, 'demo-');
+    }
+
+    /**
+     * Empresas de demonstração da instalação (Configurações › Empresas de demonstração): a mesma
+     * demonstração completa, mas numa empresa própria marcada com tenants.is_demo, sem mexer na
+     * empresa do super admin nem nas configurações da plataforma. Senha de todos: demo12345.
+     */
+    public function install(): void
+    {
+        $this->now = now();
+        $tenant = $this->row('tenants', ['name' => 'Bella Moda Atacado', 'slug' => 'demo-bella-moda', 'is_active' => true, 'is_demo' => true,
+            'subscription_status' => 'active', 'max_users' => 20, 'primary_color' => '#7c3aed', 'cnpj_cpf' => '00.000.000/0001-00', 'city' => 'São Paulo', 'state' => 'SP',
+            'expiry_date' => $this->now->copy()->addYears(10)]);
+        $admin = $this->user('dono@demo.omniflow', 'Rafael Monteiro', $tenant, 'tenant_admin');
+
+        $this->company($tenant, $admin, 'demo-empresa-');
+    }
+
+    private function company(string $tenant, string $admin, string $slugPrefix): void
+    {
         $agents = [$admin];
         // Administradora da empresa: os tutoriais mostram o menu como o dono da empresa vê
         $agents[] = $this->user('gerente@demo.omniflow', 'Carla Souza', $tenant, 'tenant_admin');
@@ -52,9 +80,7 @@ class DemoSeeder extends Seeder
             $agents[] = $this->user($email, $name, $tenant, 'agent');
         }
 
-        // Faturas da assinatura (tutorial de faturas): paga no mês passado e a do mês, a vencer; Pix manual da plataforma
-        $this->row('payment_gateways', ['tenant_id' => null, 'gateway_name' => 'manual', 'is_active' => true,
-            'config' => json_encode(['pix_key' => 'financeiro@omniflow.exemplo', 'pix_name' => 'OmniFlow', 'instructions' => 'Pague pelo Pix e envie o comprovante.'])]);
+        // Faturas da assinatura (tutorial de faturas): paga no mês passado e a do mês, a vencer
         $this->row('invoices', ['tenant_id' => $tenant, 'amount' => 299, 'currency' => 'BRL', 'status' => 'paid', 'description' => 'Plano Profissional - novembro',
             'due_date' => $this->now->copy()->subDays(25), 'paid_at' => $this->now->copy()->subDays(26)]);
         $this->row('invoices', ['tenant_id' => $tenant, 'amount' => 299, 'currency' => 'BRL', 'status' => 'pending', 'description' => 'Plano Profissional - dezembro',
@@ -62,7 +88,7 @@ class DemoSeeder extends Seeder
 
         $demoTenants = [];
         foreach ([['Loja do Centro', 'Ativa'], ['Pet Feliz', 'Ativa'], ['Clínica Sorriso', 'Teste']] as $i => [$name]) {
-            $demoTenants[] = $this->row('tenants', ['name' => $name, 'slug' => 'demo-'.$i, 'is_active' => true, 'subscription_status' => $i === 2 ? 'trial' : 'active', 'max_users' => 10, 'expiry_date' => $this->now->copy()->addDays(20 + $i * 10)]);
+            $demoTenants[] = $this->row('tenants', ['name' => $name, 'slug' => $slugPrefix.$i, 'is_active' => true, 'is_demo' => true, 'subscription_status' => $i === 2 ? 'trial' : 'active', 'max_users' => 10, 'expiry_date' => $this->now->copy()->addDays(20 + $i * 10)]);
         }
         // Revenda: a Loja do Centro é parceira (taxa paga pela carteira) e a Pet Feliz é cliente dela
         DB::table('tenants')->where('id', $demoTenants[0])->update(['is_partner' => true, 'partner_max_clients' => 10, 'partner_fee_percent' => 10, 'partner_wallet_balance' => 180]);

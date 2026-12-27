@@ -137,7 +137,9 @@ Contratado à parte, em qualquer plano.
 ## Para quem revende
 
 Várias empresas no mesmo servidor, marca branca (nome, logo, cores, login, e-mails e domínio), planos e
-módulos por empresa, teste grátis e cobrança automática por Pix, boleto ou cartão.
+módulos por empresa, teste grátis e cobrança automática por Pix, boleto ou cartão. O sistema já vem com empresas de
+demonstração completas (conversas, CRM, vendas, financeiro, Segurança do Trabalho) para testar e apresentar; um clique
+em Configurações apaga todas.
 
 ![Marca branca](../screenshots/barra-lateral/marca-branca.png)
 
