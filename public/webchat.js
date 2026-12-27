@@ -33,6 +33,25 @@
   /* ============================
      SESSION & STATE
   ============================ */
+  // Origem: parâmetros de campanha (UTM, gclid, fbclid) da primeira página com eles, guardados por 30 dias
+  var originKey = "omniflow_origin";
+  var origin = null;
+  try {
+    var qs = new URLSearchParams(window.location.search);
+    var found = {};
+    ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid", "fbclid"].forEach(function (k) {
+      if (qs.get(k)) found[k] = qs.get(k).slice(0, 150);
+    });
+    var saved = JSON.parse(localStorage.getItem(originKey) || "null");
+    if (saved && saved.at && Date.now() - saved.at > 30 * 86400000) saved = null;
+    if (Object.keys(found).length && !saved) {
+      found.page_url = (window.location.origin + window.location.pathname).slice(0, 300);
+      saved = { at: Date.now(), params: found };
+      localStorage.setItem(originKey, JSON.stringify(saved));
+    }
+    origin = saved ? saved.params : null;
+  } catch (e) { origin = null; }
+
   var sessionId = localStorage.getItem("omniflow_session_id");
   if (!sessionId) {
     sessionId = "webchat_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
@@ -270,6 +289,7 @@
         content: content,
         sessionId: sessionId,
         tenantId: tenantId,
+        origin: origin,
       }),
     }).then(function (r) { return r.json(); })
       .then(function (res) {

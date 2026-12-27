@@ -936,6 +936,7 @@ return [
     'contacts' => [
         'pk' => 'id',
         'columns' => [
+            'origin' => 'json',
             'id' => 'uuid',
             'tenant_id' => 'uuid',
             'name' => 'string',
@@ -1024,6 +1025,7 @@ return [
             'close_reason' => 'string',
             'paused_at' => 'datetime',
             'ad_referral' => 'json',
+            'origin' => 'json',
         ],
         'uuid_pk' => true,
         'fks' => [
@@ -1842,6 +1844,7 @@ return [
     'crm_leads' => [
         'pk' => 'id',
         'columns' => [
+            'origin' => 'json',
             'id' => 'uuid',
             'tenant_id' => 'uuid',
             'column_id' => 'uuid',
@@ -3485,6 +3488,27 @@ return [
         'fks' => [
             ['name' => 'csat_surveys_tenant_id_foreign', 'column' => 'tenant_id', 'table' => 'tenants', 'ref' => 'id'],
         ],
+    ],
+    'ad_spend' => [
+        'pk' => 'id',
+        'columns' => [
+            'id' => 'uuid',
+            'tenant_id' => 'uuid',
+            'account_id' => 'uuid',
+            'platform' => 'string',
+            'date' => 'date',
+            'campaign_id' => 'string',
+            'campaign' => 'string',
+            'adset_id' => 'string',
+            'adset' => 'string',
+            'ad_id' => 'string',
+            'ad' => 'string',
+            'spend' => 'float',
+            'impressions' => 'int',
+            'clicks' => 'int',
+        ],
+        'uuid_pk' => true,
+        'fks' => [],
     ],
     'crm_loss_reasons' => [
         'pk' => 'id',

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdsReportPanel } from "@/components/marketing/AdsReportPanel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/db";
 import { useAuth } from "@/hooks/useAuth";
@@ -57,14 +58,14 @@ export default function AdvancedAnalytics() {
   const analytics = isSuperAdmin || hasFeature("analytics");
   // Relatórios: análises, desempenho (medianas, capacidade e qualidade), consumo do WhatsApp oficial,
   // desempenho dos agentes (antigo "Relatórios de Agentes") e exportação
-  // (antigo "Exportar Relatórios") numa só tela. ?aba=agentes ou ?aba=exportar abre a aba direto.
+  // (antigo "Exportar Relatórios") e origem dos anúncios (?aba=anuncios) numa só tela. ?aba=agentes ou ?aba=exportar abre a aba direto.
   const [params, setParams] = useSearchParams();
   const abaParam = params.get("aba");
-  const abas: Record<string, string> = { agentes: "agents", exportar: "export", canais: "channels", horarios: "hours", desempenho: "performance", oficial: "waba" };
+  const abas: Record<string, string> = { agentes: "agents", exportar: "export", canais: "channels", horarios: "hours", desempenho: "performance", oficial: "waba", anuncios: "ads" };
   const abaPedida = (abaParam && abas[abaParam]) || "volume";
   const aba = !analytics && !["agents", "export"].includes(abaPedida) ? "agents" : abaPedida;
   const setAba = (v: string) => {
-    const nome: Record<string, string> = { agents: "agentes", export: "exportar", channels: "canais", hours: "horarios", performance: "desempenho", waba: "oficial" };
+    const nome: Record<string, string> = { agents: "agentes", export: "exportar", channels: "canais", hours: "horarios", performance: "desempenho", waba: "oficial", ads: "anuncios" };
     setParams(nome[v] ? { aba: nome[v] } : {}, { replace: true });
   };
   const exportTenantId = effectiveTenantId || roles.find((r) => r.tenant_id)?.tenant_id;
@@ -345,6 +346,7 @@ export default function AdvancedAnalytics() {
             {analytics && <TabsTrigger value="hours">Horários</TabsTrigger>}
             {analytics && <TabsTrigger value="performance">Desempenho</TabsTrigger>}
             {analytics && <TabsTrigger value="waba">WhatsApp oficial</TabsTrigger>}
+            {analytics && <TabsTrigger value="ads">Anúncios</TabsTrigger>}
             <TabsTrigger value="export">Exportar</TabsTrigger>
           </TabsList>
 
@@ -365,6 +367,10 @@ export default function AdvancedAnalytics() {
 
           <TabsContent value="waba">
             {aba === "waba" && <ServiceReportPanel tenantId={tenantId} days={parseInt(dateRange)} view="waba" />}
+          </TabsContent>
+
+          <TabsContent value="ads">
+            {aba === "ads" && <AdsReportPanel tenantId={tenantId} days={parseInt(dateRange)} />}
           </TabsContent>
 
           <TabsContent value="volume">

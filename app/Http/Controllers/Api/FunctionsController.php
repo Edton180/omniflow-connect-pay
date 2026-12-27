@@ -58,6 +58,8 @@ class FunctionsController extends Controller
         'dashboard-stats' => Functions\DashboardStats::class,
         'csat-report' => Functions\CsatReport::class,
         'service-report' => Functions\ServiceReport::class,
+        'ad-accounts' => Functions\AdAccountsFunction::class,
+        'ads-report' => Functions\AdsReport::class,
         'unique-contacts' => Functions\UniqueContacts::class,
         'audit-logs' => Functions\AuditLogs::class,
         'privacy' => Functions\PrivacyFunction::class,
