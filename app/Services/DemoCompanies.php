@@ -31,7 +31,7 @@ class DemoCompanies
      * Versão dos dados de demonstração. Subir sempre que o DemoSeeder ganhar dados novos: na próxima
      * atualização (db:seed), quem está com a demonstração ligada recebe as empresas recriadas.
      */
-    public const DATA_VERSION = 2;
+    public const DATA_VERSION = 3;
 
     private const VERSION_KEY = 'demo_companies_version';
 
@@ -43,13 +43,30 @@ class DemoCompanies
         ['email' => 'lucas@demo.omniflow', 'role' => 'Atendente'],
         ['email' => 'patricia@demo.omniflow', 'role' => 'Atendente'],
         ['email' => 'medica@demo.omniflow', 'role' => 'Médica do trabalho (Segurança do Trabalho)'],
+        ['email' => 'medico@demo.omniflow', 'role' => 'Médico examinador (Segurança do Trabalho)'],
+        ['email' => 'engenheiro@demo.omniflow', 'role' => 'Engenheiro de segurança (Segurança do Trabalho)'],
         ['email' => 'tecnico@demo.omniflow', 'role' => 'Técnica de segurança (Segurança do Trabalho)'],
+        ['email' => 'enfermeira@demo.omniflow', 'role' => 'Enfermeira do trabalho (Segurança do Trabalho)'],
+        ['email' => 'fono@demo.omniflow', 'role' => 'Fonoaudióloga (Segurança do Trabalho)'],
         ['email' => 'parceiro@demo.omniflow', 'role' => 'Revenda (Loja do Centro)'],
         ['email' => 'vendas.centro@demo.omniflow', 'role' => 'Atendente da Loja do Centro'],
+        ['email' => 'supervisor.centro@demo.omniflow', 'role' => 'Supervisor da Loja do Centro'],
+        ['email' => 'atendente2.centro@demo.omniflow', 'role' => 'Atendente da Loja do Centro'],
+        ['email' => 'medica.centro@demo.omniflow', 'role' => 'Equipe de SST da Loja do Centro (também medico., engenheiro., tecnico., enfermeira. e fono.centro@)'],
         ['email' => 'petfeliz@demo.omniflow', 'role' => 'Cliente da revenda (Pet Feliz)'],
         ['email' => 'atendente.pet@demo.omniflow', 'role' => 'Atendente da Pet Feliz'],
+        ['email' => 'supervisor.pet@demo.omniflow', 'role' => 'Supervisor da Pet Feliz'],
+        ['email' => 'atendente2.pet@demo.omniflow', 'role' => 'Atendente da Pet Feliz'],
+        ['email' => 'medica.pet@demo.omniflow', 'role' => 'Equipe de SST da Pet Feliz (também medico., engenheiro., tecnico., enfermeira. e fono.pet@)'],
+        ['email' => 'padaria@demo.omniflow', 'role' => 'Dono da Padaria Pão Quente (cliente da Loja do Centro)'],
+        ['email' => 'revenda2@demo.omniflow', 'role' => 'Segunda revenda (Agência Conecta Digital)'],
+        ['email' => 'academia@demo.omniflow', 'role' => 'Dona da Academia Movimento (cliente da Agência Conecta)'],
+        ['email' => 'autocenter@demo.omniflow', 'role' => 'Dono do Auto Center Silva (cliente da Agência Conecta, em teste)'],
         ['email' => 'clinica@demo.omniflow', 'role' => 'Dono da Clínica Sorriso (em teste)'],
         ['email' => 'recepcao@demo.omniflow', 'role' => 'Recepção da Clínica Sorriso'],
+        ['email' => 'supervisor.sorriso@demo.omniflow', 'role' => 'Supervisor da Clínica Sorriso'],
+        ['email' => 'atendente2.sorriso@demo.omniflow', 'role' => 'Atendente da Clínica Sorriso'],
+        ['email' => 'medica.sorriso@demo.omniflow', 'role' => 'Equipe de SST da Clínica Sorriso (também medico., engenheiro., tecnico., enfermeira. e fono.sorriso@)'],
     ];
 
     /** @return list<string> */

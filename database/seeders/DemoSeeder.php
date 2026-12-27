@@ -97,6 +97,25 @@ class DemoSeeder extends Seeder
         // Revenda: a Loja do Centro é parceira (taxa paga pela carteira) e a Pet Feliz é cliente dela
         DB::table('tenants')->where('id', $demoTenants[0])->update(['is_partner' => true, 'partner_max_clients' => 10, 'partner_fee_percent' => 10, 'partner_wallet_balance' => 180]);
         DB::table('tenants')->where('id', $demoTenants[1])->update(['parent_tenant_id' => $demoTenants[0]]);
+        // Mais revenda para testar: a Loja do Centro também revendeu a Padaria Pão Quente, e a Agência Conecta
+        // Digital é uma segunda revendedora, com a Academia Movimento e o Auto Center Silva como clientes
+        foreach ([['Padaria Pão Quente', 0, 'active'], ['Agência Conecta Digital', null, 'active'], ['Academia Movimento', 4, 'active'], ['Auto Center Silva', 4, 'trial']] as $i => [$name, $parent, $status]) {
+            $demoTenants[] = $this->row('tenants', ['name' => $name, 'slug' => $slugPrefix.(3 + $i), 'is_active' => true, 'is_demo' => true, 'subscription_status' => $status, 'max_users' => 10,
+                'expiry_date' => $this->now->copy()->addDays(15 + $i * 7), 'parent_tenant_id' => $parent === null ? null : $demoTenants[$parent]]);
+        }
+        DB::table('tenants')->where('id', $demoTenants[4])->update(['is_partner' => true, 'partner_max_clients' => 20, 'partner_fee_percent' => 15, 'partner_wallet_balance' => 320]);
+        // Extrato da carteira das revendas e mensalidades dos clientes revendidos (paga, a vencer e vencida)
+        foreach ([[0, 'topup', 200, 200, 'Recarga por Pix', 40], [0, 'fee', -20, 180, 'Taxa da plataforma - Pet Feliz', 10], [4, 'topup', 400, 400, 'Recarga por Pix', 30],
+            [4, 'fee', -45, 355, 'Taxa da plataforma - Academia Movimento', 12], [4, 'fee', -35, 320, 'Taxa da plataforma - Auto Center Silva', 4]] as [$t, $kind, $amount, $after, $desc, $days]) {
+            $this->row('partner_wallet_entries', ['tenant_id' => $demoTenants[$t], 'kind' => $kind, 'amount' => $amount, 'balance_after' => $after, 'description' => $desc, 'created_at' => $this->now->copy()->subDays($days)]);
+        }
+        foreach ([[1, 199, 'paid', -20], [3, 149, 'pending', 6], [5, 299, 'paid', -12], [6, 199, 'overdue', -2]] as [$t, $amount, $status, $days]) {
+            $this->row('invoices', ['tenant_id' => $demoTenants[$t], 'amount' => $amount, 'currency' => 'BRL', 'status' => $status, 'description' => 'Mensalidade - dezembro',
+                'due_date' => $this->now->copy()->addDays($days), 'paid_at' => $status === 'paid' ? $this->now->copy()->addDays($days - 1) : null]);
+        }
+        foreach ([['revenda2@demo.omniflow', 'Fernanda Rocha', 4], ['padaria@demo.omniflow', 'Sérgio Batista', 3], ['academia@demo.omniflow', 'Camila Torres', 5], ['autocenter@demo.omniflow', 'José Silva', 6]] as [$email, $name, $t]) {
+            $this->user($email, $name, $demoTenants[$t], 'tenant_admin');
+        }
         // Dono da Loja do Centro (revenda): tutorial da tela Meus clientes
         $this->user('parceiro@demo.omniflow', 'Roberto Lima', $demoTenants[0], 'tenant_admin');
         $this->user('petfeliz@demo.omniflow', 'Juliana Prado', $demoTenants[1], 'tenant_admin');
@@ -298,6 +317,39 @@ class DemoSeeder extends Seeder
             'products' => [['Limpeza e profilaxia', 'Procedimentos', 180.0, 999], ['Clareamento dental', 'Procedimentos', 900.0, 999], ['Restauração em resina', 'Procedimentos', 250.0, 999], ['Kit escova e fio dental', 'Produtos', 39.9, 30]],
             'events' => ['Limpeza: Vera Lúcia', 'Avaliação de clareamento'], 'tasks' => ['Confirmar consultas de amanhã', 'Enviar orçamento de clareamento'],
         ]);
+        $extra = [
+            ['padaria', 3, 'padaria@demo.omniflow', ['caixa.padaria@demo.omniflow', 'Rita Gomes'], [
+                'queues' => ['Encomendas', 'Balcão'], 'channel' => 'WhatsApp Padaria Pão Quente', 'item' => 'encomenda', 'area' => 'Padaria',
+                'people' => ['Lúcia Andrade', 'Hélio Fagundes', 'Simone Prates', 'Valter Castro', 'Regina Moraes', 'Caio Barreto'],
+                'talks' => [['Vocês fazem bolo de aniversário para 30 pessoas?', 'Fazemos sim, Lúcia! Precisa encomendar com 2 dias. Qual sabor?'], ['Tem pão de queijo saindo agora?', 'Sai uma fornada às 16h, Hélio.'], ['Fazem entrega no condomínio?', 'Entregamos até 3 km, Simone. Taxa de R$ 5,00.']],
+                'products' => [['Pão francês (kg)', 'Pães', 16.9, 80], ['Bolo de aniversário (kg)', 'Encomendas', 69.9, 999], ['Pão de queijo (kg)', 'Salgados', 49.9, 25], ['Café coado 300 ml', 'Bebidas', 6.5, 999]],
+                'events' => ['Entrega do bolo da Lúcia', 'Coffee break da empresa Valter'], 'tasks' => ['Comprar farinha para a semana', 'Confirmar encomendas de sábado'],
+            ]],
+            ['conecta', 4, 'revenda2@demo.omniflow', ['suporte.conecta@demo.omniflow', 'Igor Matos'], [
+                'queues' => ['Comercial', 'Suporte aos clientes'], 'channel' => 'WhatsApp Agência Conecta', 'item' => 'contrato', 'area' => 'Agência',
+                'people' => ['Restaurante Sabor da Casa', 'Ótica Visão Clara', 'Imobiliária Lar Ideal', 'Escola Pequeno Saber', 'Farmácia Bem-Estar', 'Barbearia Navalha'],
+                'talks' => [['Quero colocar o atendimento do WhatsApp da minha loja no sistema.', 'Perfeito! Te mando a proposta e ativamos em 1 dia.'], ['Meu atendente não está recebendo as conversas.', 'Vou conferir a fila dele agora mesmo.'], ['Quanto custa o plano com IA?', 'O plano com IA sai por R$ 299,00 por mês.']],
+                'products' => [['Plano Essencial (revenda)', 'Planos', 149.0, 999], ['Plano Profissional (revenda)', 'Planos', 299.0, 999], ['Implantação e treinamento', 'Serviços', 450.0, 999], ['Gestão de anúncios', 'Serviços', 800.0, 999]],
+                'events' => ['Treinamento da Academia Movimento', 'Reunião com a Ótica Visão Clara'], 'tasks' => ['Cobrar cliente com mensalidade vencida', 'Recarregar a carteira da revenda'],
+            ]],
+            ['academia', 5, 'academia@demo.omniflow', ['recepcao.academia@demo.omniflow', 'Vinícius Alves'], [
+                'queues' => ['Matrículas', 'Alunos'], 'channel' => 'WhatsApp Academia Movimento', 'item' => 'matrícula', 'area' => 'Academia',
+                'people' => ['Bianca Freitas', 'Eduardo Lacerda', 'Natália Soares', 'Ricardo Pires', 'Jéssica Cunha', 'André Monteiro'],
+                'talks' => [['Qual o valor do plano anual?', 'O anual sai por R$ 99,00 por mês, Bianca. Quer agendar uma aula experimental?'], ['A academia abre no feriado?', 'Abrimos das 8h às 14h, Eduardo.'], ['Posso trancar a matrícula por um mês?', 'Pode sim, Natália. Vou te passar o formulário.']],
+                'products' => [['Plano mensal', 'Planos', 129.0, 999], ['Plano anual (mensal)', 'Planos', 99.0, 999], ['Avaliação física', 'Serviços', 60.0, 999], ['Garrafa squeeze', 'Loja', 29.9, 18]],
+                'events' => ['Aula experimental: Bianca', 'Avaliação física: Ricardo'], 'tasks' => ['Ligar para alunos sem treinar há 15 dias', 'Renovar contratos de janeiro'],
+            ]],
+            ['auto', 6, 'autocenter@demo.omniflow', ['oficina.auto@demo.omniflow', 'Wagner Teixeira'], [
+                'queues' => ['Orçamentos', 'Serviços em andamento'], 'channel' => 'WhatsApp Auto Center Silva', 'item' => 'ordem de serviço', 'area' => 'Oficina',
+                'people' => ['Márcio Fonseca (Gol 2018)', 'Elaine Rocha (HB20)', 'Fábio Teles (Hilux)', 'Sueli Martins (Onix)', 'Rodrigo Pacheco (Corolla)', 'Cristina Lopes (Kwid)'],
+                'talks' => [['Quanto fica a troca de óleo do Gol?', 'Com filtro sai R$ 180,00, Márcio. Pode trazer hoje.'], ['O HB20 já ficou pronto?', 'Fica pronto às 17h, Elaine. Te aviso aqui.'], ['Vocês fazem alinhamento e balanceamento?', 'Fazemos sim, Fábio. R$ 120,00 os dois.']],
+                'products' => [['Troca de óleo com filtro', 'Serviços', 180.0, 999], ['Alinhamento e balanceamento', 'Serviços', 120.0, 999], ['Pastilha de freio (par)', 'Peças', 159.9, 12], ['Bateria 60 Ah', 'Peças', 549.0, 5]],
+                'events' => ['Revisão do Corolla', 'Entrega da Hilux'], 'tasks' => ['Pedir pastilhas de freio ao fornecedor', 'Avisar clientes da revisão de 10 mil km'],
+            ]],
+        ];
+        foreach ($extra as [$key, $t, $owner, $agentLogin, $config]) {
+            $this->sideCompanyDemo($demoTenants[$t], $key, DB::table('users')->where('email', $owner)->value('id'), $agentLogin, $config);
+        }
     }
 
     /**
@@ -309,7 +361,10 @@ class DemoSeeder extends Seeder
     private function sideCompanyDemo(string $tenant, string $key, string $owner, array $agentLogin, array $c): void
     {
         $agent = DB::table('users')->where('email', $agentLogin[0])->value('id') ?? $this->user($agentLogin[0], $agentLogin[1], $tenant, 'agent');
-        $team = [$owner, $agent];
+        // Equipe completa em Usuários: supervisor e mais um atendente, além do dono e do primeiro atendente
+        [$boss, $second] = ['centro' => ['Marina Duarte', 'Felipe Nunes'], 'pet' => ['Gustavo Reis', 'Larissa Mota'], 'sorriso' => ['Beatriz Fontes', 'Diego Paiva'],
+            'padaria' => ['Osvaldo Pires', 'Tânia Reis'], 'conecta' => ['Letícia Prado', 'Henrique Sales'], 'academia' => ['Paula Viana', 'Murilo Dantas'], 'auto' => ['Rogério Silva', 'Alex Moura']][$key] ?? ['Supervisor', 'Atendente'];
+        $team = [$owner, $agent, $this->user("supervisor.{$key}@demo.omniflow", $boss, $tenant, 'supervisor'), $this->user("atendente2.{$key}@demo.omniflow", $second, $tenant, 'agent')];
         $queues = [];
         foreach ($c['queues'] as $k => $name) {
             $queues[] = $this->row('queues', ['tenant_id' => $tenant, 'name' => $name, 'color' => ['#22c55e', '#3b82f6'][$k % 2], 'sla_minutes' => 30, 'is_active' => true, 'description' => "Atendimentos de {$name}"]);
@@ -320,7 +375,7 @@ class DemoSeeder extends Seeder
         $channel = $this->row('channels', ['tenant_id' => $tenant, 'name' => $c['channel'], 'type' => 'evolution_go', 'status' => 'active', 'config' => json_encode(['demo' => true]), 'is_default' => true, 'queue_id' => $queues[0]]);
 
         $contacts = [];
-        $base = ['centro' => 81230000, 'pet' => 82340000, 'sorriso' => 83450000][$key] ?? 84560000;
+        $base = ['centro' => 81230000, 'pet' => 82340000, 'sorriso' => 83450000, 'padaria' => 84560000, 'conecta' => 85670000, 'academia' => 86780000, 'auto' => 87890000][$key] ?? 88900000;
         foreach ($c['people'] as $i => $name) {
             $contacts[] = $this->row('contacts', ['tenant_id' => $tenant, 'name' => $name, 'phone' => '55219'.($base + $i * 37), 'email' => $this->slug(preg_replace('/\s*\(.*\)/', '', $name)).'@exemplo.com.br',
                 'tags' => json_encode($i % 3 === 0 ? ['cliente', 'vip'] : ['cliente']), 'metadata' => json_encode([])]);
@@ -330,10 +385,10 @@ class DemoSeeder extends Seeder
             $at = $this->now->copy()->subMinutes(20 + $i * 55);
             $status = ['open', 'pending', 'closed'][$i % 3];
             $ticket = $this->row('tickets', ['tenant_id' => $tenant, 'contact_id' => $contacts[$i], 'queue_id' => $queues[$i % count($queues)], 'channel_id' => $channel, 'channel' => 'whatsapp',
-                'assigned_to' => $status === 'pending' ? null : $team[$i % 2], 'status' => $status, 'priority' => 'medium', 'last_message' => end($talk), 'created_at' => $at, 'updated_at' => $at->copy()->addMinutes(2),
+                'assigned_to' => $status === 'pending' ? null : $team[$i % 4], 'status' => $status, 'priority' => 'medium', 'last_message' => end($talk), 'created_at' => $at, 'updated_at' => $at->copy()->addMinutes(2),
                 'closed_at' => $status === 'closed' ? $at->copy()->addMinutes(15) : null]);
             foreach ($talk as $k => $text) {
-                $this->row('messages', ['ticket_id' => $ticket, 'contact_id' => $contacts[$i], 'sender_id' => $k % 2 ? $team[$i % 2] : null, 'content' => $text, 'is_from_contact' => $k % 2 === 0, 'status' => 'read', 'created_at' => $at->copy()->addMinutes($k)]);
+                $this->row('messages', ['ticket_id' => $ticket, 'contact_id' => $contacts[$i], 'sender_id' => $k % 2 ? $team[$i % 4] : null, 'content' => $text, 'is_from_contact' => $k % 2 === 0, 'status' => 'read', 'created_at' => $at->copy()->addMinutes($k)]);
             }
         }
         $this->row('quick_replies', ['tenant_id' => $tenant, 'shortcut' => 'ola', 'title' => 'Boas-vindas', 'message' => 'Olá {{primeiro_nome}}! Como posso ajudar?', 'created_by' => $owner]);
@@ -380,15 +435,16 @@ class DemoSeeder extends Seeder
         $doctor = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dra. Helena Prado', 'kind' => 'medico', 'cpf' => $this->cpf('529982247'), 'council' => 'CRM', 'council_number' => '123456', 'council_state' => 'SP', 'email' => 'helena.prado@exemplo.com.br', 'is_active' => true]);
         $engineer = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Eng. Roberto Lins', 'kind' => 'engenheiro', 'cpf' => $this->cpf('111444777'), 'council' => 'CREA', 'council_number' => '5060708090', 'council_state' => 'SP', 'is_active' => true]);
         $technician = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Téc. Sandra Melo', 'kind' => 'tecnico', 'council' => 'MTE', 'council_number' => 'SP/04512', 'council_state' => 'SP', 'is_active' => true]);
-        // Equipe da clínica: médico examinador, enfermagem e fonoaudiologia (audiometria); a médica coordenadora
-        // e a técnica de segurança entram no sistema com login próprio (as revisões de PGR viram tarefa para elas)
-        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dr. Paulo Mendes', 'kind' => 'medico', 'cpf' => $this->cpf('390533447'), 'council' => 'CRM', 'council_number' => '654321', 'council_state' => 'SP', 'email' => 'paulo.mendes@exemplo.com.br', 'phone' => '5511987001122', 'is_active' => true]);
-        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Enf. Renata Dias', 'kind' => 'enfermeiro', 'council' => 'COREN', 'council_number' => '345678', 'council_state' => 'SP', 'is_active' => true]);
-        $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Fga. Lívia Castro', 'kind' => 'fonoaudiologo', 'council' => 'CRFa', 'council_number' => '2-11223', 'council_state' => 'SP', 'is_active' => true]);
+        // Equipe da clínica: médico examinador, enfermagem e fonoaudiologia (audiometria)
+        $examiner = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dr. Paulo Mendes', 'kind' => 'medico', 'cpf' => $this->cpf('390533447'), 'council' => 'CRM', 'council_number' => '654321', 'council_state' => 'SP', 'email' => 'paulo.mendes@exemplo.com.br', 'phone' => '5511987001122', 'is_active' => true]);
+        $nurse = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Enf. Renata Dias', 'kind' => 'enfermeiro', 'council' => 'COREN', 'council_number' => '345678', 'council_state' => 'SP', 'is_active' => true]);
+        $speech = $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Fga. Lívia Castro', 'kind' => 'fonoaudiologo', 'council' => 'CRFa', 'council_number' => '2-11223', 'council_state' => 'SP', 'is_active' => true]);
         $this->row('sst_professionals', ['tenant_id' => $tenant, 'name' => 'Dr. Jorge Almeida (aposentado)', 'kind' => 'medico', 'council' => 'CRM', 'council_number' => '098765', 'council_state' => 'SP', 'is_active' => false]);
-        if ($key === '') {
-            DB::table('sst_professionals')->where('id', $doctor)->update(['user_id' => $this->user('medica@demo.omniflow', 'Dra. Helena Prado', $tenant, 'agent')]);
-            DB::table('sst_professionals')->where('id', $technician)->update(['user_id' => $this->user('tecnico@demo.omniflow', 'Sandra Melo', $tenant, 'agent')]);
+        // Cada profissional ativo entra no sistema com login próprio (aparece em Usuários); nas outras
+        // empresas o e-mail leva o nome dela: medica.pet@, engenheiro.sorriso@ etc.
+        foreach (['medica' => [$doctor, 'Dra. Helena Prado'], 'medico' => [$examiner, 'Dr. Paulo Mendes'], 'engenheiro' => [$engineer, 'Eng. Roberto Lins'],
+            'tecnico' => [$technician, 'Sandra Melo'], 'enfermeira' => [$nurse, 'Enf. Renata Dias'], 'fono' => [$speech, 'Fga. Lívia Castro']] as $login => [$professional, $name]) {
+            DB::table('sst_professionals')->where('id', $professional)->update(['user_id' => $this->user($login.$key.'@demo.omniflow', $name, $tenant, 'agent')]);
         }
 
         $companies = [
