@@ -42,7 +42,7 @@ class DemoCompaniesTest extends TestCase
         $this->assertTrue(DemoCompanies::installOnFirstRun());
         $this->assertTrue(DemoCompanies::enabled());
         $demo = DemoCompanies::tenantIds();
-        $this->assertCount(4, $demo);
+        $this->assertCount(8, $demo);
         $this->assertGreaterThan(0, DB::table('tickets')->whereIn('tenant_id', $demo)->count());
         $this->assertGreaterThan(0, DB::table('sst_employees')->whereIn('tenant_id', $demo)->count());
         $this->assertTrue(DB::table('users')->where('email', 'dono@demo.omniflow')->exists());
@@ -58,11 +58,17 @@ class DemoCompaniesTest extends TestCase
         $this->assertGreaterThan(0, DB::table('sst_employees')->whereIn('tenant_id', $demo)->where('status', 'dismissed')->count());
         // Todas as empresas de demonstração têm a Segurança do Trabalho liberada e preenchida e dados nos outros módulos
         foreach ($demo as $t) {
+            // Cada profissional de SST ativo tem login (aparece em Usuários), e a empresa tem supervisor e atendentes
+            $this->assertSame(0, DB::table('sst_professionals')->where('tenant_id', $t)->where('is_active', true)->whereNull('user_id')->count());
+            $this->assertGreaterThanOrEqual(10, DB::table('profiles')->where('tenant_id', $t)->count());
             $this->assertTrue((bool) DB::table('tenant_feature_overrides')->where('tenant_id', $t)->where('feature_key', 'sst')->value('enabled'));
             foreach (['sst_employees', 'sst_asos', 'tickets', 'crm_leads', 'products', 'tasks', 'appointments'] as $table) {
                 $this->assertGreaterThan(0, DB::table($table)->where('tenant_id', $t)->count(), "{$table} vazia");
             }
         }
+        // Revendas: duas revendedoras, cada uma com empresas clientes revendidas
+        $this->assertSame(2, DB::table('tenants')->whereIn('id', $demo)->where('is_partner', true)->count());
+        $this->assertSame(4, DB::table('tenants')->whereIn('id', $demo)->whereNotNull('parent_tenant_id')->count());
         foreach (DemoCompanies::LOGINS as $login) {
             $this->assertTrue(DB::table('users')->where('email', $login['email'])->exists(), $login['email']);
         }
@@ -101,7 +107,7 @@ class DemoCompaniesTest extends TestCase
         $this->assertTrue(DB::table('users')->where('email', 'ana@cliente.dev')->exists());
 
         $this->actingAs($root)->postJson('/api/functions/demo-companies', ['action' => 'enable'])->assertOk()->assertJsonPath('enabled', true);
-        $this->assertCount(4, DemoCompanies::tenantIds());
+        $this->assertCount(8, DemoCompanies::tenantIds());
     }
 
     public function test_so_o_super_admin_mexe_na_demonstracao(): void
@@ -126,7 +132,7 @@ class DemoCompaniesTest extends TestCase
         DB::table('system_settings')->where('key', 'demo_companies_version')->delete();
         $this->assertFalse(DemoCompanies::installOnFirstRun());
         $new = DemoCompanies::tenantIds();
-        $this->assertCount(4, $new);
+        $this->assertCount(8, $new);
         $this->assertSame([], array_intersect($old, $new));
         // Já atualizada: a próxima atualização não mexe
         $this->assertFalse(DemoCompanies::refreshIfOutdated());

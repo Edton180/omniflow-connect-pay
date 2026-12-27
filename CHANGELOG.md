@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.166.0] - 2026-12-27
+
+### Adicionado
+- **Toda a equipe de Segurança do Trabalho com login:** nas empresas de demonstração, cada profissional ativo (médica
+  coordenadora, médico examinador, engenheiro, técnica de segurança, enfermeira e fonoaudióloga) aparece em Usuários com
+  acesso próprio e ligado ao cadastro de profissionais. Nas outras empresas o e-mail leva o nome dela (medica.pet@,
+  engenheiro.academia@...).
+- **Equipe completa nas empresas menores:** supervisor e um segundo atendente em cada uma, com conversas distribuídas
+  entre todos.
+- **Mais revenda para testar:** a Loja do Centro também revendeu a Padaria Pão Quente, e a Agência Conecta Digital é
+  uma segunda revendedora, com a Academia Movimento e o Auto Center Silva como clientes. As revendas têm extrato da
+  carteira e os clientes têm mensalidades paga, a vencer e vencida. Todas com dados em todos os módulos e Segurança do
+  Trabalho preenchida. A demonstração ligada é recriada sozinha na atualização.
+
 ## [12.165.0] - 2026-12-27
 
 ### Corrigido
