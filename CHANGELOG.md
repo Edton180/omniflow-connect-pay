@@ -2,6 +2,24 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.175.0] - 2026-12-27
+
+### Adicionado
+- **Planos de assinatura prontos:** o sistema já vem com 8 planos reais, mensais e anuais (anual com 20% de desconto):
+  Start (R$ 147/mês), Profissional (R$ 297/mês), Empresarial (R$ 547/mês) e Completo + Segurança do Trabalho
+  (R$ 897/mês), com usuários, atendimentos, conexões e módulos de cada faixa. Aparecem no site e no Criar conta, e o
+  super admin edita ou exclui em Pagamentos › Planos. Plano excluído não volta na atualização.
+- **Plano ativo/inativo:** chave no plano para tirá-lo do site e do cadastro sem afetar quem já assina.
+
+### Alterado
+- **Sem planos de demonstração:** as empresas de demonstração usam os planos reais; os antigos planos de exemplo
+  são apagados na atualização e quem estava neles passa para o plano completo.
+- **Lista de planos:** mostra só os planos do sistema, do mais barato ao mais caro, com período (anual com o valor por
+  mês), usuários, atendimentos, conexões e os módulos pelo nome.
+
+### Corrigido
+- **Excluir plano em uso:** em vez de um erro genérico, o sistema explica quantas empresas usam o plano e o que fazer.
+
 ## [12.174.0] - 2026-12-27
 
 ### Adicionado

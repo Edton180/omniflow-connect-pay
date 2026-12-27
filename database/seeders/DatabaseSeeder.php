@@ -8,6 +8,7 @@ namespace Database\Seeders;
 
 use App\Data\Schema;
 use App\Services\DemoCompanies;
+use App\Support\DefaultPlans;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,9 @@ class DatabaseSeeder extends Seeder
             SuperAdmin::create($email, $password, (string) env('OMNIFLOW_ADMIN_NAME', 'Administrador'));
             $this->command?->info("Super administrador criado: {$email}");
         }
+
+        // Planos de assinatura reais (mensais e anuais), uma única vez: o que o super admin apagar não volta
+        DefaultPlans::install();
 
         // Instalação nova já vem com empresas de demonstração (desligáveis em Configurações).
         // OMNIFLOW_DEMO_COMPANIES=0 instala sem elas. Uma falha aqui nunca trava a instalação.

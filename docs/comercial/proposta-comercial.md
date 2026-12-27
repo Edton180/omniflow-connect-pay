@@ -154,22 +154,21 @@ criptografadas, HTTPS automático e backup diário. Funciona no celular, tablet 
 
 ## Planos
 
-| | Essencial | Profissional | Completo | Revenda |
+| | Start | Profissional | Empresarial | Completo + SST |
 |---|---|---|---|---|
-| **Preço de referência** | R$ 149/mês | R$ 299/mês | R$ 499/mês | Sob consulta |
-| Usuários | até 3 | até 10 | até 25 | empresas ilimitadas |
-| Canais | 1 WhatsApp + chat do site | até 5 | ilimitados | ilimitados |
-| Atendimentos, contatos, filas, avaliações | ✓ | ✓ | ✓ | ✓ |
-| Chatbot e agentes de IA | | ✓ | ✓ | ✓ |
-| CRM, funil, agenda, tarefas, disparos | | ✓ | ✓ | ✓ |
-| PDV, estoque, ordens de serviço, nota fiscal | | | ✓ | ✓ |
-| Análises avançadas, API e integrações | | | ✓ | ✓ |
-| Marca branca e cobrança dos seus clientes | | | | ✓ |
-| Segurança do Trabalho (opcional) | à parte | à parte | à parte | à parte |
+| **Mensal** | R$ 147 | R$ 297 | R$ 547 | R$ 897 |
+| **Anual (20% de desconto)** | R$ 1.410 | R$ 2.850 | R$ 5.250 | R$ 8.610 |
+| Usuários | até 3 | até 8 | até 20 | até 40 |
+| Conexões | 1 | 2 | 4 | 6 |
+| Atendimentos por mês | 3.000 | 15.000 | ilimitados | ilimitados |
+| Atendimentos, contatos, filas, CRM, agenda, chat interno, avaliações, chat do site | ✓ | ✓ | ✓ | ✓ |
+| Chatbot, disparos, funil de vendas, produtos, ordens de serviço, relatórios | | ✓ | ✓ | ✓ |
+| Integrações (N8N e webhooks) | | | ✓ | ✓ |
+| Segurança do Trabalho com IA | | | | ✓ |
 
-Valores de referência por empresa, cobrança mensal. O WhatsApp oficial segue a tabela da Meta e as chaves de
-IA são da própria empresa. Implantação e treinamento à parte. Os planos são cadastrados em
-**Pagamentos › Planos**, com os módulos de cada um.
+Os planos já vêm cadastrados em **Pagamentos › Planos**, onde o administrador edita, desativa ou exclui cada um.
+Revenda com marca branca e empresas ilimitadas sob consulta. O WhatsApp oficial segue a tabela da Meta e as chaves
+de IA são da própria empresa. Implantação e treinamento à parte.
 
 ## Como começamos
 
