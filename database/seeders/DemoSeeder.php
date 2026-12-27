@@ -16,6 +16,7 @@ use App\Services\Sst\SstSchedule;
 use App\Support\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -239,6 +240,8 @@ class DemoSeeder extends Seeder
         $this->row('broadcast_campaigns', ['tenant_id' => $tenant, 'channel_id' => $channels['evolution_go'], 'name' => 'Aviso de feriado', 'message' => 'Olá {{nome}}, na próxima segunda a loja abre às 12h.', 'status' => 'scheduled', 'interval_seconds' => 10, 'total_contacts' => 12, 'scheduled_at' => $this->now->copy()->addDays(2)->setTime(9, 0), 'created_by' => $admin]);
 
         $this->wabaDemo($tenant, $contacts, $queues['Vendas']);
+        $this->adsDemo($tenant);
+        $this->csatDemo($tenant);
         $this->pdvDemo($tenant, $admin, $agents, $contacts, $products);
         $this->sstDemo($tenant);
     }
@@ -1080,6 +1083,103 @@ TXT]);
         DB::table('user_roles')->insert(['id' => Schema::newId(), 'user_id' => $id, 'tenant_id' => $tenant, 'role' => $role, 'created_at' => $this->now]);
 
         return $id;
+    }
+
+    /**
+     * Anúncios: contas do Meta Ads e do Google Ads com 14 dias de investimento, origem nas conversas, nos contatos
+     * e nos cards do CRM (alguns ganhos), e pesquisa de satisfação enviada nas conversas encerradas.
+     */
+    private function adsDemo(string $tenant): void
+    {
+        if (! DB::getSchemaBuilder()->hasTable('ad_spend')) {
+            return;
+        }
+        $ads = [
+            ['meta', 'instagram', 'Coleção de verão', 'Público feminino 25-45', 'Vestido midi azul', '120210000000001', 38.5, 4200, 96],
+            ['meta', 'facebook', 'Liquidação de inverno', 'Clientes antigos', 'Combo 3 peças', '120210000000002', 22.0, 2600, 51],
+            ['google', 'google', 'Pesquisa - moda atacado', 'Atacado feminino', 'Atacado a partir de R$ 500', '701230000001', 31.0, 1900, 74],
+        ];
+        $accounts = [
+            'meta' => $this->row('ad_accounts', ['tenant_id' => $tenant, 'platform' => 'meta', 'name' => 'Bella Moda - Instagram e Facebook', 'external_id' => 'act_100200300', 'currency' => 'BRL', 'credentials' => Crypt::encryptString(json_encode(['demo' => true])), 'status' => 'active', 'synced_at' => $this->now->copy()->subHours(2)]),
+            'google' => $this->row('ad_accounts', ['tenant_id' => $tenant, 'platform' => 'google', 'name' => 'Bella Moda - Google Ads', 'external_id' => '1234567890', 'currency' => 'BRL', 'credentials' => Crypt::encryptString(json_encode(['demo' => true])), 'status' => 'active', 'synced_at' => $this->now->copy()->subHours(2)]),
+        ];
+        foreach ($ads as $k => [$platform, , $campaign, $adset, $ad, $adId, $spend, $impressions, $clicks]) {
+            for ($d = 13; $d >= 0; $d--) {
+                $f = 0.75 + (($d * 7 + $k * 3) % 10) / 20;
+                DB::table('ad_spend')->insert(['id' => Schema::newId(), 'tenant_id' => $tenant, 'account_id' => $accounts[$platform], 'platform' => $platform, 'date' => $this->now->copy()->subDays($d)->toDateString(),
+                    'campaign_id' => 'c'.$adId, 'campaign' => $campaign, 'adset_id' => 's'.$adId, 'adset' => $adset, 'ad_id' => $adId, 'ad' => $ad,
+                    'spend' => round($spend * $f, 2), 'impressions' => (int) ($impressions * $f), 'clicks' => (int) ($clicks * $f)]);
+            }
+        }
+        $origin = function (int $i) use ($ads): array {
+            [$platform, $source, $campaign, $adset, $ad, $adId] = $ads[$i % 3];
+
+            return array_filter(['type' => $platform === 'meta' ? 'ad' : 'utm', 'platform' => $platform, 'source' => $source, 'medium' => $platform === 'google' ? 'cpc' : null,
+                'campaign' => $campaign, 'adset' => $adset, 'ad' => $ad, 'ad_id' => $adId, 'at' => $this->now->copy()->subDays($i)->toIso8601String()]);
+        };
+        $tickets = DB::table('tickets')->where('tenant_id', $tenant)->orderBy('created_at')->get(['id', 'contact_id', 'status', 'closed_at', 'created_at']);
+        foreach ($tickets as $i => $t) {
+            if ($t->status === 'closed') {
+                DB::table('tickets')->where('id', $t->id)->update(['csat_sent_at' => $t->closed_at ?? $t->created_at]);
+            }
+            if ($i % 4 === 3) {
+                continue; // nem toda conversa vem de anúncio
+            }
+            $o = json_encode($origin($i));
+            DB::table('tickets')->where('id', $t->id)->update(['origin' => $o]);
+            if ($t->contact_id) {
+                DB::table('contacts')->where('id', $t->contact_id)->whereNull('origin')->update(['origin' => $o]);
+            }
+        }
+        foreach (DB::table('crm_leads')->where('tenant_id', $tenant)->whereNotNull('contact_id')->orderBy('position')->get(['id', 'contact_id']) as $l) {
+            $o = DB::table('contacts')->where('id', $l->contact_id)->value('origin');
+            if ($o) {
+                DB::table('crm_leads')->where('id', $l->id)->update(['origin' => $o]);
+            }
+        }
+        // Vendas fechadas que vieram de anúncio, para o retorno (ROAS) aparecer
+        foreach (DB::table('crm_leads')->where('tenant_id', $tenant)->where('status', 'won')->orderByDesc('value')->limit(3)->pluck('id') as $i => $id) {
+            DB::table('crm_leads')->where('id', $id)->update(['origin' => json_encode($origin($i)), 'created_at' => $this->now->copy()->subDays(4 + $i), 'closed_at' => $this->now->copy()->subDays(1 + $i)]);
+        }
+    }
+
+    /**
+     * Pesquisa de satisfação: um ano de atendimentos encerrados e avaliados, com notas e comentários variados,
+     * para o Relatório de CSAT, o ranking e o painel de avaliações.
+     */
+    private function csatDemo(string $tenant): void
+    {
+        $agents = DB::table('tickets')->where('tenant_id', $tenant)->whereNotNull('assigned_to')->distinct()->pluck('assigned_to')->values();
+        $queues = DB::table('queues')->where('tenant_id', $tenant)->pluck('id')->values();
+        $channels = DB::table('channels')->where('tenant_id', $tenant)->whereIn('name', ['WhatsApp oficial', 'WhatsApp Loja', 'Instagram', 'Chat do site'])->get(['id', 'type'])->values();
+        $contacts = DB::table('contacts')->where('tenant_id', $tenant)->pluck('id')->values();
+        if ($agents->isEmpty() || $queues->isEmpty() || $channels->isEmpty() || $contacts->isEmpty()) {
+            return;
+        }
+        $notes = [5, 5, 4, 5, 3, 5, 4, 5, 2, 5, 4, 5, 1, 4, 5];
+        $comments = [5 => 'Atendimento excelente, resolveram tudo rapidinho.', 4 => 'Gostei, só demorou um pouco para responder.', 3 => 'Resolveu, mas precisei explicar duas vezes.', 2 => 'Esperei bastante pela resposta.', 1 => 'Não resolveram o meu problema.'];
+        $n = 0;
+        for ($m = 11; $m >= 0; $m--) {
+            $count = 6 + (11 - $m) % 5;
+            for ($k = 0; $k < $count; $k++, $n++) {
+                $at = $this->now->copy()->startOfMonth()->subMonths($m)->addDays(($k * 4 + $n) % 27)->setTime(9 + $n % 8, ($n * 7) % 60);
+                if ($at->greaterThan($this->now)) {
+                    $at = $this->now->copy()->subHours(2 + $k * 5);
+                }
+                $score = $notes[$n % count($notes)];
+                $channel = $channels[$n % $channels->count()];
+                $ticket = $this->row('tickets', ['tenant_id' => $tenant, 'contact_id' => $contacts[$n % $contacts->count()], 'queue_id' => $queues[$n % $queues->count()],
+                    'channel_id' => $channel->id, 'channel' => $channel->type, 'assigned_to' => $agents[$n % $agents->count()], 'status' => 'closed', 'priority' => 'medium',
+                    'last_message' => 'Obrigado pelo atendimento!', 'created_at' => $at, 'updated_at' => $at->copy()->addMinutes(25), 'closed_at' => $at->copy()->addMinutes(25),
+                    'csat_sent_at' => $at->copy()->addMinutes(25), 'evaluation_score' => $n % 6 === 5 ? null : $score]);
+                if ($n % 6 === 5) {
+                    continue; // pesquisa enviada e não respondida
+                }
+                $this->row('evaluations', ['ticket_id' => $ticket, 'contact_id' => $contacts[$n % $contacts->count()], 'agent_id' => $agents[$n % $agents->count()], 'tenant_id' => $tenant,
+                    'score' => $score, 'scale' => 5, 'queue_id' => $queues[$n % $queues->count()], 'channel_id' => $channel->id,
+                    'feedback' => $n % 3 === 0 || $score <= 3 ? $comments[$score] : null, 'created_at' => $at->copy()->addMinutes(30)]);
+            }
+        }
     }
 
     private function row(string $table, array $values): string

@@ -2,7 +2,7 @@
 titulo: Exportar relatórios e ações em massa
 resumo: Baixe relatórios em PDF ou Excel e, com código de confirmação, exporte as mensagens ou encerre vários atendimentos de uma vez.
 categoria: Relatórios
-ordem: 3
+ordem: 4
 telas: /advanced-analytics
 perfil: admin
 video: relatorios/exportar-e-acoes-em-massa

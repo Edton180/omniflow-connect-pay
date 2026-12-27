@@ -1,21 +1,41 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:06.509
+00:00:00.000 --> 00:00:06.512
 Relatórios mostra o volume e o desempenho dos atendimentos. Escolha o período no alto.
 
 2
-00:00:06.509 --> 00:00:12.419
+00:00:06.512 --> 00:00:12.401
 Troque o período para os últimos 30 dias.
 
 3
-00:00:12.419 --> 00:00:17.784
+00:00:12.401 --> 00:00:17.753
 Canais: quantos atendimentos chegaram por cada canal.
 
 4
-00:00:17.784 --> 00:00:24.323
+00:00:17.753 --> 00:00:24.420
 Agentes: desempenho de cada atendente, com a situação dos atendimentos.
 
 5
-00:00:24.323 --> 00:00:30.141
+00:00:24.420 --> 00:00:30.326
 Horários: os horários de pico, para montar a escala da equipe.
+
+6
+00:00:30.326 --> 00:00:38.377
+Desempenho: a 1ª resposta e a duração pela mediana, a capacidade (novos x encerrados) e o CSAT.
+
+7
+00:00:38.377 --> 00:00:43.006
+Mais abaixo, a qualidade por equipe e por atendente.
+
+8
+00:00:43.006 --> 00:00:53.297
+WhatsApp oficial: as mensagens contadas pela Meta, quantas foram cobradas e o custo estimado, por categoria, número, equipe e autor.
+
+9
+00:00:53.298 --> 00:01:02.104
+Anúncios: investimento, conversas e cards do CRM por campanha, com custo por conversa, CPL e retorno (ROAS).
+
+10
+00:01:02.104 --> 00:01:09.851
+Para conectar as contas do Meta Ads e do Google Ads, veja o tutorial Anúncios e origem dos clientes.
