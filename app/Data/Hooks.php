@@ -867,7 +867,12 @@ class Hooks
             }
             if ($ticket) {
                 $old = (array) $ticket;
-                DB::table('tickets')->where('id', $ticket->id)->update(['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()]);
+                // Quem respondeu um atendimento aguardando (ex.: espiando) aceita: fica dele e sai de "Pendente", como no botão Aceitar
+                $accept = ['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()];
+                if ($ticket->status === 'pending') {
+                    $accept['status'] = 'open';
+                }
+                DB::table('tickets')->where('id', $ticket->id)->update($accept);
                 $new = (array) DB::table('tickets')->where('id', $ticket->id)->first();
                 self::afterUpdate('tickets', $new, $old, Viewer::service());
             }

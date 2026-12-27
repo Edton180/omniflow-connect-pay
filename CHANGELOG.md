@@ -19,6 +19,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Lista da Revenda:** busca, filtros (revenda suspensa, saldo baixo, limite cheio, faturas vencidas), faturamento
   mensal e faturas vencidas por revendedor, e cadastro de empresa nova já como parceira.
 - **Planos do revendedor com módulo opcional:** quando liberado, o plano ganha a chave "Incluir o módulo".
+## [12.167.0] - 2026-12-27
+
+### Corrigido
+- **Espiar atendimento:** ao espiar uma conversa que aguarda na fila, aparece um aviso "Você está espiando" com o botão
+  Aceitar dentro da própria conversa (antes só dava para aceitar voltando à lista, o que no celular exigia sair da
+  conversa). Espiar continua sem assumir o atendimento e sem marcar a mensagem do cliente como lida no WhatsApp.
+- **Responder enquanto espia:** quem responde uma conversa aguardando passa a ser o responsável e ela sai de
+  "Pendente" para "Aberto", igual ao botão Aceitar (antes ficava dele, mas ainda como pendente). Nota interna não aceita.
 
 ## [12.166.0] - 2026-12-27
 
