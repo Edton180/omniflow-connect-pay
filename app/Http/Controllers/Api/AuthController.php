@@ -368,7 +368,9 @@ class AuthController extends Controller
             if (RateLimiter::tooManyAttempts($key, 8)) {
                 return DataController::error('Muitas tentativas. Tente de novo em alguns minutos.', 429, 'too_many_requests');
             }
-            if (empty($data['current_password']) || ! Hash::check($data['current_password'], $user->password)) {
+            // No "Entrar como", quem confirma é o super admin, com a senha dele
+            $confirmer = ImpersonationController::impersonator() ?? $user;
+            if (empty($data['current_password']) || ! Hash::check($data['current_password'], $confirmer->password)) {
                 RateLimiter::hit($key, 600);
                 throw ValidationException::withMessages(['current_password' => empty($data['current_password']) ? 'Informe a senha atual para confirmar.' : 'Senha atual incorreta.']);
             }
@@ -398,7 +400,7 @@ class AuthController extends Controller
             if (config('session.driver') === 'database') {
                 DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->where('id', '<>', $request->session()->getId())->delete();
             }
-            Auth::login($user, (int) Settings::get('session_timeout') === 0);
+            Auth::login($user, ! $request->session()->has(ImpersonationController::KEY) && (int) Settings::get('session_timeout') === 0);
             $request->session()->regenerate();
         }
         if (array_intersect($changed, ['email', 'senha'])) {

@@ -1,4 +1,5 @@
 import { test, expect, as, open, api, select } from "./fixtures";
+import { USERS } from "./users";
 
 test.describe("empresas e cobrança (Super Admin)", () => {
   as("superAdmin");
@@ -67,5 +68,33 @@ test.describe("empresa guardada no navegador (Super Admin)", () => {
     await open(page, "/tenant/settings");
     await expect(page.getByRole("heading", { name: "Configurações da Empresa" })).toBeVisible();
     await expect(page.getByText("Algo deu errado")).toHaveCount(0);
+  });
+});
+
+test.describe("entrar como outro usuário (Super Admin)", () => {
+  // Sessão própria: entrar como outro troca a sessão, e a gravada dos outros testes continua valendo
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("entra como a atendente pela tela de usuários e volta", async ({ page }) => {
+    await page.goto("/auth");
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    const login = await api(page, "/auth/login", { email: USERS.superAdmin.email, password: USERS.superAdmin.password });
+    expect(login.status).toBe(200);
+
+    await open(page, "/admin/users");
+    await page.getByPlaceholder(/buscar/i).first().fill(USERS.agent.email);
+    await page.getByRole("button", { name: `Ações de ${USERS.agent.name}` }).first().click();
+    await page.getByRole("menuitem", { name: "Entrar como este usuário" }).click();
+
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByRole("status").filter({ hasText: "como super admin" })).toBeVisible();
+    const session = await api(page, "/auth/session");
+    expect(session.json.session.user.email).toBe(USERS.agent.email);
+    // Telas do super admin ficam fechadas para a atendente
+    expect((await api(page, "/auth/impersonate", { user_id: session.json.session.user.id })).status).toBe(409);
+
+    await page.getByRole("button", { name: "Voltar ao super admin" }).click();
+    await expect(page).toHaveURL(/\/admin\/users/);
+    expect((await api(page, "/auth/session")).json.session.user.email).toBe(USERS.superAdmin.email);
   });
 });

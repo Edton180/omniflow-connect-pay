@@ -45,6 +45,23 @@ module.exports = [
         ],
     },
     {
+        video: 'super-admin/entrar-como-usuario',
+        login: 'superProprio',
+        inicio: '/admin/users',
+        passos: [
+            { legenda: 'Como dono do sistema, o super admin pode entrar na conta de qualquer usuário de qualquer empresa.',
+                acao: (h) => h.digitar('main input[placeholder^="Buscar por nome"]', 'Mariana') },
+            { legenda: 'No menu do usuário, clique em Entrar como este usuário.', foto: true,
+                acao: async (h) => { await h.clicar('main button[aria-label="Ações de Mariana Alves"]', 900); await h.mostrar('[role=menuitem]:has-text("Entrar como este usuário")'); } },
+            { legenda: 'O sistema abre exatamente como a pessoa vê: o menu, as telas, as permissões e o perfil dela.', foto: true,
+                acao: async (h) => { await h.clicar('[role=menuitem]:has-text("Entrar como este usuário")', 3500); await h.mostrar('[role=status]:has-text("como super admin")'); } },
+            { legenda: 'O aviso roxo embaixo lembra em qual conta você está. A entrada fica na sua auditoria, sem aviso para a empresa.',
+                acao: (h) => h.mostrar('[role=status]:has-text("como super admin")', 1500) },
+            { legenda: 'Clique em Voltar ao super admin para retornar à sua conta, sem digitar a senha.',
+                acao: (h) => h.clicar('button:has-text("Voltar ao super admin")', 3000) },
+        ],
+    },
+    {
         video: 'super-admin/revenda',
         login: 'super',
         inicio: '/admin/revenda',

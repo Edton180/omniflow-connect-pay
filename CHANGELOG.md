@@ -2,6 +2,20 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.162.0] - 2026-12-27
+
+### Adicionado
+- **Super admin › Entrar como:** o dono do sistema entra na conta de qualquer usuário (agente, supervisor,
+  administrador, revenda) de qualquer empresa e vê exatamente as telas, o menu, as permissões e o perfil dele.
+  Em Usuários: menu ⋯ › "Entrar como este usuário". Em Empresas: menu ⋯ › "Entrar na empresa" (entra com o
+  administrador mais antigo) e o botão de entrada em "Usuários e funcionalidades".
+- Aviso roxo em todas as telas enquanto usa a conta de outra pessoa, com "Voltar ao super admin" (volta sem senha).
+- No Perfil da conta assumida, trocar senha ou e-mail é confirmado com a senha do super admin. A verificação em duas
+  etapas da pessoa não é pedida. A conta assumida não fica "lembrada" no navegador.
+- Só o super admin pode entrar; não entra em outro super admin nem em usuário desativado. Entrada e volta ficam na
+  auditoria do super admin ("Super admin entrou como o usuário"), sem aviso para a empresa.
+- Tutorial "Entrar como um usuário ou empresa" (texto, imagens e vídeo) na Central de Suporte.
+
 ## [12.161.0] - 2026-12-27
 
 ### Adicionado
