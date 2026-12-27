@@ -1,21 +1,49 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.701
+00:00:00.000 --> 00:00:05.672
 A pesquisa de satisfação é configurada na aba Avaliações.
 
 2
-00:00:05.701 --> 00:00:14.196
-Ligue o sistema de avaliação. Com Enviar automaticamente, o cliente recebe a pergunta quando o atendimento é resolvido.
+00:00:05.672 --> 00:00:14.131
+Ligue o sistema de avaliação. Com Enviar automaticamente, o cliente recebe a pergunta quando o atendimento é encerrado.
 
 3
-00:00:14.196 --> 00:00:18.936
-Escolha a escala: estrelas, notas ou só positivo e negativo.
+00:00:14.131 --> 00:00:24.706
+Em Quando enviar, escolha "Somente se um atendente respondeu" para não pesquisar quem só falou com o chatbot ou a IA.
 
 4
-00:00:18.936 --> 00:00:24.196
-Escreva a mensagem que pede a nota e a mensagem de agradecimento.
+00:00:24.706 --> 00:00:34.871
+Escolha o estilo da nota. A prévia mostra como a pergunta chega ao cliente. Aqui, Emojis com 5 níveis.
 
 5
-00:00:24.196 --> 00:00:31.638
-Salve. As notas aparecem em Relatórios › Avaliações, com o ranking dos atendentes.
+00:00:34.871 --> 00:00:40.845
+Também há Estrelas, Carinhas com 3 níveis e a Nota de 0 a 10 (NPS).
+
+6
+00:00:40.845 --> 00:00:48.316
+Ligue Pedir comentário depois da nota para o cliente escrever o motivo. O comentário aparece no relatório.
+
+7
+00:00:48.316 --> 00:00:53.663
+Escreva a mensagem que pede a nota e a mensagem de agradecimento.
+
+8
+00:00:53.663 --> 00:00:58.345
+Salve as configurações.
+
+9
+00:00:58.345 --> 00:01:08.344
+Em Pesquisas por canal e equipe, crie uma pergunta própria para um canal ou uma equipe. Clique em Nova pesquisa.
+
+10
+00:01:08.344 --> 00:01:17.412
+Dê um nome e marque a equipe Vendas. Nenhum canal marcado vale para todos os canais.
+
+11
+00:01:17.412 --> 00:01:30.493
+Escolha o estilo e escreva a pergunta. Campos vazios usam a configuração geral.
+
+12
+00:01:30.493 --> 00:01:40.316
+Salve. Vale a pesquisa mais específica; sem nenhuma que combine, vale a configuração geral.

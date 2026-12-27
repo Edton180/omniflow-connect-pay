@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.737
+Webhooks de saída avisam outro sistema (ERP, N8N, Make) na hora em que algo acontece no Omniflow.
+
+2
+00:00:07.737 --> 00:00:12.233
+Clique em Novo webhook.
+
+3
+00:00:12.233 --> 00:00:22.655
+Dê um nome e informe o endereço que vai receber os avisos.
+
+4
+00:00:22.655 --> 00:00:29.885
+O token de assinatura já vem gerado. Com ele o seu sistema confere que o aviso veio mesmo do Omniflow.
+
+5
+00:00:29.885 --> 00:00:38.528
+Marque os eventos: conversas, mensagens, contatos, cards do CRM e modelos de mensagem.
+
+6
+00:00:38.528 --> 00:00:47.583
+Para receber só parte das conversas, marque os canais e as filas. Sem nenhum marcado, chegam todos.
+
+7
+00:00:47.583 --> 00:00:52.215
+Clique em Salvar.
+
+8
+00:00:52.215 --> 00:01:00.313
+Cada webhook mostra os eventos e o último envio. Testar manda um aviso de teste; o botão liga e desliga.
+
+9
+00:01:00.313 --> 00:01:09.956
+Para conferir a origem, o seu sistema calcula a assinatura do corpo com o token e compara com o cabeçalho X-OmniFlow-Signature.

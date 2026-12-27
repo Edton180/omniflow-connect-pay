@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.188
+Em Relatórios › Anúncios você vê de onde vieram as conversas e os cards do CRM, e quanto custou cada um.
+
+2
+00:00:08.188 --> 00:00:16.987
+No alto: investimento, conversas de anúncio, custo por conversa, cards no CRM, custo por card (CPL) e retorno (ROAS).
+
+3
+00:00:16.987 --> 00:00:24.737
+Campanhas soma os anúncios de cada campanha. Vendas é o valor dos cards ganhos que vieram dela.
+
+4
+00:00:24.737 --> 00:00:30.551
+Anúncios mostra cada anúncio com as conversas que ele abriu.
+
+5
+00:00:30.551 --> 00:00:39.052
+Filtre por plataforma: Meta Ads, Google Ads ou outras origens.
+
+6
+00:00:39.052 --> 00:00:44.863
+Volte para todas as plataformas.
+
+7
+00:00:44.863 --> 00:00:52.558
+Em Contas de anúncio ficam as contas conectadas. O investimento é atualizado a cada 3 horas.
+
+8
+00:00:52.558 --> 00:00:56.901
+Clique em Conectar conta.
+
+9
+00:00:56.901 --> 00:01:08.870
+No Meta Ads, informe o ID da conta de anúncios (act_...) e um token de acesso com permissão de leitura dos anúncios.
+
+10
+00:01:08.870 --> 00:01:21.926
+No Google Ads, informe o ID do cliente, o token de desenvolvedor e os dados do OAuth (Client ID, Client secret e Refresh token).
+
+11
+00:01:21.926 --> 00:01:29.692
+Os dados ficam guardados criptografados. Clique em Conectar para salvar. Aqui vamos cancelar.
+
+12
+00:01:29.692 --> 00:01:39.134
+A origem chega sozinha: anúncio clique para WhatsApp (Facebook e Instagram) e link com UTM no chat do site.
+
+13
+00:01:39.134 --> 00:01:49.714
+Em Contatos, o selo mostra o primeiro anúncio de onde o cliente veio. Passe o mouse para ver campanha, conjunto e anúncio.
+
+14
+00:01:49.714 --> 00:02:02.941
+Na conversa, a origem fica nos dados do contato. Conversa nova do mesmo cliente, em até 30 dias, herda a origem.
+
+15
+00:02:02.941 --> 00:02:11.184
+Passe o mouse no selo para ver a plataforma, a campanha, o conjunto e o anúncio.
+
+16
+00:02:11.184 --> 00:02:21.661
+No CRM, o card também mostra a origem. O filtro de origem separa Meta Ads, Google Ads, outras origens e sem origem.
+
+17
+00:02:21.661 --> 00:02:29.577
+Filtre só os cards que vieram do Meta Ads.
+
+18
+00:02:29.577 --> 00:02:40.083
+Para indicar a origem à mão (indicação, evento, campanha), edite o card.
+
+19
+00:02:40.083 --> 00:02:49.282
+Em Origem, use Alterar ou Informar e escolha de onde veio, a campanha, o conjunto e o anúncio.
+
+20
+00:02:49.282 --> 00:02:59.843
+Clique em Usar esta origem e salve o card. A venda ganha entra no retorno (ROAS) da campanha.
