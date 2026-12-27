@@ -182,6 +182,7 @@ const companyGroups: NavGroupDef[] = [
       { titleKey: "navigation.sstRiskMatrix", href: "/sst/matriz", icon: Grid3x3 },
       { titleKey: "navigation.sstExams", href: "/sst/exames", icon: Stethoscope },
       { titleKey: "navigation.sstExamSchedules", href: "/sst/agenda", icon: CalendarClock },
+      { titleKey: "navigation.sstClinic", href: "/sst/atendimento", icon: HeartPulse },
       { titleKey: "navigation.sstLeaves", href: "/sst/afastamentos", icon: Ambulance },
       { titleKey: "navigation.sstPpe", href: "/sst/epi", icon: HardHat },
       { titleKey: "navigation.sstTrainings", href: "/sst/treinamentos", icon: GraduationCap },

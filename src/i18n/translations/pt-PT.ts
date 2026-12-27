@@ -243,6 +243,7 @@ export const ptPT = {
     sstRiskMatrix: 'Matriz de risco',
     sstExams: 'Exames',
     sstExamSchedules: 'Agenda de exames',
+    sstClinic: 'Sala de atendimento',
     sstLeaves: 'Baixas e acidentes',
     sstPpe: 'EPI e EPC',
     sstTrainings: 'Formações',

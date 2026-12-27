@@ -167,6 +167,8 @@ return [
     'sst_exam_rules' => ['all' => ['tenant']],
     'sst_asos' => ['all' => ['tenant']],
     'sst_exam_schedules' => ['all' => ['tenant']],
+    'sst_clinical_forms' => ['all' => ['tenant']],
+    'sst_consultations' => ['all' => ['tenant']],
     'sst_accidents' => ['all' => ['tenant']],
     'sst_leaves' => ['all' => ['tenant']],
     'sst_ppe' => ['all' => ['tenant']],

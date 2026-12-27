@@ -54,6 +54,8 @@ class SstRules
         'order_id' => ['sst_work_orders', false],
         'inspection_id' => ['sst_inspections', true],
         'checklist_id' => ['sst_checklists', false],
+        'schedule_id' => ['sst_exam_schedules', true],
+        'form_id' => ['sst_clinical_forms', false],
     ];
 
     /** Assuntos da NR-12 usados nas não conformidades das máquinas. */
@@ -83,6 +85,7 @@ class SstRules
             'status' => ['draft', 'issued'],
         ],
         'sst_employee_exams' => ['result' => ['normal', 'alterado']],
+        'sst_consultations' => ['status' => ['waiting', 'called', 'in_progress', 'done', 'missed'], 'kind' => ['admissional', 'periodico', 'retorno', 'mudanca', 'demissional', 'monitoracao']],
         'sst_exam_schedules' => [
             'kind' => ['admissional', 'periodico', 'retorno', 'mudanca', 'demissional', 'monitoracao'],
             'status' => ['scheduled', 'done', 'missed', 'canceled'],
