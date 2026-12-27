@@ -242,6 +242,7 @@ class DemoSeeder extends Seeder
         $this->wabaDemo($tenant, $contacts, $queues['Vendas']);
         $this->adsDemo($tenant);
         $this->csatDemo($tenant);
+        $this->extrasDemo($tenant);
         $this->pdvDemo($tenant, $admin, $agents, $contacts, $products);
         $this->sstDemo($tenant);
     }
@@ -1179,6 +1180,32 @@ TXT]);
                     'score' => $score, 'scale' => 5, 'queue_id' => $queues[$n % $queues->count()], 'channel_id' => $channel->id,
                     'feedback' => $n % 3 === 0 || $score <= 3 ? $comments[$score] : null, 'created_at' => $at->copy()->addMinutes(30)]);
             }
+        }
+    }
+
+    /**
+     * Extras: a atendente também trabalha na Loja do Centro (Trocar de empresa no menu da conta) e
+     * sugestões de melhoria das empresas para o super admin responder.
+     */
+    private function extrasDemo(string $tenant): void
+    {
+        if (! DB::getSchemaBuilder()->hasTable('suggestions')) {
+            return;
+        }
+        $centro = DB::table('tenants')->where('name', 'Loja do Centro')->value('id');
+        $atendente = DB::table('users')->where('email', 'atendente@demo.omniflow')->value('id');
+        if ($centro && $atendente) {
+            $this->row('user_roles', ['user_id' => $atendente, 'tenant_id' => $centro, 'role' => 'agent']);
+        }
+        $gerente = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
+        foreach ([
+            [$tenant, $gerente, 'melhoria', 'Queria filtrar o relatório de atendimentos por etiqueta.', '/advanced-analytics', 'nova', null, 2],
+            [$tenant, $atendente, 'problema', 'O áudio às vezes demora para carregar no celular.', '/view-tickets', 'analise', 'Estamos vendo com a equipe técnica.', 5],
+            [$centro, null, 'melhoria', 'Poder agendar o disparo em massa para toda segunda-feira.', '/broadcast', 'planejada', 'Boa ideia! Entra na próxima versão.', 9],
+            [$centro, null, 'elogio', 'O PDV ficou muito rápido depois da última atualização.', '/pdv', 'feita', 'Obrigado pelo retorno!', 14],
+        ] as [$t, $u, $cat, $msg, $page, $status, $reply, $days]) {
+            $this->row('suggestions', ['tenant_id' => $t, 'user_id' => $u, 'category' => $cat, 'message' => $msg, 'page' => $page, 'status' => $status, 'reply' => $reply,
+                'created_at' => $this->now->copy()->subDays($days), 'updated_at' => $this->now->copy()->subDays($days)]);
         }
     }
 

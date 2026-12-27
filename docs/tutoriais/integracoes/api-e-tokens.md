@@ -44,7 +44,6 @@ As respostas são JSON. Erros voltam com o código HTTP 401, 404 ou 422 e a mens
 
 Em **Testar a API**, cole um token e clique em **Conferir token e canais**. Depois, informe um telefone, escolha o canal e envie uma mensagem de teste.
 
-![Testar a API](midia/integracoes/api-e-tokens-4.jpg)
 
 ## Limitar por IP e login integrado
 
@@ -60,3 +59,11 @@ No quadro **Ações e menus personalizados**, clique em **Nova ação** para cri
 4. Marque quem vê o botão e clique em **Salvar**.
 
 O endereço recebe `omniflow_token`, assinado com o **segredo da assinatura** mostrado no quadro. Com ele, o seu sistema sabe quem clicou e de qual conversa e contato. **Gerar outro** troca o segredo.
+
+![Nova ação](midia/integracoes/api-e-tokens-4.jpg)
+
+![Ação salva](midia/integracoes/api-e-tokens-5.jpg)
+
+Na conversa, o botão de raio **Ações** mostra os botões criados. Com **Dentro do Omniflow**, a tela do seu sistema abre ao lado da conversa:
+
+![Ação aberta na conversa](midia/integracoes/api-e-tokens-6.jpg)

@@ -182,4 +182,41 @@ module.exports = [
                 acao: (h) => h.ir('/audit-logs') },
         ],
     },
+    {
+        video: 'super-admin/sugestoes-e-status',
+        login: 'super',
+        inicio: '/admin/sugestoes-e-status',
+        passos: [
+            { legenda: 'Em Sugestões e status chegam as ideias que as empresas mandam pelo botão Sugerir melhoria, com a empresa, a pessoa e a tela.', foto: true,
+                acao: (h) => h.mostrar('main :text("Sugestões das empresas")', 1500) },
+            { legenda: 'Filtre pela situação: recebidas, em análise, planejadas, feitas ou não vamos fazer.',
+                acao: async (h) => { await h.clicar('main button[aria-label="Filtrar por situação"]', 900); await h.clicar('[role=option]:has-text("Recebida")', 1200); } },
+            { legenda: 'Clique numa sugestão para abrir.',
+                acao: (h) => h.clicar(h.page.locator('main button:has-text("filtrar o relatório")').first(), 1200) },
+            { legenda: 'Troque a situação e escreva uma resposta. A pessoa vê as duas em Sugerir melhoria › Minhas sugestões.',
+                acao: async (h) => {
+                    await h.clicar(dialogo(h).locator('button[aria-label="Situação"]'), 800); await h.clicar('[role=option]:has-text("Planejada")', 900);
+                    await h.digitar('#sug-reply', 'Ótima ideia! O filtro por etiqueta entra na próxima versão.');
+                } },
+            { legenda: 'Clique em Salvar.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Salvar")'), 1500) },
+            { legenda: 'Na aba Página de status, avise os clientes de uma instabilidade ou manutenção. Clique em Novo aviso.',
+                acao: async (h) => { await aba(h, 'Página de status'); await h.clicar('main button:has-text("Novo aviso")', 1200); } },
+            { legenda: 'Escolha o módulo e a gravidade (lentidão, fora do ar ou manutenção), escreva o título e os detalhes.', foto: true,
+                acao: async (h) => {
+                    await h.digitar('#inc-title', 'Lentidão no envio de mensagens do WhatsApp');
+                    await h.digitar('#inc-msg', 'Algumas mensagens estão demorando alguns minutos para sair. A equipe já está resolvendo.');
+                } },
+            { legenda: 'Clique em Publicar. O aviso aparece na hora na página pública de status.',
+                acao: (h) => h.clicar(dialogo(h).locator('button:has-text("Publicar")'), 1500) },
+            { legenda: 'A página /status mostra a situação de cada módulo. O sistema confere sozinho o banco, as rotinas e a fila de envios.', foto: true,
+                acao: (h) => h.ir('/status') },
+            { legenda: 'Quando tudo voltar ao normal, clique em Resolvido. O aviso vai para o histórico dos últimos 30 dias.',
+                acao: async (h) => { await h.ir('/admin/sugestoes-e-status'); await aba(h, 'Página de status'); await h.clicar('main button:has-text("Resolvido")', 1500); } },
+            { legenda: 'O site também tem o gerador de link do WhatsApp, uma ferramenta grátis que atrai visitas do Google.',
+                acao: (h) => h.ir('/gerador-de-link-whatsapp') },
+            { legenda: 'Digite o número e a mensagem: o link e o QR Code ficam prontos para copiar, testar e baixar.', foto: true,
+                acao: async (h) => { await h.digitar('#wa-phone', '11999998888'); await h.digitar('#wa-msg', 'Olá! Quero saber mais sobre os produtos.'); await h.esperar(1200); } },
+        ],
+    },
 ];

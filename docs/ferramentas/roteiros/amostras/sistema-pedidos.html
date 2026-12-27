@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Página de exemplo usada no tutorial de ações personalizadas: faz o papel do sistema da empresa. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pedidos do cliente</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #f8fafc; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: #6b7280; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+  th { background: #f1f5f9; font-weight: 600; }
+  .ok { color: #15803d; } .wait { color: #b45309; }
+  code { font-size: 12px; background: #eef2ff; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+</style>
+</head>
+<body>
+  <h1>Sistema da loja · Pedidos do cliente</h1>
+  <p>Aberto pela ação do Omniflow. O sistema recebeu: <code id="token">omniflow_token</code></p>
+  <table>
+    <tr><th>Pedido</th><th>Data</th><th>Itens</th><th>Total</th><th>Situação</th></tr>
+    <tr><td>#10482</td><td>22/12</td><td>Vestido midi azul (2)</td><td>R$ 459,80</td><td class="wait">Em separação</td></tr>
+    <tr><td>#10317</td><td>05/12</td><td>Combo 3 peças</td><td>R$ 289,90</td><td class="ok">Entregue</td></tr>
+    <tr><td>#10102</td><td>18/11</td><td>Blusa de linho (3)</td><td>R$ 387,00</td><td class="ok">Entregue</td></tr>
+  </table>
+  <script>
+    var t = new URLSearchParams(location.search).get('omniflow_token');
+    if (t) document.getElementById('token').textContent = 'omniflow_token = ' + t.slice(0, 48) + '…';
+  </script>
+</body>
+</html>
