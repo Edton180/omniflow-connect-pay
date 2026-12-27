@@ -2,12 +2,61 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.167.0] - 2026-12-27
+## [12.172.0] - 2026-12-27
 
 ### Alterado
 - **Voltar ao super admin:** o aviso grande no rodapé virou um selo pequeno no cabeçalho, ao lado dos botões
   (nome da conta + botão "Voltar"), sem cobrir nenhum botão da tela. No celular aparecem só os ícones. Nas telas
   sem cabeçalho (pagamento pendente, assistente inicial) o mesmo selo fica pequeno no canto de cima.
+
+## [12.170.0] - 2026-12-27
+
+### Corrigido
+- **PDV nas empresas de demonstração:** só a Bella Moda tinha loja e caixa; as outras sete abriam o PDV sem loja
+  para vender. Agora cada uma tem loja (Loja do Centro e Padaria com matriz e filial), caixa aberto, vendas do dia e
+  dos últimos dias e permissões do PDV para o atendente (desconto até 5%) e o supervisor.
+- **Menu da equipe:** o atendente e o supervisor não viam PDV (caixa) e OS, CRM e Produtos, mesmo podendo usá-los.
+  Agora aparecem para toda a equipe (o perfil de acesso e o plano continuam podendo esconder). Financeiro e
+  Avaliações aparecem também para gerente e supervisor.
+
+### Adicionado
+- **Planos de exemplo na demonstração:** o super admin já encontra quatro planos (Essencial, Profissional, Completo +
+  Segurança do Trabalho e Anual Profissional) para editar ou excluir, e cada revenda tem os seus planos para os
+  clientes (Loja Start e Loja Plus, Conecta Básico e Conecta Pro). Todas as empresas de demonstração ficam num plano
+  com todos os módulos. Desligar a chave apaga também esses planos.
+
+## [12.169.0] - 2026-12-27
+
+### Adicionado
+- **Equipe da plataforma:** o super admin cadastra as pessoas da Empresa Master (atendentes, supervisores, gerentes)
+  em Usuários, como em qualquer empresa, e em Configurações da empresa › Usuários › **Equipe da plataforma** (vale sempre
+  para a Empresa Master, qualquer que seja a empresa aberta no topo) marca o
+  que cada uma também pode fazer na plataforma: **Empresas e usuários** (criar e editar empresas, plano, validade,
+  limites e os usuários delas), **Revenda** (parceiras, clientes e ganhos), **Suporte às empresas** (atender e ver as
+  conversas, canais, CRM, produtos e ordens de serviço de todas as empresas e entrar como um usuário delas, sem aviso de
+  que alguém assumiu), **Cobrança da plataforma** (receita, faturas, comprovantes e baixa de pagamentos) e **Aparência
+  e site** (editor do site e temas). Cada pessoa vê no menu só as telas liberadas.
+- O dono continua sendo o super admin: só ele libera ou tira essas áreas, cria outro super admin e mexe na conta dele.
+  Servidor, backup, atualização, domínios, configurações do sistema e gateways de pagamento ficam só com ele. A equipe
+  do suporte não entra na conta de quem é da Empresa Master, e ninguém da equipe apaga empresas.
+
+## [12.168.0] - 2026-12-27
+
+### Corrigido
+- **Revenda › Abrir painel › Entrar não entrava no cliente:** o super admin voltava para o próprio Painel Super Admin.
+  Agora **Entrar** abre a empresa do cliente como o administrador dela, com a faixa **Voltar ao super admin**.
+- **Parceiro também não entrava no cliente:** a escolha do cliente era apagada durante a própria recarga da página. Agora
+  **Entrar** abre a empresa-cliente e **Voltar para minha empresa** retorna.
+- **Botão Entrar e selo Ativo ilegíveis** em alguns temas (fundo branco sem texto): cores fixas e legíveis.
+
+## [12.167.0] - 2026-12-27
+
+### Corrigido
+- **Espiar atendimento:** ao espiar uma conversa que aguarda na fila, aparece um aviso "Você está espiando" com o botão
+  Aceitar dentro da própria conversa (antes só dava para aceitar voltando à lista, o que no celular exigia sair da
+  conversa). Espiar continua sem assumir o atendimento e sem marcar a mensagem do cliente como lida no WhatsApp.
+- **Responder enquanto espia:** quem responde uma conversa aguardando passa a ser o responsável e ela sai de
+  "Pendente" para "Aberto", igual ao botão Aceitar (antes ficava dele, mas ainda como pendente). Nota interna não aceita.
 
 ## [12.166.0] - 2026-12-27
 

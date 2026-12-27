@@ -36,6 +36,8 @@ use App\Services\Sst\SstRules;
 use App\Services\Sst\SstSchedule;
 use App\Services\Sst\SstTrainings;
 use App\Services\Tickets\TicketDistributor;
+use App\Support\MasterTenant;
+use App\Support\PlatformTeam;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -95,6 +97,7 @@ class Hooks
     public static function beforeInsert(string $table, array $row, Viewer $viewer): array
     {
         self::guardTenant($table, $row, null, $viewer);
+        self::guardOwner($table, $row, null, $viewer);
         $now = self::now();
         foreach (['created_at', 'updated_at'] as $col) {
             if (Schema::hasColumn($table, $col) && empty($row[$col])) {
@@ -206,6 +209,7 @@ class Hooks
             return $changes;
         }
         self::guardTenant($table, $changes, $old, $viewer);
+        self::guardOwner($table, array_merge($old, $changes), $old, $viewer);
         if ($table === 'custom_actions') {
             self::checkActionUrl($changes);
         }
@@ -307,7 +311,7 @@ class Hooks
                 break;
             case 'tenants':
                 // Plano, validade, limites e revenda só mudam pelo administrador do sistema ou pelo pagamento
-                if (! $viewer->isSuperAdmin && ! $viewer->isService) {
+                if (! $viewer->isSuperAdmin && ! $viewer->isService && ! array_intersect(PlatformTeam::BILLING_AREAS, $viewer->platformAreas)) {
                     $changes = array_diff_key($changes, array_flip(['expiry_date', 'subscription_status', 'plan_id', 'is_active', 'max_users', 'max_tickets', 'max_connections',
                         'is_partner', 'is_demo', 'partner_max_clients', 'parent_tenant_id',
                         'partner_payout_mode', 'partner_split_accounts', 'partner_fee_percent',
@@ -328,6 +332,7 @@ class Hooks
 
     public static function beforeDelete(string $table, array $old, Viewer $viewer): void
     {
+        self::guardOwner($table, $old, $old, $viewer);
         if ($table === 'crm_columns') {
             CrmRules::checkColumnDelete($old);
         }
@@ -712,9 +717,42 @@ class Hooks
      * registro (ou o próprio perfil) para outra empresa. Vale para todas as tabelas com tenant_id, além
      * das regras de app/Data/policies.php. O administrador do sistema e as rotinas do servidor passam.
      */
+    /**
+     * O dono do sistema continua sendo o super admin: só ele dá papel de super admin ou acesso à
+     * plataforma (platform_*) e só ele mexe no perfil e nos papéis de um super admin.
+     */
+    private static function guardOwner(string $table, array $row, ?array $old, Viewer $viewer): void
+    {
+        if ($viewer->isSuperAdmin || $viewer->isService || ! in_array($table, ['user_roles', 'profiles'], true)) {
+            return;
+        }
+        $denied = new DataException('Somente o administrador do sistema altera esta conta ou estas permissões.', 403, 'forbidden');
+        if ($table === 'user_roles') {
+            foreach ([$row['role'] ?? null, $old['role'] ?? null] as $role) {
+                if ($role === 'super_admin' || PlatformTeam::isRole($role)) {
+                    throw $denied;
+                }
+            }
+        }
+        // Equipe da Empresa Master: só quem administra a Empresa Master cuida dela (a equipe da plataforma não)
+        $master = MasterTenant::id();
+        $self = $table === 'profiles' && ($old['id'] ?? $row['id'] ?? null) === $viewer->id;
+        if ($master && ! $self && in_array($master, [$row['tenant_id'] ?? null, $old['tenant_id'] ?? null], true) && ! $viewer->isAdminOf($master)) {
+            throw $denied;
+        }
+        $userId = $table === 'profiles' ? ($old['id'] ?? null) : ($old['user_id'] ?? $row['user_id'] ?? null);
+        if ($old !== null && $userId && DB::table('user_roles')->where('user_id', $userId)->where('role', 'super_admin')->exists()) {
+            throw $denied;
+        }
+    }
+
     private static function guardTenant(string $table, array $row, ?array $old, Viewer $viewer): void
     {
         if ($viewer->isSuperAdmin || $viewer->isService || ! Schema::hasColumn($table, 'tenant_id') || ! array_key_exists('tenant_id', $row)) {
+            return;
+        }
+        // Equipe da plataforma (ex.: área Empresas) grava nas empresas clientes
+        if (PlatformTeam::coversTable($viewer->platformAreas, $table, $old === null ? 'insert' : 'update')) {
             return;
         }
         $new = $row['tenant_id'] !== null ? (string) $row['tenant_id'] : null;
@@ -866,7 +904,12 @@ class Hooks
             }
             if ($ticket) {
                 $old = (array) $ticket;
-                DB::table('tickets')->where('id', $ticket->id)->update(['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()]);
+                // Quem respondeu um atendimento aguardando (ex.: espiando) aceita: fica dele e sai de "Pendente", como no botão Aceitar
+                $accept = ['assigned_to' => $msg['sender_id'], 'updated_at' => self::now()];
+                if ($ticket->status === 'pending') {
+                    $accept['status'] = 'open';
+                }
+                DB::table('tickets')->where('id', $ticket->id)->update($accept);
                 $new = (array) DB::table('tickets')->where('id', $ticket->id)->first();
                 self::afterUpdate('tickets', $new, $old, Viewer::service());
             }
@@ -895,7 +938,9 @@ class Hooks
     /** Super admin que não faz parte da empresa da conversa (suporte do dono do sistema). */
     private static function isSupportIntervention(string $userId, string $tenantId): bool
     {
-        if (! DB::table('user_roles')->where('user_id', $userId)->where('role', 'super_admin')->exists()) {
+        $support = DB::table('user_roles')->where('user_id', $userId)
+            ->where(fn ($q) => $q->where('role', 'super_admin')->orWhere(fn ($p) => $p->where('role', PlatformTeam::role('suporte'))->where('tenant_id', MasterTenant::id())));
+        if (! $support->exists()) {
             return false;
         }
 

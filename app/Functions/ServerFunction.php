@@ -38,6 +38,14 @@ abstract class ServerFunction
         }
     }
 
+    /** Super admin ou pessoa da equipe dele com esta área da plataforma liberada. */
+    protected function requirePlatform(Viewer $viewer, string $area): void
+    {
+        if (! $viewer->canPlatform($area)) {
+            $this->fail('Acesso negado. Peça ao administrador do sistema para liberar esta área.', 403);
+        }
+    }
+
     protected function requireAdmin(Viewer $viewer, ?string $tenantId = null): void
     {
         if ($viewer->isSuperAdmin) {

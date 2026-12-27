@@ -22,7 +22,7 @@ class DashboardStats extends ServerFunction
     public function handle(Request $request, Viewer $viewer): array
     {
         $tenant = $request->input('tenantId') ?: null;
-        if ($tenant ? ! $viewer->canAccessTenant($tenant) : ! $viewer->isSuperAdmin) {
+        if ($tenant ? ! $viewer->canAccessTenant($tenant) : ! ($viewer->isSuperAdmin || $viewer->platformAreas)) {
             $this->fail('Sem acesso a estes números.', 403);
         }
         $days = max(1, min(90, (int) $request->input('days', 7)));

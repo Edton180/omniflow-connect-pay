@@ -46,7 +46,7 @@ class RpcController extends Controller
             ->orderByDesc('p.created_at')
             ->select('p.id', 'u.email', 'p.full_name', 'p.phone', 'p.tenant_id', 't.name as tenant_name', 'p.created_at');
         $memberOf = [];
-        if (! $viewer->isSuperAdmin) {
+        if (! $viewer->canPlatform('empresas')) {
             abort_unless($viewer->adminTenantIds, 403, 'Apenas administradores.');
             // Também quem faz parte da empresa com a empresa ativa em outra (trabalha em mais de uma)
             $memberOf = DB::table('user_roles')->whereIn('tenant_id', $viewer->adminTenantIds)->pluck('tenant_id', 'user_id')->all();

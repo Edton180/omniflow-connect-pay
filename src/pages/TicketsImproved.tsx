@@ -1385,6 +1385,14 @@ export default function TicketsImproved() {
 
             {/* Input de Mensagem */}
             <div className={`border-t p-4 ${isPrivateNote ? "bg-amber-50 dark:bg-amber-950/30" : "bg-card"}`}>
+              {/* Espiando: conversa aguardando aberta sem aceitar; dá para aceitar daqui (também no celular) */}
+              {selectedTicket.status === "pending" && !selectedTicket.assigned_to && !supportMode && (
+                <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" data-testid="espiando">
+                  <Eye className="h-4 w-4 shrink-0" />
+                  <span className="flex-1">Você está espiando: o atendimento continua na fila. Se responder, ele passa a ser seu.</span>
+                  <Button size="sm" className="h-7 px-3 text-xs" onClick={() => acceptTicket(selectedTicket)}>Aceitar</Button>
+                </div>
+              )}
               {waba.isWaba && !replyTo && (
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <WabaWindowStrip windowOpen={waba.windowOpen} closesAt={waba.closesAt} />

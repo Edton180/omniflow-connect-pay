@@ -62,19 +62,24 @@ class DemoCompaniesTest extends TestCase
             $this->assertSame(0, DB::table('sst_professionals')->where('tenant_id', $t)->where('is_active', true)->whereNull('user_id')->count());
             $this->assertGreaterThanOrEqual(10, DB::table('profiles')->where('tenant_id', $t)->count());
             $this->assertTrue((bool) DB::table('tenant_feature_overrides')->where('tenant_id', $t)->where('feature_key', 'sst')->value('enabled'));
-            foreach (['sst_employees', 'sst_asos', 'tickets', 'crm_leads', 'products', 'tasks', 'appointments'] as $table) {
+            foreach (['sst_employees', 'sst_asos', 'tickets', 'crm_leads', 'products', 'tasks', 'appointments', 'stores', 'cash_registers', 'service_orders', 'pdv_permissions'] as $table) {
                 $this->assertGreaterThan(0, DB::table($table)->where('tenant_id', $t)->count(), "{$table} vazia");
             }
         }
         // Revendas: duas revendedoras, cada uma com empresas clientes revendidas
         $this->assertSame(2, DB::table('tenants')->whereIn('id', $demo)->where('is_partner', true)->count());
         $this->assertSame(4, DB::table('tenants')->whereIn('id', $demo)->whereNotNull('parent_tenant_id')->count());
+        // Planos de exemplo do super admin e planos das revendas; toda empresa demo tem plano
+        $this->assertGreaterThanOrEqual(3, DB::table('plans')->whereNull('tenant_id')->where('features->demo', true)->count());
+        $this->assertSame(4, DB::table('plans')->whereIn('tenant_id', $demo)->count());
+        $this->assertSame(0, DB::table('tenants')->whereIn('id', $demo)->whereNull('plan_id')->count());
         foreach (DemoCompanies::LOGINS as $login) {
             $this->assertTrue(DB::table('users')->where('email', $login['email'])->exists(), $login['email']);
         }
 
         // Desligada depois, uma atualização (db:seed de novo) não traz de volta
         DemoCompanies::remove();
+        $this->assertSame(0, DB::table('plans')->where('features->demo', true)->count());
         $this->assertFalse(DemoCompanies::installOnFirstRun());
         $this->assertFalse(DemoCompanies::enabled());
     }

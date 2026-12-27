@@ -310,12 +310,21 @@ export const useAuth = () => {
 
   const isSuperAdmin = hasRole('super_admin');
 
+  // Áreas da plataforma que o super admin liberou para esta pessoa da Empresa Master (papéis platform_*)
+  const platformAreas = useMemo(
+    () => (isSuperAdmin ? [] : activeRoles.filter((r) => r.role.startsWith('platform_')).map((r) => r.role.slice(9))),
+    [isSuperAdmin, activeRoles],
+  );
+  const canPlatform = useCallback((area: string) => isSuperAdmin || platformAreas.includes(area), [isSuperAdmin, platformAreas]);
+
   // Revenda: só vale se o servidor deixa este usuário ver a empresa-cliente (senão, esquece)
   useEffect(() => {
-    if (!user || !partnerClientId || isSuperAdmin) return;
+    // Sem os papéis carregados ainda, não dá para conferir (antes apagava a escolha logo depois de Entrar)
+    if (!user || !partnerClientId || isSuperAdmin || roles.length === 0) return;
     let cancelled = false;
-    db.from('tenants').select('id, parent_tenant_id').eq('id', partnerClientId).maybeSingle().then(({ data }) => {
-      if (cancelled) return;
+    db.from('tenants').select('id, parent_tenant_id').eq('id', partnerClientId).maybeSingle().then(({ data, error }) => {
+      // Erro (ex.: a consulta cortada pela recarga logo depois de Entrar) não é resposta: antes apagava a escolha
+      if (cancelled || error) return;
       const own = roles.map((r) => r.tenant_id);
       if (!data || !data.parent_tenant_id || !own.includes(data.parent_tenant_id)) {
         try { localStorage.removeItem(PARTNER_CLIENT_KEY); } catch {}
@@ -425,6 +434,8 @@ export const useAuth = () => {
     signOut,
     hasRole,
     isSuperAdmin,
+    platformAreas,
+    canPlatform,
     refetchProfile,
     effectiveTenantId,
     setSelectedTenantId,
