@@ -628,7 +628,7 @@ class DemoSeeder extends Seeder
         $espiro = $exam('Espirometria', 'complementar', '0723');
         $exam('Acuidade visual', 'complementar');
         $exam('Hemograma completo', 'complementar');
-        $rule = fn (string $examId, array $v) => $this->row('sst_exam_rules', ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'exam_id' => $examId, 'on_admission' => true, 'on_return' => false, 'on_change' => false, 'on_dismissal' => false] + $v);
+        $rule = fn (string $examId, array $v) => $this->row('sst_exam_rules', $v + ['tenant_id' => $tenant, 'company_id' => $companyIds[0], 'exam_id' => $examId, 'on_admission' => true, 'on_return' => false, 'on_change' => false, 'on_dismissal' => false]);
         $rule($clinico, ['periodic_months' => 12, 'on_return' => true, 'on_change' => true, 'on_dismissal' => true]);
         $rule($audio, ['ghe_id' => $gheIds[0], 'periodic_months' => 6, 'on_dismissal' => true]);
         $rule($espiro, ['role_id' => $roleIds[0]['Solda'], 'periodic_months' => 12]);
@@ -897,6 +897,9 @@ TXT]);
         $this->sstEsocialDemo($tenant, $m);
         $this->sstPortalDemo($tenant, $m);
         $this->sstAiDemo($tenant, $m);
+        $this->sstClinicDemo($tenant, $m);
+        $this->sstVaccineDemo($tenant, $m);
+        $this->sstProviderDemo($tenant, $m);
         $this->sstBillingDemo($tenant, $m);
         $this->sstIntegrationDemo($tenant, $m);
     }
@@ -977,6 +980,116 @@ TXT]);
         $run('summary', 'Resumo Metalúrgica Horizonte', ['headline' => 'Exames quase todos em dia, mas o absenteísmo por lesões pede atenção.',
             'text' => "A empresa mantém a maior parte dos exames periódicos em dia e emitiu os ASO do período sem inaptidões.\n\nOs afastamentos se concentram em lesões (capítulo XIX da CID), ligadas a dois acidentes típicos na usinagem e na solda. Há ações do plano de ação atrasadas e certificados vencendo nos próximos 30 dias.",
             'actions' => ['Concluir as ações atrasadas do plano de ação da usinagem', 'Agendar os exames que vencem em 30 dias', 'Reciclar os treinamentos que vencem no mês', 'Rever as proteções das máquinas (NR-12)']], 4);
+    }
+
+    /** Sala de atendimento: ficha de anamnese, fila do dia (atendido, em consulta, chamado e esperando) e audiogramas. */
+    private function sstClinicDemo(string $tenant, string $company): void
+    {
+        $f = fn (string $key, string $label, string $type, array $options = []) => ['key' => $key, 'label' => $label, 'type' => $type] + ($options ? ['options' => $options] : []);
+        $fields = [
+            $f('s1', 'Queixa e história atual', 'section'), $f('queixa', 'Queixa atual', 'textarea'), $f('tratamento', 'Está em tratamento médico?', 'yesno'), $f('medicamentos', 'Medicamentos em uso', 'text'),
+            $f('s2', 'Antecedentes pessoais', 'section'), $f('hipertensao', 'Hipertensão', 'yesno'), $f('diabetes', 'Diabetes', 'yesno'), $f('coluna', 'Problemas de coluna', 'yesno'), $f('audicao', 'Perda auditiva ou zumbido', 'yesno'),
+            $f('s3', 'Hábitos', 'section'), $f('tabagismo', 'Tabagismo', 'select', ['Nunca fumou', 'Ex-fumante', 'Fumante']), $f('atividade', 'Atividade física', 'select', ['Sedentário', '1 a 2 vezes por semana', '3 vezes ou mais']),
+            $f('s4', 'Exame físico', 'section'), $f('estado', 'Estado geral', 'select', ['Bom', 'Regular', 'Ruim']), $f('cardio', 'Aparelho cardiovascular', 'text'), $f('obs', 'Observações do médico', 'textarea'),
+        ];
+        $form = $this->row('sst_clinical_forms', ['tenant_id' => $tenant, 'name' => 'Anamnese e exame físico ocupacional', 'fields' => json_encode($fields, JSON_UNESCAPED_UNICODE), 'is_active' => true]);
+        $doctor = DB::table('sst_professionals')->where('tenant_id', $tenant)->where('kind', 'medico')->orderByRaw('user_id is null')->orderBy('created_at')->value('id');
+        $author = $this->author($tenant);
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->limit(6)->get(['id'])->pluck('id')->all();
+        $tz = (string) config('app.business_timezone', 'America/Sao_Paulo');
+        $today = Carbon::now($tz)->toDateString();
+        $at = fn (int $min) => Carbon::now()->subMinutes($min);
+        $answers = ['queixa' => 'Sem queixas.', 'tratamento' => false, 'hipertensao' => false, 'diabetes' => false, 'coluna' => true, 'audicao' => false, 'tabagismo' => 'Nunca fumou', 'atividade' => '1 a 2 vezes por semana', 'estado' => 'Bom', 'cardio' => 'Ritmo regular, sem sopros.', 'obs' => 'Lombalgia leve, orientado sobre postura.'];
+        foreach ([
+            ['done', 'periodico', 'Consultório 1', 95, $answers, ['pas' => 120, 'pad' => 80, 'fc' => 72, 'spo2' => 98, 'weight' => 78, 'height' => 1.74]],
+            ['in_progress', 'admissional', 'Consultório 1', 40, ['queixa' => 'Nenhuma.', 'tabagismo' => 'Ex-fumante'], ['pas' => 135, 'pad' => 88, 'fc' => 80, 'weight' => 92, 'height' => 1.70]],
+            ['called', 'periodico', 'Audiometria', 25, [], []],
+            ['waiting', 'retorno', null, 15, [], []],
+            ['waiting', 'periodico', null, 6, [], []],
+        ] as $i => [$status, $kind, $room, $ago, $ans, $vitals]) {
+            if (! isset($emps[$i])) {
+                break;
+            }
+            $vitals = $vitals ? \App\Services\Sst\SstClinic::vitals($vitals) : [];
+            $this->row('sst_consultations', ['tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $emps[$i], 'kind' => $kind, 'day' => $today, 'queue_number' => $i + 1, 'status' => $status, 'room' => $room,
+                'arrived_at' => $at($ago), 'called_at' => $status === 'waiting' ? null : $at($ago - 5), 'started_at' => in_array($status, ['in_progress', 'done'], true) ? $at($ago - 6) : null,
+                'finished_at' => $status === 'done' ? $at($ago - 30) : null, 'doctor_id' => in_array($status, ['in_progress', 'done'], true) ? $doctor : null, 'form_id' => $ans ? $form : null,
+                'answers' => $ans ? json_encode($ans, JSON_UNESCAPED_UNICODE) : null, 'vitals' => $vitals ? json_encode($vitals) : null, 'created_by' => $author]);
+        }
+
+        // Audiogramas nas audiometrias já feitas: um de referência normal e um sequencial com queda em 4 kHz
+        $audio = DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', 'Audiometria%')->value('id');
+        $curve = fn (array $r, array $l) => ['type' => 'audiometria', 'right' => array_combine(['250', '500', '1000', '2000', '3000', '4000', '6000', '8000'], $r), 'left' => array_combine(['250', '500', '1000', '2000', '3000', '4000', '6000', '8000'], $l)];
+        $rows = DB::table('sst_employee_exams')->where('tenant_id', $tenant)->where('exam_id', $audio)->whereNotNull('result')->orderBy('performed_at')->get(['id']);
+        foreach ($rows as $n => $r) {
+            $m = $n === 0 ? $curve([10, 10, 15, 10, 15, 20, 15, 10], [10, 15, 10, 10, 15, 15, 20, 15]) : $curve([15, 10, 15, 20, 30, 40, 30, 20], [10, 15, 15, 20, 25, 35, 30, 20]);
+            DB::table('sst_employee_exams')->where('id', $r->id)->update(['measurements' => json_encode($m), 'result' => \App\Services\Sst\SstClinic::audiometryResult($m)]);
+        }
+    }
+
+    /** Vacinação: catálogo comum e carteiras com doses em dia, uma atrasada e um reforço vencendo. */
+    private function sstVaccineDemo(string $tenant, string $company): void
+    {
+        $v = fn (string $name, int $doses, array $iv, ?int $booster) => $this->row('sst_vaccines', ['tenant_id' => $tenant, 'name' => $name, 'doses' => $doses, 'intervals' => json_encode($iv), 'booster_months' => $booster, 'is_active' => true]);
+        $hepb = $v('Hepatite B', 3, [30, 150], null);
+        $dt = $v('Difteria e tétano (dT)', 3, [60, 60], 120);
+        $flu = $v('Influenza (gripe)', 1, [], 12);
+        $v('Febre amarela', 1, [], null);
+        $v('Tríplice viral (sarampo, caxumba e rubéola)', 2, [30], null);
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->get(['id'])->pluck('id')->all();
+        $author = $this->author($tenant);
+        $dose = function (string $emp, string $vac, int $n, int $daysAgo, ?int $nextIn) use ($tenant, $company, $author) {
+            $this->row('sst_employee_vaccines', ['tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $emp, 'vaccine_id' => $vac, 'dose' => $n, 'applied_on' => $this->now->copy()->subDays($daysAgo)->toDateString(),
+                'lot' => 'L'.(2600 + $daysAgo), 'place' => 'Clínica, unidade Centro', 'next_due' => $nextIn === null ? null : $this->now->copy()->addDays($nextIn)->toDateString(), 'created_by' => $author]);
+        };
+        foreach ($emps as $i => $emp) {
+            // Hepatite B: os três primeiros completos, o quarto com a 2ª dose atrasada, o quinto vencendo em 10 dias
+            if ($i < 3) {
+                $dose($emp, $hepb, 1, 400, -370);
+                $dose($emp, $hepb, 2, 370, -220);
+                $dose($emp, $hepb, 3, 220, null);
+            } elseif ($i === 3) {
+                $dose($emp, $hepb, 1, 45, -15);
+            } elseif ($i === 4) {
+                $dose($emp, $hepb, 1, 20, 10);
+            }
+            // Gripe: todo mundo tomou na campanha; dois com o reforço anual vencendo
+            $dose($emp, $flu, 1, $i < 2 ? 350 : 200, $i < 2 ? 15 : 165);
+            if ($i < 4) {
+                $dose($emp, $dt, 3, 900 + $i * 30, 2700 - $i * 30);
+            }
+        }
+    }
+
+    /** Credenciados: laboratório e clínica de imagem com tabela de preço, exames feitos por eles e um repasse do mês passado. */
+    private function sstProviderDemo(string $tenant, string $company): void
+    {
+        $exam = fn (string $name) => DB::table('sst_exams')->where('tenant_id', $tenant)->where('name', 'like', $name.'%')->value('id');
+        $lab = $this->row('sst_providers', ['tenant_id' => $tenant, 'name' => 'Laboratório Vida Diagnósticos', 'document' => '11444777000161', 'city' => 'São Paulo', 'state' => 'SP', 'phone' => '1133224455', 'email' => 'atendimento@vidadiagnosticos.exemplo', 'is_active' => true]);
+        $audio = $this->row('sst_providers', ['tenant_id' => $tenant, 'name' => 'Centro Auditivo Escuta', 'document' => '45723174000110', 'city' => 'Guarulhos', 'state' => 'SP', 'phone' => '1124567788', 'is_active' => true]);
+        $prices = [[$lab, 'Hemograma', 18.0], [$lab, 'Espirometria', 45.0], [$audio, 'Audiometria', 32.0], [$audio, 'Acuidade', 15.0]];
+        foreach ($prices as [$p, $name, $price]) {
+            if ($id = $exam($name)) {
+                $this->row('sst_provider_prices', ['tenant_id' => $tenant, 'provider_id' => $p, 'exam_id' => $id, 'price' => $price]);
+            }
+        }
+        // As audiometrias da metalúrgica foram feitas pelo centro auditivo; as do mês passado já repassadas
+        $rows = DB::table('sst_employee_exams')->where('company_id', $company)->where('exam_id', $exam('Audiometria'))->get(['id', 'performed_at']);
+        $last = $this->now->copy()->subMonthNoOverflow()->format('Y-m');
+        foreach ($rows as $r) {
+            DB::table('sst_employee_exams')->where('id', $r->id)->update(['provider_id' => $audio, 'provider_cost' => 32.0]);
+        }
+        // Repasse lançado do mês passado, com exames do mês passado
+        $emps = DB::table('sst_employees')->where('company_id', $company)->where('status', 'active')->orderBy('name')->limit(3)->pluck('id')->all();
+        $payable = Schema::newId();
+        $payout = Schema::newId();
+        foreach ($emps as $i => $e) {
+            $this->row('sst_employee_exams', ['tenant_id' => $tenant, 'company_id' => $company, 'employee_id' => $e, 'exam_id' => $exam('Hemograma'), 'performed_at' => $this->now->copy()->subMonthNoOverflow()->startOfMonth()->addDays(5 + $i)->toDateString(),
+                'result' => 'normal', 'provider_id' => $lab, 'provider_cost' => 18.0, 'payout_id' => $payout]);
+        }
+        DB::table('accounts_payable')->insert(['id' => $payable, 'tenant_id' => $tenant, 'description' => 'Repasse de exames '.$this->now->copy()->subMonthNoOverflow()->format('m/Y').' · Laboratório Vida Diagnósticos', 'supplier_name' => 'Laboratório Vida Diagnósticos',
+            'amount' => 18.0 * count($emps), 'due_date' => $this->now->copy()->startOfMonth()->addDays(9)->toDateString(), 'status' => 'pending', 'installment_number' => 1, 'total_installments' => 1, 'created_at' => $this->now, 'updated_at' => $this->now]);
+        $this->row('sst_provider_payouts', ['id' => $payout, 'tenant_id' => $tenant, 'provider_id' => $lab, 'period' => $last, 'exams' => count($emps), 'total' => 18.0 * count($emps), 'due_date' => $this->now->copy()->startOfMonth()->addDays(9)->toDateString(), 'payable_id' => $payable]);
     }
 
     /** Fase 9: pedidos e conversas dos portais, um documento no GED e uma entrega de EPI esperando a assinatura remota. */

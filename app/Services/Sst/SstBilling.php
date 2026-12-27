@@ -114,6 +114,9 @@ class SstBilling
             $bill = $bills[$k->id] ?? null;
             if ($bill) {
                 $bill->items = json_decode($bill->items, true) ?: [];
+                // Situação da NFS-e (fica na ordem de serviço do faturamento)
+                $f = $bill->service_order_id ? json_decode((string) DB::table('service_orders')->where('id', $bill->service_order_id)->value('fiscal_data'), true) : null;
+                $bill->nfse = $f ? ['status' => $f['status'] ?? null, 'numero' => $f['numero'] ?? null, 'pdf' => $f['danfe_url'] ?? $f['pdf_url'] ?? $f['url'] ?? null, 'mensagem' => $f['mensagem'] ?? null] : null;
             }
             $out[] = ['contract' => $k, 'billing' => $bill, 'preview' => $bill ? null : self::compute($tenantId, $k->id, $period)];
         }
@@ -211,6 +214,48 @@ class SstBilling
         }
 
         return ['billing' => self::billing($bill->id), 'receivable_id' => $receivable, 'sent' => $send && $note === null, 'note' => $note];
+    }
+
+    /**
+     * NFS-e do faturamento já lançado: monta uma ordem de serviço com os itens (uma vez só) e emite pela
+     * configuração fiscal da empresa (Configurações › Fiscal). O tomador é a empresa atendida.
+     */
+    public static function nfse(Viewer $viewer, string $tenantId, string $id): array
+    {
+        $bill = DB::table('sst_billings')->where('tenant_id', $tenantId)->where('id', $id)->first() ?? throw new DataException('Faturamento não encontrado.', 404, 'not_found');
+        if ($bill->status !== 'billed') {
+            throw new DataException('Lance o faturamento em Contas a receber antes de emitir a nota.', 422, 'not_billed');
+        }
+        $c = DB::table('sst_companies')->where('id', $bill->company_id)->first();
+        $name = $c->trade_name ?: $c->name;
+        [$y, $m] = explode('-', $bill->period);
+        $order = $bill->service_order_id;
+        if (! $order) {
+            $order = DB::transaction(function () use ($viewer, $tenantId, $bill, $c, $name, $y, $m) {
+                $id = Schema::newId();
+                $number = (int) DB::table('service_orders')->where('tenant_id', $tenantId)->lockForUpdate()->max('order_number') + 1;
+                DB::table('service_orders')->insert(['id' => $id, 'tenant_id' => $tenantId, 'order_number' => $number, 'contact_id' => SstPortal::companyContact($c),
+                    'title' => mb_substr("Segurança do Trabalho {$m}/{$y} · {$name}", 0, 255), 'status' => 'completed', 'priority' => 'medium', 'completed_at' => now(),
+                    'total_value' => $bill->total, 'discount_value' => 0, 'receipt_type' => 'nfse', 'payment_status' => 'pending', 'created_by' => $viewer->id,
+                    'metadata' => json_encode(['sst_billing_id' => $bill->id]), 'created_at' => now(), 'updated_at' => now()]);
+                foreach (json_decode((string) $bill->items, true) ?: [] as $i) {
+                    DB::table('service_order_items')->insert(['id' => Schema::newId(), 'service_order_id' => $id, 'description' => mb_substr((string) $i['description'], 0, 255),
+                        'quantity' => (float) $i['quantity'], 'unit_price' => (float) $i['unit_price'], 'total' => (float) $i['total'], 'discount' => 0, 'created_at' => now(), 'updated_at' => now()]);
+                }
+                DB::table('sst_billings')->where('id', $bill->id)->update(['service_order_id' => $id, 'updated_at' => now()]);
+
+                return $id;
+            });
+        }
+        $dest = array_filter(['nome' => $c->name, 'cep' => $c->zip, 'logradouro' => $c->address, 'numero' => $c->number, 'complemento' => $c->complement, 'bairro' => $c->district,
+            'municipio' => $c->city, 'uf' => $c->state, 'email' => $c->email, 'telefone' => $c->phone], fn ($v) => $v !== null && $v !== '');
+        try {
+            $fiscal = app(\App\Services\Pdv\FiscalService::class)->issue($order, $c->document, 'nfse', $dest);
+        } catch (\InvalidArgumentException $e) {
+            throw new DataException($e->getMessage(), 422, 'fiscal');
+        }
+
+        return ['fiscal' => $fiscal, 'service_order_id' => $order];
     }
 
     public static function cancel(string $tenantId, string $id): array

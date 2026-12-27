@@ -89,6 +89,10 @@ const SstProfessionals = lazy(() => import("./pages/sst/SstProfessionals"));
 const SstRiskMatrix = lazy(() => import("./pages/sst/SstRiskMatrix"));
 const SstExams = lazy(() => import("./pages/sst/SstExams"));
 const SstExamSchedules = lazy(() => import("./pages/sst/SstExamSchedules"));
+const SstClinic = lazy(() => import("./pages/sst/SstClinic"));
+const SstVaccines = lazy(() => import("./pages/sst/SstVaccines"));
+const SstProviders = lazy(() => import("./pages/sst/SstProviders"));
+const SstCallPanel = lazy(() => import("./pages/sst/SstCallPanel"));
 const SstLeaves = lazy(() => import("./pages/sst/SstLeaves"));
 const SstPpe = lazy(() => import("./pages/sst/SstPpe"));
 const SstTrainings = lazy(() => import("./pages/sst/SstTrainings"));
@@ -293,7 +297,11 @@ const App = () => (
             <Route path="/sst/profissionais" element={<AuthGuard requireAuth><SstProfessionals /></AuthGuard>} />
             <Route path="/sst/matriz" element={<AuthGuard requireAuth><SstRiskMatrix /></AuthGuard>} />
             <Route path="/sst/exames" element={<AuthGuard requireAuth><SstExams /></AuthGuard>} />
+            <Route path="/sst/vacinas" element={<AuthGuard requireAuth><SstVaccines /></AuthGuard>} />
+            <Route path="/sst/credenciados" element={<AuthGuard requireAuth><SstProviders /></AuthGuard>} />
             <Route path="/sst/agenda" element={<AuthGuard requireAuth><SstExamSchedules /></AuthGuard>} />
+            <Route path="/sst/atendimento" element={<AuthGuard requireAuth><SstClinic /></AuthGuard>} />
+            <Route path="/sst/painel-chamada" element={<AuthGuard requireAuth><SstCallPanel /></AuthGuard>} />
             <Route path="/sst/afastamentos" element={<AuthGuard requireAuth><SstLeaves /></AuthGuard>} />
             <Route path="/sst/epi" element={<AuthGuard requireAuth><SstPpe /></AuthGuard>} />
             <Route path="/sst/treinamentos" element={<AuthGuard requireAuth><SstTrainings /></AuthGuard>} />

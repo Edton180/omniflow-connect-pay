@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
  * sst-ai {action, tenant_id, ...}
  *
  * Indicadores: indicators, population (company_id opcional, months).
- * IA (a mesma da empresa, de Chatbot › Provedores de IA): status, exams, apply_exams, pcmso, photo, add_risks, atestado, summary, history.
+ * IA (a mesma da empresa, de Chatbot › Provedores de IA): status, exams, apply_exams, pcmso, photo, add_risks, atestado, exam, summary, history.
  * Qualquer pessoa da equipe da empresa; o que grava passa pelas mesmas regras das telas.
  */
 class SstAiFunction extends ServerFunction
@@ -40,6 +40,7 @@ class SstAiFunction extends ServerFunction
                 'pcmso' => SstAi::pcmsoDraft($viewer, $tenantId, $company),
                 'photo' => SstAi::photoRisks($viewer, $tenantId, $company, ($in['sector_id'] ?? null) ?: null, (string) ($in['image'] ?? '')),
                 'add_risks' => SstAi::addRisks($viewer, $tenantId, $company, ($in['sector_id'] ?? null) ?: null, $items),
+                'exam' => SstAi::readExam($viewer, $tenantId, (string) ($in['image'] ?? ''), (string) ($in['exam_name'] ?? 'Exame'), in_array($in['type'] ?? null, ['audiometria', 'acuidade', 'espirometria'], true) ? $in['type'] : null),
                 'atestado' => SstAi::readAtestado($viewer, $tenantId, ($in['image'] ?? null) ?: null, ($in['request_id'] ?? null) ?: null),
                 'summary' => SstAi::summary($viewer, $tenantId, $company ?: null, $months),
                 'status' => SstAi::status($tenantId),

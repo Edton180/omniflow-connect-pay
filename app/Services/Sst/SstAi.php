@@ -218,6 +218,44 @@ class SstAi
         ]);
     }
 
+    /**
+     * Lê a foto ou o PDF do laudo de um exame (laboratório, audiometria, acuidade, espirometria) e devolve
+     * resultado, medidas no formato da consulta e observações. O médico confere antes de salvar.
+     */
+    public static function readExam(Viewer $viewer, string $tenantId, string $image, string $examName, ?string $type): array
+    {
+        $img = self::image($image);
+        $shape = match ($type) {
+            'audiometria' => '"measurements":{"type":"audiometria","right":{"250":20,"500":15,"1000":15,"2000":20,"3000":25,"4000":30,"6000":25,"8000":20},"left":{...}} (limiares em dB NA por via aérea, só as frequências que aparecem)',
+            'acuidade' => '"measurements":{"type":"acuidade","od":"20/20","oe":"20/25","corrected":false,"color":"normal"}',
+            'espirometria' => '"measurements":{"type":"espirometria","cvf":4.1,"vef1":3.3,"ratio":80,"cvf_pct":95,"vef1_pct":92}',
+            default => '"measurements":null',
+        };
+        $user = 'Leia este laudo do exame "'.mb_substr($examName, 0, 120).'" de um exame ocupacional brasileiro. Responda só com JSON: '
+            .'{"result":"normal ou alterado conforme o próprio laudo e as referências impressas nele","findings":"valores fora da referência e conclusão do laudo, em uma ou duas frases",'
+            .$shape.',"performed_on":"AAAA-MM-DD","legible":true}. Não invente: deixe vazio o que não estiver escrito.';
+        [$data, $run] = self::ask($tenantId, 'exam', 'Leitura de laudo · '.$examName, null, ['exam' => $examName], $user, $viewer, 800, [$img]);
+        $m = null;
+        if ($type && is_array($data['measurements'] ?? null)) {
+            try {
+                $m = SstClinic::measurements(['type' => $type] + $data['measurements']);
+            } catch (DataException) {
+                $m = null;
+            }
+        }
+        $result = in_array($data['result'] ?? null, ['normal', 'alterado'], true) ? $data['result'] : null;
+        if ($m && $m['type'] === 'audiometria') {
+            $result = SstClinic::audiometryResult($m) ?? $result;
+        }
+        $day = $data['performed_on'] ?? null;
+
+        return self::save($run, [
+            'result' => $result, 'measurements' => $m, 'notes' => mb_substr((string) ($data['findings'] ?? ''), 0, 500),
+            'performed_on' => is_string($day) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) && strtotime($day) ? $day : null,
+            'legible' => (bool) ($data['legible'] ?? true),
+        ]);
+    }
+
     /** Resumo executivo para a empresa cliente a partir dos indicadores (só números, sem nomes). */
     public static function summary(Viewer $viewer, string $tenantId, ?string $companyId, int $months): array
     {

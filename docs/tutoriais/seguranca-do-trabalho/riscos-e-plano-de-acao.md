@@ -37,6 +37,10 @@ Para registrar um risco:
 
 A nota e o nível são calculados pelo sistema, a partir da matriz desta empresa (ou da padrão da clínica). Veja o tutorial **Matriz de risco**.
 
+## Mapa de riscos
+
+**Mapa de riscos**, na aba Riscos, imprime um quadro por setor com um círculo para cada tipo de risco, na cor usual (verde físico, vermelho químico, marrom biológico, amarelo ergonômico, azul acidente e roxo psicossocial). O tamanho do círculo mostra se o risco é pequeno, médio ou grande pela nota da matriz, e o número dentro dele é a quantidade de riscos. Afixe uma cópia em cada setor.
+
 ## Riscos pela foto (IA)
 
 Em **Riscos pela foto**, escolha o setor e mande a foto do ambiente. A IA aponta os perigos que aparecem, já na escala da matriz de risco da empresa, com medidas de controle e EPI. Marque os que quer e clique em **Incluir no inventário de riscos**. Para ler fotos, a IA precisa ser da OpenAI, da Anthropic ou do Google.
@@ -60,3 +64,7 @@ A aba **Plano de ação** mostra as ações abertas, com as atrasadas em vermelh
 Ação e tarefa andam juntas: concluir a tarefa em **Tarefas** conclui a ação, e reabrir a ação reabre a tarefa.
 
 Um risco com ações no plano não pode ser excluído. Desmarque **Ativo** para ele sair do inventário.
+
+## Cronograma
+
+**Cronograma**, na aba Plano de ação, imprime as ações do ano escolhido em uma linha do tempo de janeiro a dezembro: cada ação vai do mês em que foi criada até o prazo, em verde quando concluída, azul em andamento, cinza a fazer e vermelho quando passou do prazo.

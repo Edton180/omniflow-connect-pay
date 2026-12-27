@@ -16,7 +16,8 @@ import { ImportEmployeesDialog } from "@/components/sst/ImportEmployeesDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
-import { FileBadge, FileUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookHeart, FileBadge, FileUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { EmployeeRecord } from "@/components/sst/EmployeeRecord";
 import { printPpp } from "@/lib/sst-leaves";
 import { EMPLOYEE_STATUS, fmtDate, formatDoc, type EmployeeStatus, type SstEmployee } from "@/lib/sst";
 
@@ -26,6 +27,7 @@ const ALL = "__all";
 export function EmployeeTable({ companyId }: { companyId?: string }) {
   const { effectiveTenantId } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
+  const [record, setRecord] = useState<string | null>(null);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -124,6 +126,7 @@ export function EmployeeTable({ companyId }: { companyId?: string }) {
                   <TableCell className="hidden sm:table-cell">{fmtDate(r.admission_date) || "—"}</TableCell>
                   <TableCell><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${EMPLOYEE_STATUS[r.status]?.tone}`}>{EMPLOYEE_STATUS[r.status]?.label || r.status}</span></TableCell>
                   <TableCell className="whitespace-nowrap text-right">
+                    <Button size="icon" variant="ghost" aria-label="Prontuário" title="Prontuário eletrônico" onClick={() => setRecord(r.id)}><BookHeart className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="PPP" title="PPP (Perfil Profissiográfico Previdenciário)" onClick={() => ppp(r)}><FileBadge className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Editar" onClick={() => setEditing(r)}><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Excluir" onClick={() => remove(r)}><Trash2 className="h-4 w-4" /></Button>
@@ -137,6 +140,7 @@ export function EmployeeTable({ companyId }: { companyId?: string }) {
       <EmployeeDialog open={creating || !!editing} onOpenChange={(o) => { if (!o) { setCreating(false); setEditing(null); } }}
         employee={editing} companies={companies} defaultCompanyId={companyId || (company !== ALL ? company : null)} onSaved={load} />
       <ImportEmployeesDialog open={importing} onOpenChange={setImporting} companies={companies} defaultCompanyId={companyId || (company !== ALL ? company : null)} onDone={load} />
+      {record && <EmployeeRecord tenant={effectiveTenantId ?? ""} employeeId={record} onClose={() => setRecord(null)} />}
     </div>
   );
 }

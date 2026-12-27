@@ -81,7 +81,7 @@ export default function SstCompanyDetail() {
         <Button variant="ghost" size="sm" asChild className="-ml-2"><Link to="/sst/empresas"><ArrowLeft className="h-4 w-4 mr-1" />Empresas atendidas</Link></Button>
         <PageHeader icon={Building2} title={company.trade_name || company.name} description={company.trade_name ? company.name : undefined}
           actions={<>{!company.is_active && <StatusBadge status="inactive" label="Inativa" />}<Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4 mr-2" />Editar dados</Button></>} />
-        <Tabs defaultValue="dados">
+        <Tabs defaultValue={new URLSearchParams(window.location.search).get("aba") || "dados"}>
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="dados">Dados</TabsTrigger>
             <TabsTrigger value="funcionarios">Funcionários</TabsTrigger>
