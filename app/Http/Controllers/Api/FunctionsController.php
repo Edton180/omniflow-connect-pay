@@ -98,6 +98,7 @@ class FunctionsController extends Controller
         'knowledge-import' => Functions\KnowledgeImport::class,
         'ai-setup' => Functions\AiSetupFunction::class,
         'partner-clients' => Functions\PartnerClientsFunction::class,
+        'partner-earnings' => Functions\PartnerEarnings::class,
         'google-calendar-sync' => Functions\GoogleCalendarSync::class,
 
         // Pagamentos

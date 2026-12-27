@@ -24,7 +24,18 @@ A primeira empresa (a sua, marcada como **dono do sistema**) não tem limite: us
 
 No menu **⋯** de cada linha:
 
-- **Editar**: nome, WhatsApp, vencimento, situação da assinatura e limites.
+- **Editar**: nome, WhatsApp, vencimento, plano, situação da assinatura e limites.
+
+## Limites de cada empresa
+
+Em **Editar** (ou ao cadastrar), o quadro **Limites desta empresa** tem **Usuários**, **Atendimentos por mês** e **Canais (conexões)**.
+
+- Escolher o **Plano** preenche os três com os limites do plano (cadastrados em Planos e preços).
+- Para dar um limite diferente só para esta empresa, mude o número e salve.
+- Campo vazio = sem limite. Em canais, vazio usa o limite do plano.
+- A renovação do mesmo plano mantém os limites que você deu. Se a empresa assinar outro plano, valem os limites do plano novo.
+
+![Limites desta empresa](midia/super-admin/empresas-3.jpg)
 - **Usuários e funcionalidades**: as pessoas da empresa e as funções que o plano libera.
 - **Excluir**: apaga a empresa. Use só quando tiver certeza, porque os dados da empresa saem junto.
 

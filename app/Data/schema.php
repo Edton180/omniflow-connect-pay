@@ -57,6 +57,7 @@ return [
             'subscription_status' => 'string',
             'max_users' => 'int',
             'max_tickets' => 'int',
+            'max_connections' => 'int',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'custom_domain' => 'string',

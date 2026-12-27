@@ -33,8 +33,9 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
     logo_url: "",
     primary_color: "#8B5CF6",
     secondary_color: "#3B82F6",
-    max_users: 5,
-    max_tickets: 100,
+    max_users: "",
+    max_tickets: "",
+    max_connections: "",
     subscription_status: "trial",
     is_active: true,
     is_partner: false,
@@ -68,8 +69,9 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         logo_url: tenant.logo_url || "",
         primary_color: tenant.primary_color || "#8B5CF6",
         secondary_color: tenant.secondary_color || "#3B82F6",
-        max_users: tenant.max_users || 5,
-        max_tickets: tenant.max_tickets || 100,
+        max_users: tenant.max_users != null ? String(tenant.max_users) : "",
+        max_tickets: tenant.max_tickets != null ? String(tenant.max_tickets) : "",
+        max_connections: tenant.max_connections != null ? String(tenant.max_connections) : "",
         subscription_status: tenant.subscription_status || "trial",
         is_active: tenant.is_active ?? true,
         is_partner: !!tenant.is_partner,
@@ -89,8 +91,9 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
         logo_url: "",
         primary_color: "#8B5CF6",
         secondary_color: "#3B82F6",
-        max_users: 5,
-        max_tickets: 100,
+        max_users: "",
+        max_tickets: "",
+        max_connections: "",
         subscription_status: "trial",
         is_active: true,
         is_partner: false,
@@ -117,6 +120,23 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
     }
   };
 
+  // Empresa do dono do sistema: nunca tem limite
+  const isMaster = tenant?.slug === "master-admin";
+  const limitValue = (v: string) => (isMaster || v.trim() === "" ? null : Math.max(0, parseInt(v, 10) || 0));
+
+  // Escolher o plano preenche os limites com os dele (dá para mudar depois só para esta empresa)
+  const choosePlan = (planId: string) => {
+    const plan = plans.find((p) => p.id === planId);
+    const num = (v: any) => (v != null && v !== "" ? String(v) : "");
+    setFormData((prev) => ({
+      ...prev,
+      plan_id: planId,
+      max_users: num(plan?.max_users ?? plan?.features?.user_limit),
+      max_tickets: num(plan?.max_tickets ?? plan?.features?.ticket_limit),
+      max_connections: num(plan?.features?.num_connections),
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -140,8 +160,10 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
           logo_url: formData.logo_url,
           primary_color: formData.primary_color,
           secondary_color: formData.secondary_color,
-          max_users: parseInt(String(formData.max_users)),
-          max_tickets: parseInt(String(formData.max_tickets)),
+          // Vazio = sem limite (usuários e atendimentos) ou o do plano (canais)
+          max_users: limitValue(formData.max_users),
+          max_tickets: limitValue(formData.max_tickets),
+          max_connections: limitValue(formData.max_connections),
           subscription_status: formData.subscription_status,
           is_active: formData.is_active,
           // Revenda: só o super admin liga a empresa parceira (o servidor ignora para os demais)
@@ -175,8 +197,10 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
             logo_url: formData.logo_url,
             primary_color: formData.primary_color,
             secondary_color: formData.secondary_color,
-            max_users: formData.max_users,
-            max_tickets: formData.max_tickets,
+            max_users: limitValue(formData.max_users),
+            max_tickets: limitValue(formData.max_tickets),
+            max_connections: limitValue(formData.max_connections),
+            plan_id: formData.plan_id || null,
             subscription_status: formData.subscription_status,
             is_active: formData.is_active,
             admin_name: formData.admin_name,
@@ -287,7 +311,7 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
                 <Label htmlFor="plan">Plano</Label>
                 <Select
                   value={formData.plan_id}
-                  onValueChange={(value) => setFormData({ ...formData, plan_id: value })}
+                  onValueChange={choosePlan}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione um plano" />
@@ -302,6 +326,38 @@ export const TenantDialogWithUser = ({ open, onOpenChange, tenant, onSuccess }: 
                 </Select>
               </div>
             )}
+
+            <div className="space-y-3 rounded-lg border p-4">
+              <div>
+                <h4 className="font-medium">Limites desta empresa</h4>
+                <p className="text-xs text-muted-foreground">
+                  {isMaster
+                    ? "Empresa do dono do sistema: sem limite de usuários, atendimentos e canais."
+                    : "Escolher o plano preenche com os limites dele. Mude aqui para dar um limite só para esta empresa. Vazio = sem limite (em canais, vale o do plano)."}
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {([
+                  ["max_users", "Usuários"],
+                  ["max_tickets", "Atendimentos por mês"],
+                  ["max_connections", "Canais (conexões)"],
+                ] as const).map(([key, label]) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={key}>{label}</Label>
+                    <Input
+                      id={key}
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      disabled={isMaster}
+                      placeholder={isMaster ? "Ilimitado" : "Sem limite"}
+                      value={isMaster ? "" : formData[key]}
+                      onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <div className="space-y-2">
               <Label htmlFor="status">Status da Assinatura</Label>
