@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.170.0] - 2026-12-27
+## [12.171.0] - 2026-12-27
 
 ### Adicionado
 - **Ficha do revendedor (super admin):** em Revenda, o nome de cada revendedor abre a ficha com clientes ativos,
@@ -23,6 +23,22 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   (carteira zerada com os dias até suspender os clientes, saldo baixo, limite de clientes cheio ou quase, faturas
   vencidas e revendas suspensas).
 - **Exportar planilha da Revenda:** revendedores com todos os números e uma aba com os seus ganhos com cada um, mês a mês.
+
+## [12.170.0] - 2026-12-27
+
+### Corrigido
+- **PDV nas empresas de demonstração:** só a Bella Moda tinha loja e caixa; as outras sete abriam o PDV sem loja
+  para vender. Agora cada uma tem loja (Loja do Centro e Padaria com matriz e filial), caixa aberto, vendas do dia e
+  dos últimos dias e permissões do PDV para o atendente (desconto até 5%) e o supervisor.
+- **Menu da equipe:** o atendente e o supervisor não viam PDV (caixa) e OS, CRM e Produtos, mesmo podendo usá-los.
+  Agora aparecem para toda a equipe (o perfil de acesso e o plano continuam podendo esconder). Financeiro e
+  Avaliações aparecem também para gerente e supervisor.
+
+### Adicionado
+- **Planos de exemplo na demonstração:** o super admin já encontra quatro planos (Essencial, Profissional, Completo +
+  Segurança do Trabalho e Anual Profissional) para editar ou excluir, e cada revenda tem os seus planos para os
+  clientes (Loja Start e Loja Plus, Conecta Básico e Conecta Pro). Todas as empresas de demonstração ficam num plano
+  com todos os módulos. Desligar a chave apaga também esses planos.
 
 ## [12.169.0] - 2026-12-27
 
