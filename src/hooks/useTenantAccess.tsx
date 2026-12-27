@@ -30,8 +30,8 @@ export function useTenantAccess(): TenantAccessState {
   const [selectedTenantId, setSelectedTenantIdState] = useState<string>("");
   const [loading, setLoading] = useState(true);
 
-  // Tenant do usuário normal (da role)
-  const userTenantId = roles.find(r => r.tenant_id)?.tenant_id || null;
+  // Tenant do usuário normal (da role). Quem está em mais de uma empresa usa a empresa ativa (perfil), não o 1º papel.
+  const userTenantId = effectiveTenantId || roles.find(r => r.tenant_id)?.tenant_id || null;
 
   // Tenant efetivo - ALWAYS use effectiveTenantId from useAuth for consistency
   const resolvedTenantId = isSuperAdmin 
