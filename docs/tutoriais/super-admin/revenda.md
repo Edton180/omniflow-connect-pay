@@ -12,9 +12,16 @@ Na **Revenda**, uma empresa parceira vende o sistema com a marca dela para os pr
 
 ![Revenda](midia/super-admin/revenda-1.jpg)
 
+## Seus ganhos com a revenda
+
+No alto da tela ficam **Seus ganhos com a revenda neste mês**, o **total** e quantas parceiras e clientes existem. O ganho é a taxa da plataforma sobre cada fatura paga pelos clientes das parceiras:
+
+- na **divisão automática**, o gateway já separa a sua parte no pagamento, e ela fica registrada na fatura;
+- com o **gateway da parceira**, a taxa sai da carteira pré-paga dela.
+
 ## Lista de parceiras
 
-Cada linha mostra a empresa, os clientes (usados e o limite), a taxa da plataforma, como a parceira recebe dos clientes, o saldo da carteira e a situação.
+Cada linha mostra a empresa, os clientes (usados e o limite), a taxa da plataforma, como a parceira recebe dos clientes, o saldo da carteira, **seus ganhos** com ela (no mês e no total) e a situação.
 
 - **Abrir painel**: abre a tela Meus clientes da parceira.
 - O lápis edita o limite e a taxa.

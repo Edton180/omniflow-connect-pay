@@ -421,8 +421,10 @@ class PaymentManager
         }
         if ($sub) {
             $tenant['plan_id'] = $sub->plan_id;
-            // Limites do plano valem para a empresa
-            $plan = DB::table('plans')->where('id', $sub->plan_id)->first(['max_users', 'max_tickets']);
+            // Plano novo: os limites dele valem para a empresa. Renovação do mesmo plano mantém os limites
+            // individuais que o administrador do sistema deu para a empresa.
+            $changed = DB::table('tenants')->where('id', $inv->tenant_id)->value('plan_id') !== $sub->plan_id;
+            $plan = $changed ? DB::table('plans')->where('id', $sub->plan_id)->first(['max_users', 'max_tickets']) : null;
             foreach (['max_users', 'max_tickets'] as $col) {
                 if ($plan && $plan->{$col} !== null) {
                     $tenant[$col] = (int) $plan->{$col};
