@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.168.0] - 2026-12-27
+## [12.169.0] - 2026-12-27
 
 ### Corrigido
 - **PDV nas empresas de demonstração:** só a Bella Moda tinha loja e caixa; as outras sete abriam o PDV sem loja
@@ -17,6 +17,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
   Segurança do Trabalho e Anual Profissional) para editar ou excluir, e cada revenda tem os seus planos para os
   clientes (Loja Start e Loja Plus, Conecta Básico e Conecta Pro). Todas as empresas de demonstração ficam num plano
   com todos os módulos. Desligar a chave apaga também esses planos.
+
+## [12.168.0] - 2026-12-27
+
+### Corrigido
+- **Revenda › Abrir painel › Entrar não entrava no cliente:** o super admin voltava para o próprio Painel Super Admin.
+  Agora **Entrar** abre a empresa do cliente como o administrador dela, com a faixa **Voltar ao super admin**.
+- **Parceiro também não entrava no cliente:** a escolha do cliente era apagada durante a própria recarga da página. Agora
+  **Entrar** abre a empresa-cliente e **Voltar para minha empresa** retorna.
+- **Botão Entrar e selo Ativo ilegíveis** em alguns temas (fundo branco sem texto): cores fixas e legíveis.
 
 ## [12.167.0] - 2026-12-27
 
