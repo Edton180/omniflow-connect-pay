@@ -6,6 +6,7 @@
 
 namespace App\Data;
 
+use App\Support\PlatformTeam;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -36,7 +37,7 @@ class Access
      */
     public static function scope(Builder $q, string $table, string $op, Viewer $viewer, ?string $alias = null): void
     {
-        if ($viewer->isSuperAdmin) {
+        if ($viewer->isSuperAdmin || PlatformTeam::coversTable($viewer->platformAreas, $table, $op)) {
             return;
         }
         $rules = self::rules($table, $op);

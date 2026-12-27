@@ -10,6 +10,7 @@ import { UserManagement } from '@/components/admin/UserManagement';
 import { CloseReasonsEditor } from '@/components/settings/CloseReasonsEditor';
 import { HolidaysEditor } from '@/components/settings/HolidaysEditor';
 import { AccessProfilesEditor } from '@/components/settings/AccessProfilesEditor';
+import { PlatformTeamEditor } from '@/components/settings/PlatformTeamEditor';
 import { CompanyBrandCard } from '@/components/settings/CompanyBrandCard';
 import { BRANDING_CHANGED } from '@/hooks/useBranding';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -527,6 +528,7 @@ export default function TenantSettings() {
                 <AccessProfilesEditor tenantId={tenant?.id} />
               </CardContent>
             </Card>
+            {isSuperAdmin && <PlatformTeamEditor tenantId={tenant?.id} />}
             <UserManagement />
           </TabsContent>
 
