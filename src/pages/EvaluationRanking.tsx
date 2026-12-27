@@ -31,7 +31,7 @@ interface AgentStats {
  * (notas por dia e avaliações recentes). ?aba=painel abre direto o painel; ?aba=csat, o relatório de CSAT.
  */
 export default function EvaluationRanking() {
-  const { roles } = useAuth();
+  const { roles, effectiveTenantId } = useAuth();
   const [params, setParams] = useSearchParams();
   const aba = params.get('aba') === 'painel' ? 'painel' : params.get('aba') === 'csat' ? 'csat' : 'ranking';
   const [loading, setLoading] = useState(true);
@@ -40,11 +40,12 @@ export default function EvaluationRanking() {
 
   useEffect(() => {
     fetchRankings();
-  }, [roles]);
+  }, [roles, effectiveTenantId]);
 
   const fetchRankings = async () => {
-    const tenantRole = roles?.find((r) => r.tenant_id);
-    if (!tenantRole?.tenant_id) return;
+    // Empresa ativa (perfil) primeiro: quem trabalha em mais de uma empresa não cai na empresa do 1º papel
+    const tenantId = effectiveTenantId || roles?.find((r) => r.tenant_id)?.tenant_id;
+    if (!tenantId) return;
 
     setLoading(true);
     try {
@@ -59,7 +60,7 @@ export default function EvaluationRanking() {
           ticket_id,
           created_at
         `)
-        .eq('tenant_id', tenantRole.tenant_id);
+        .eq('tenant_id', tenantId);
 
       if (error) {
         console.error('❌ Erro ao buscar avaliações:', error);

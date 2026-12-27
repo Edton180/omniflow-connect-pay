@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.156.0] - 2026-12-27
+## [12.157.0] - 2026-12-27
 
 ### Adicionado
 - **Empresas de demonstração na instalação:** a instalação nova já vem com empresas fictícias completas para
@@ -17,6 +17,17 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Só instalação nova ganha a demonstração (uma única vez): quem atualiza um sistema já em uso não recebe empresas
   fictícias e pode ligar em Configurações. `OMNIFLOW_DEMO_COMPANIES=0` instala sem elas. Migração `000149`
   (`tenants.is_demo`).
+
+## [12.156.0] - 2026-12-27
+
+### Corrigido
+- **Rolagem que descia para uma área vazia:** em telas longas (ex.: Configurações da empresa) a barra de rolagem
+  do navegador deixava descer além do fim do sistema, mostrando uma faixa vazia embaixo e cortando o menu em cima.
+  Os campos invisíveis dos botões liga/desliga e das listas de escolha esticavam a página; agora ficam presos dentro
+  da área do sistema e só o conteúdo da tela rola.
+- **Quem trabalha em mais de uma empresa via dados da empresa errada:** CRM, Atendimentos, Avaliações e outras telas
+  pegavam a empresa do primeiro papel cadastrado, não a empresa ativa escolhida em Trocar de empresa. Agora usam
+  sempre a empresa ativa.
 
 ## [12.155.0] - 2026-12-27
 
