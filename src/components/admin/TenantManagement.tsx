@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { db } from "@/lib/db";
 import { Building2, Plus, Pencil, Trash2, Loader2, Search, Download, MoreHorizontal, Users, LogIn } from "lucide-react";
 import { enterAs } from "./Impersonation";
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export const TenantManagement = () => {
+  const { canPlatform } = useAuth();
   const { toast } = useToast();
   const [tenants, setTenants] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -254,7 +256,7 @@ export const TenantManagement = () => {
                             <Button variant="ghost" size="icon" aria-label={`Ações de ${tenant.name}`}><MoreHorizontal className="h-4 w-4" /></Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => enterAs({ tenant_id: tenant.id })}><LogIn className="mr-2 h-4 w-4" />Entrar na empresa</DropdownMenuItem>
+                            {canPlatform("suporte") && <DropdownMenuItem onSelect={() => enterAs({ tenant_id: tenant.id })}><LogIn className="mr-2 h-4 w-4" />Entrar na empresa</DropdownMenuItem>}
                             <DropdownMenuItem onSelect={() => handleViewUsers(tenant)}><Users className="mr-2 h-4 w-4" />Usuários e funcionalidades</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => handleEdit(tenant)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
                             <DropdownMenuSeparator />
