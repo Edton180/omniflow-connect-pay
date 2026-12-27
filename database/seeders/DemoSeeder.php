@@ -1210,19 +1210,17 @@ TXT]);
     }
 
     /**
-     * Extras: a atendente também trabalha na Loja do Centro (Trocar de empresa no menu da conta) e
-     * sugestões de melhoria das empresas para o super admin responder.
+     * Extras: sugestões de melhoria das empresas para o super admin responder.
      */
     private function extrasDemo(string $tenant): void
     {
         if (! DB::getSchemaBuilder()->hasTable('suggestions')) {
             return;
         }
+        // Sem segunda empresa para a atendente aqui: os testes de ponta a ponta usam esse login com uma empresa só.
+        // O tutorial Meu perfil cria o vínculo com a Loja do Centro no próprio roteiro.
         $centro = DB::table('tenants')->where('name', 'Loja do Centro')->where('is_demo', true)->value('id');
         $atendente = DB::table('users')->where('email', 'atendente@demo.omniflow')->value('id');
-        if ($centro && $atendente) {
-            $this->row('user_roles', ['user_id' => $atendente, 'tenant_id' => $centro, 'role' => 'agent']);
-        }
         $gerente = DB::table('users')->where('email', 'gerente@demo.omniflow')->value('id');
         foreach ([
             [$tenant, $gerente, 'melhoria', 'Queria filtrar o relatório de atendimentos por etiqueta.', '/advanced-analytics', 'nova', null, 2],

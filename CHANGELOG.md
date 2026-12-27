@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.157.0] - 2026-12-27
+## [12.156.0] - 2026-12-27
 
 ### Adicionado
 - **Empresas de demonstração na instalação:** a instalação nova já vem com empresas fictícias completas para
@@ -17,6 +17,12 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Só instalação nova ganha a demonstração (uma única vez): quem atualiza um sistema já em uso não recebe empresas
   fictícias e pode ligar em Configurações. `OMNIFLOW_DEMO_COMPANIES=0` instala sem elas. Migração `000149`
   (`tenants.is_demo`).
+
+## [12.155.0] - 2026-12-27
+
+### Corrigido
+- **Testes de ponta a ponta:** a atendente da demonstração voltou a ter uma empresa só. O vínculo com a Loja do Centro
+  (usado no tutorial Meu perfil para mostrar Trocar de empresa) passou a ser criado pelo próprio roteiro do tutorial.
 
 ## [12.154.0] - 2026-12-27
 
