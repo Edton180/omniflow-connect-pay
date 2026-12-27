@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.155.0] - 2026-12-27
+## [12.156.0] - 2026-12-27
 
 ### Adicionado
 - **Site com todas as funções do sistema:** nova seção **Tudo o que o sistema faz** com 16 módulos (atendimento
@@ -18,23 +18,6 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Começar agora** e o botão da chamada final abrem o cadastro (ou Entrar, se o cadastro estiver fechado).
 - O editor deixou de ter dois formulários iguais (com e sem prévia): agora é um só.
-
-## [12.154.0] - 2026-12-27
-
-### Adicionado
-- **Tutoriais novos (texto e vídeo):** Anúncios e origem dos clientes (relatório por campanha e anúncio, contas do
-  Meta Ads e do Google Ads, selo de origem na conversa, nos contatos e no card do CRM), Webhooks de saída (para o
-  administrador da empresa, com eventos e filtro por canal e fila) e Sugestões, status e páginas públicas (super admin).
-- **Banco de demonstração:** contas de anúncio com 14 dias de investimento, origem nas conversas, contatos e cards
-  (com vendas ganhas), um ano de avaliações com comentários e sugestões das empresas.
-
-### Alterado
-- **Tutoriais regravados:** Configurar a pesquisa de satisfação (quando enviar, estilos da nota com prévia, comentário,
-  pesquisas por canal e equipe), Avaliações e ranking (Relatório de CSAT), Relatórios de atendimento (Desempenho,
-  WhatsApp oficial e Anúncios), API e tokens (IPs autorizados, login integrado, ações e menus personalizados) e Meu
-  perfil (Sugerir melhoria e Trocar de empresa). Vídeos atualizados no Drive.
-
-## [12.153.0] - 2026-12-27
 
 ### Adicionado
 - **Site (página inicial):** barra no topo com a logo, Recursos, Planos, idioma, **Entrar** e **Criar conta** (ou
@@ -52,6 +35,27 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ### Alterado
 - **Empresa do dono do sistema (Empresa Master):** sem limite de usuários, atendimentos, canais e espaço de
   Segurança do Trabalho e sem vencimento, mesmo com plano. A lista de Empresas mostra **Ilimitado**. Migração `000148`.
+
+## [12.155.0] - 2026-12-27
+
+### Corrigido
+- **Testes de ponta a ponta:** a atendente da demonstração voltou a ter uma empresa só. O vínculo com a Loja do Centro
+  (usado no tutorial Meu perfil para mostrar Trocar de empresa) passou a ser criado pelo próprio roteiro do tutorial.
+
+## [12.154.0] - 2026-12-27
+
+### Adicionado
+- **Tutoriais novos (texto e vídeo):** Anúncios e origem dos clientes (relatório por campanha e anúncio, contas do
+  Meta Ads e do Google Ads, selo de origem na conversa, nos contatos e no card do CRM), Webhooks de saída (para o
+  administrador da empresa, com eventos e filtro por canal e fila) e Sugestões, status e páginas públicas (super admin).
+- **Banco de demonstração:** contas de anúncio com 14 dias de investimento, origem nas conversas, contatos e cards
+  (com vendas ganhas), um ano de avaliações com comentários e sugestões das empresas.
+
+### Alterado
+- **Tutoriais regravados:** Configurar a pesquisa de satisfação (quando enviar, estilos da nota com prévia, comentário,
+  pesquisas por canal e equipe), Avaliações e ranking (Relatório de CSAT), Relatórios de atendimento (Desempenho,
+  WhatsApp oficial e Anúncios), API e tokens (IPs autorizados, login integrado, ações e menus personalizados) e Meu
+  perfil (Sugerir melhoria e Trocar de empresa). Vídeos atualizados no Drive.
 
 ## [12.153.0] - 2026-12-27
 
