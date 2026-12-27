@@ -2,6 +2,55 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.172.0] - 2026-12-27
+
+### Adicionado
+- **Sala de atendimento da clínica (Segurança do Trabalho › Sala de atendimento):** fila do dia com senha para cada
+  chegada (dos agendados de hoje com **Chegou** ou pela **Chegada sem agendamento**), chamada por sala, **Atender**,
+  **Faltou** e **Voltar à fila**, e quatro números do dia (aguardando, em atendimento, concluídos e espera média).
+  Concluir o atendimento marca o agendamento como realizado na Agenda de exames; a falta marca como faltou.
+- **Painel de chamada para a TV (`/sst/painel-chamada`):** senha em destaque, primeiro nome com a inicial do
+  sobrenome, sala, últimas chamadas e aviso sonoro a cada nova chamada.
+- **Consulta com ficha clínica, sinais vitais e exames do dia:** anamnese e exame físico pela ficha escolhida, médico
+  examinador (já vem o profissional ligado ao login), pressão, frequência, saturação, temperatura, peso e altura com
+  IMC calculado, e os exames que o PCMSO pede para o cargo, o GHE e o tipo de exame.
+- **Audiometria, acuidade visual e espirometria digitais:** limiares de 250 a 8000 Hz por orelha com o audiograma na
+  hora (acima de 25 dB o resultado vira Alterado sozinho, também no servidor), tabela de Snellen por olho com e sem
+  correção e visão de cores, e CVF/VEF1 com a relação calculada.
+- **Guia de encaminhamento impressa** com os dados da empresa, do funcionário e os exames a fazer.
+- **Prontuário eletrônico do funcionário:** linha do tempo com atendimentos, exames, ASO, afastamentos e acidentes,
+  e o audiograma de referência ao lado do mais recente. Também no botão Prontuário da lista de funcionários.
+- **Fichas clínicas editáveis:** ficha padrão de anamnese pronta e editor com seções e perguntas de texto, sim ou
+  não, número e lista de opções.
+- **Vacinação dos funcionários (Segurança do Trabalho › Vacinas):** catálogo com as vacinas mais pedidas já
+  prontas, esquema de doses e reforço, registro de cada dose com lote e local, próxima dose calculada sozinha, lista
+  de atrasadas e a vencer e as vacinas na linha do tempo do prontuário.
+- **Convocação de exames em massa:** em Exames, marque os vencidos ou a vencer e use **Convocar selecionados** para
+  agendar todos de uma vez (data, primeiro horário e intervalo); quem já está agendado aparece marcado.
+- **Relatório analítico anual do PCMSO** (NR-7): exames feitos por tipo e resultado, alterados por setor e cargo,
+  com assinatura do médico coordenador, no botão **Relatório analítico** da aba PCMSO.
+- **Mapa de riscos** impresso por setor, com os círculos coloridos por grupo de risco e tamanho pela gravidade, e
+  **Cronograma do plano de ação** mês a mês, nas abas Riscos e Plano de ação.
+- **Credenciados (Segurança do Trabalho › Credenciados):** clínicas e laboratórios parceiros com tabela de preço por
+  exame; na consulta, cada exame mostra **Feito por** e o custo vem da tabela. Em **Repasses**, o total do mês por
+  credenciado vira uma conta em Contas a pagar, e os exames pagos não mudam mais de credenciado nem de valor.
+- **NFS-e do faturamento:** depois de lançar o faturamento do mês, **Emitir NFS-e** manda a nota pela configuração
+  fiscal da empresa, com a empresa atendida como tomadora; o cartão mostra o número e o link da nota, ou o motivo da
+  recusa com **Tentar a NFS-e de novo** (sem duplicar).
+- **IA lê o laudo do exame:** na consulta, **Ler laudo** em cada exame recebe a foto ou o PDF do laudo e preenche
+  resultado, medidas (audiometria, acuidade, espirometria) e observações. Só aparece com a IA do SST ligada.
+
+### Alterado
+- **Painel da Segurança do Trabalho:** **Hoje na clínica** (agendados, fila, em atendimento e atendidos), **Saúde da
+  carteira** com a porcentagem de exames em dia, vencidos, a vencer em 30 dias e vacinas atrasadas, e **Acesso
+  rápido** a cada área.
+- Tutoriais novos e atualizados com vídeo (Sala de atendimento, Vacinação, Credenciados, Agenda de exames,
+  Faturamento, PCMSO e Riscos); dados de demonstração com fila do dia, audiogramas, vacinas, credenciados e repasse
+  (as empresas de demonstração são recriadas na próxima atualização).
+
+### Corrigido
+- Demonstração: as regras do PCMSO da metalúrgica não guardavam os exames de retorno, mudança e demissional.
+
 ## [12.171.0] - 2026-12-27
 
 ### Alterado
