@@ -2,7 +2,7 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
-## [12.168.0] - 2026-12-27
+## [12.169.0] - 2026-12-27
 
 ### Adicionado
 - **Equipe da plataforma:** o super admin cadastra as pessoas da Empresa Master (atendentes, supervisores, gerentes)
@@ -16,6 +16,15 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - O dono continua sendo o super admin: só ele libera ou tira essas áreas, cria outro super admin e mexe na conta dele.
   Servidor, backup, atualização, domínios, configurações do sistema e gateways de pagamento ficam só com ele. A equipe
   do suporte não entra na conta de quem é da Empresa Master, e ninguém da equipe apaga empresas.
+
+## [12.168.0] - 2026-12-27
+
+### Corrigido
+- **Revenda › Abrir painel › Entrar não entrava no cliente:** o super admin voltava para o próprio Painel Super Admin.
+  Agora **Entrar** abre a empresa do cliente como o administrador dela, com a faixa **Voltar ao super admin**.
+- **Parceiro também não entrava no cliente:** a escolha do cliente era apagada durante a própria recarga da página. Agora
+  **Entrar** abre a empresa-cliente e **Voltar para minha empresa** retorna.
+- **Botão Entrar e selo Ativo ilegíveis** em alguns temas (fundo branco sem texto): cores fixas e legíveis.
 
 ## [12.167.0] - 2026-12-27
 
