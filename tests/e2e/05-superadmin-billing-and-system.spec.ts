@@ -87,7 +87,7 @@ test.describe("entrar como outro usuário (Super Admin)", () => {
     await page.getByRole("menuitem", { name: "Entrar como este usuário" }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("status").filter({ hasText: "como super admin" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Usando a conta de" })).toBeVisible();
     const session = await api(page, "/auth/session");
     expect(session.json.session.user.email).toBe(USERS.agent.email);
     // Telas do super admin ficam fechadas para a atendente
