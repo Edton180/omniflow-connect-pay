@@ -310,6 +310,13 @@ export const useAuth = () => {
 
   const isSuperAdmin = hasRole('super_admin');
 
+  // Áreas da plataforma que o super admin liberou para esta pessoa da Empresa Master (papéis platform_*)
+  const platformAreas = useMemo(
+    () => (isSuperAdmin ? [] : activeRoles.filter((r) => r.role.startsWith('platform_')).map((r) => r.role.slice(9))),
+    [isSuperAdmin, activeRoles],
+  );
+  const canPlatform = useCallback((area: string) => isSuperAdmin || platformAreas.includes(area), [isSuperAdmin, platformAreas]);
+
   // Revenda: só vale se o servidor deixa este usuário ver a empresa-cliente (senão, esquece)
   useEffect(() => {
     // Sem os papéis carregados ainda, não dá para conferir (antes apagava a escolha logo depois de Entrar)
@@ -427,6 +434,8 @@ export const useAuth = () => {
     signOut,
     hasRole,
     isSuperAdmin,
+    platformAreas,
+    canPlatform,
     refetchProfile,
     effectiveTenantId,
     setSelectedTenantId,

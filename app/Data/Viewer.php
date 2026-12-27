@@ -6,6 +6,8 @@
 
 namespace App\Data;
 
+use App\Support\MasterTenant;
+use App\Support\PlatformTeam;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +38,9 @@ class Viewer
 
     public bool $isService = false;
 
+    /** Áreas da plataforma liberadas pelo super admin para esta pessoa da Empresa Master (App\Support\PlatformTeam). */
+    public array $platformAreas = [];
+
     public function __construct(public ?string $id = null)
     {
         if ($id === null) {
@@ -63,6 +68,9 @@ class Viewer
             if ($r['role'] === 'super_admin') {
                 $this->isSuperAdmin = true;
             }
+            if (($area = PlatformTeam::areaOf($r['role'])) && $r['tenant_id']) {
+                $this->platformAreas[$area] = $r['tenant_id'];
+            }
             if ($r['tenant_id']) {
                 $this->tenantIds[] = $r['tenant_id'];
                 if ($r['role'] === 'tenant_admin') {
@@ -86,9 +94,37 @@ class Viewer
                 $this->adminTenantIds = array_merge($this->adminTenantIds, $clients);
             }
         }
+        $this->loadPlatformAreas();
         $this->tenantIds = array_values(array_unique($this->tenantIds));
         $this->adminTenantIds = array_values(array_unique($this->adminTenantIds));
         $this->teamIds = DB::table('team_members')->where('user_id', $id)->pluck('team_id')->all();
+    }
+
+    /**
+     * Áreas da plataforma: valem só os papéis ligados à Empresa Master. Suporte às empresas
+     * torna a pessoa administradora de todas as empresas (atende, vê canais, CRM, arquivos).
+     */
+    private function loadPlatformAreas(): void
+    {
+        if (! $this->platformAreas || $this->isSuperAdmin) {
+            $this->platformAreas = [];
+
+            return;
+        }
+        $master = MasterTenant::id();
+        $this->platformAreas = array_keys(array_filter($this->platformAreas, fn ($tenant) => $tenant === $master));
+        if (in_array('suporte', $this->platformAreas, true)) {
+            // Empresas clientes: na Empresa Master vale só o papel que a pessoa já tem nela
+            $all = DB::table('tenants')->where('id', '<>', $master)->pluck('id')->map(fn ($id) => (string) $id)->all();
+            $this->tenantIds = array_merge($this->tenantIds, $all);
+            $this->adminTenantIds = array_merge($this->adminTenantIds, $all);
+        }
+    }
+
+    /** Pode usar esta área da plataforma (o super admin pode todas)? */
+    public function canPlatform(string $area): bool
+    {
+        return $this->isSuperAdmin || in_array($area, $this->platformAreas, true);
     }
 
     /** Usuário logado na requisição atual (visitante quando não há login). */
@@ -142,7 +178,7 @@ class Viewer
     /** Administra esta empresa parceira (revenda)? */
     public function isPartnerAdminOf(?string $tenantId): bool
     {
-        return $tenantId !== null && ($this->isSuperAdmin || in_array($tenantId, $this->partnerTenantIds, true));
+        return $tenantId !== null && ($this->isSuperAdmin || in_array('revenda', $this->platformAreas, true) || in_array($tenantId, $this->partnerTenantIds, true));
     }
 
     public function primaryTenantId(): ?string

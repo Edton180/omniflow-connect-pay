@@ -41,7 +41,9 @@ interface UserWithProfile {
 
 export const UserManagement = () => {
   const { toast } = useToast();
-  const { user: currentUser, isSuperAdmin } = useAuth();
+  const { user: currentUser, isSuperAdmin, canPlatform } = useAuth();
+  // Equipe da Empresa Master com a área Empresas cuida dos usuários de todas as empresas, como o super admin
+  const seesAll = canPlatform("empresas");
   const [users, setUsers] = useState<UserWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -148,7 +150,7 @@ export const UserManagement = () => {
       // Filtrar manualmente se não for super admin
       let filteredUsers = usersData || [];
       
-      if (!isSuperAdmin) {
+      if (!seesAll) {
         const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Usuário não autenticado');
         
@@ -486,6 +488,11 @@ export const UserManagement = () => {
     manager: ["Gerente", "info"],
     agent: ["Atendente", "neutral"],
     user: ["Usuário", "neutral"],
+    platform_empresas: ["Plataforma: empresas", "danger"],
+    platform_revenda: ["Plataforma: revenda", "danger"],
+    platform_suporte: ["Plataforma: suporte", "danger"],
+    platform_financeiro: ["Plataforma: cobrança", "danger"],
+    platform_site: ["Plataforma: site", "danger"],
   };
   const getRoleBadge = (role: string) => {
     const [label, tone] = ROLE_LABEL[role] || [role, "neutral"];
@@ -587,7 +594,7 @@ export const UserManagement = () => {
       <PageHeader
         icon={Users}
         title="Usuários"
-        description={isSuperAdmin ? `${users.length} usuários em todas as empresas` : `${users.length} usuários da sua empresa`}
+        description={seesAll ? `${users.length} usuários em todas as empresas` : `${users.length} usuários da sua empresa`}
         actions={<Button onClick={handleCreate}><Plus className="mr-2 h-4 w-4" />Novo usuário</Button>}
       />
 
@@ -600,10 +607,10 @@ export const UserManagement = () => {
           <SelectTrigger className="w-full md:w-[190px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos os papéis</SelectItem>
-            {Object.entries(ROLE_LABEL).filter(([k]) => isSuperAdmin || k !== "super_admin").map(([k, [l]]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+            {Object.entries(ROLE_LABEL).filter(([k]) => (isSuperAdmin || k !== "super_admin") && !k.startsWith("platform_")).map(([k, [l]]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
           </SelectContent>
         </Select>
-        {isSuperAdmin && (
+        {seesAll && (
           <Select value={tenantFilter} onValueChange={setTenantFilter}>
             <SelectTrigger className="w-full md:w-[210px]"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -628,7 +635,7 @@ export const UserManagement = () => {
             <TableHeader>
               <TableRow>
                 <TableHead>Nome</TableHead>
-                {isSuperAdmin && <TableHead>Empresa</TableHead>}
+                {seesAll && <TableHead>Empresa</TableHead>}
                 <TableHead>Papel</TableHead>
                 <TableHead>Telefone</TableHead>
                 <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
@@ -652,7 +659,7 @@ export const UserManagement = () => {
                       </div>
                     </div>
                   </TableCell>
-                  {isSuperAdmin && <TableCell className="text-sm">{user.tenant_name || "—"}</TableCell>}
+                  {seesAll && <TableCell className="text-sm">{user.tenant_name || "—"}</TableCell>}
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {user.roles.length ? user.roles.map((r, idx) => <span key={idx}>{getRoleBadge(r.role)}</span>) : <StatusBadge label="Sem papel" tone="warning" />}
@@ -666,7 +673,7 @@ export const UserManagement = () => {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => handleEdit(user)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
-                        {isSuperAdmin && user.id !== currentUser?.id && !user.roles.some((r) => r.role === "super_admin") && (
+                        {canPlatform("suporte") && user.id !== currentUser?.id && !user.roles.some((r) => r.role === "super_admin" || r.role.startsWith("platform_")) && (
                           <DropdownMenuItem onSelect={() => enterAs({ user_id: user.id })}><LogIn className="mr-2 h-4 w-4" />Entrar como este usuário</DropdownMenuItem>
                         )}
                         {user.id !== currentUser?.id && (

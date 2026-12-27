@@ -44,6 +44,8 @@ interface NavItem {
   superAdminTitleKey?: string;
   /** Texto pronto (sem tradução), usado pelas ações personalizadas da empresa. */
   label?: string;
+  /** Área da plataforma que o super admin pode liberar para a equipe da Empresa Master. */
+  area?: string;
 }
 
 interface NavGroupDef {
@@ -65,27 +67,27 @@ const platformGroups: NavGroupDef[] = [
   {
     label: "Empresas e revenda",
     items: [
-      { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: SUPER },
-      { titleKey: "navigation.resellers", href: "/admin/revenda", icon: Store, roles: SUPER },
-      { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: SUPER },
+      { titleKey: "navigation.allCompanies", href: "/admin/tenants", icon: Building2, roles: SUPER, area: "empresas" },
+      { titleKey: "navigation.resellers", href: "/admin/revenda", icon: Store, roles: SUPER, area: "revenda" },
+      { titleKey: "navigation.allUsers", href: "/admin/users", icon: Users, roles: SUPER, area: "empresas" },
     ],
   },
   {
     label: "Visão de todas as empresas",
     items: [
-      { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: SUPER },
-      { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Radio, roles: SUPER },
-      { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: SUPER },
-      { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: SUPER },
-      { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: SUPER },
+      { titleKey: "navigation.allTickets", href: "/admin/all-tickets", icon: BarChart3, roles: SUPER, area: "suporte" },
+      { titleKey: "navigation.allChannels", href: "/admin/all-channels", icon: Radio, roles: SUPER, area: "suporte" },
+      { titleKey: "navigation.allCRM", href: "/admin/all-crm", icon: Users2, roles: SUPER, area: "suporte" },
+      { titleKey: "navigation.allProducts", href: "/admin/all-products", icon: Package, roles: SUPER, area: "suporte" },
+      { titleKey: "navigation.allServiceOrders", href: "/admin/all-service-orders", icon: ClipboardList, roles: SUPER, area: "suporte" },
     ],
   },
   {
     label: "Cobrança da plataforma",
     items: [
-      { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: SUPER },
-      { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: SUPER },
-      { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: SUPER },
+      { titleKey: "navigation.revenue", href: "/admin/revenue", icon: DollarSign, roles: SUPER, area: "financeiro" },
+      { titleKey: "navigation.allInvoices", href: "/admin/invoices", icon: FileText, roles: SUPER, area: "financeiro" },
+      { titleKey: "navigation.proofs", href: "/admin/payment-proofs", icon: FileText, roles: SUPER, area: "financeiro" },
       { titleKey: "navigation.payments", href: "/payments", icon: CreditCard, roles: SUPER },
     ],
   },
@@ -93,8 +95,8 @@ const platformGroups: NavGroupDef[] = [
     label: "Aparência e site",
     items: [
       { titleKey: "navigation.branding", href: "/branding", icon: Palette, roles: SUPER },
-      { titleKey: "navigation.globalThemes", href: "/admin/themes", icon: Layers, roles: SUPER },
-      { titleKey: "navigation.landingPage", href: "/landing-page-editor", icon: Layout, roles: SUPER },
+      { titleKey: "navigation.globalThemes", href: "/admin/themes", icon: Layers, roles: SUPER, area: "site" },
+      { titleKey: "navigation.landingPage", href: "/landing-page-editor", icon: Layout, roles: SUPER, area: "site" },
     ],
   },
   {
@@ -324,13 +326,15 @@ function NavGroup({ label, items, collapsed, closed, onToggle, isActive, pinned,
 
 /** Telas que a pessoa vê no menu (também usadas pela busca Ctrl+K). */
 export function useMenuSections() {
-  const { hasRole, isSuperAdmin, profile } = useAuth();
+  const { hasRole, isSuperAdmin, profile, platformAreas } = useAuth();
   const { hasFeature } = useFeatureAccess();
   const { partner } = usePartner();
   const isTenantAdmin = useMemo(() => hasRole("tenant_admin"), [hasRole]);
 
   const canSee = useCallback((item: NavItem) => {
     if (isSuperAdmin) return !item.tenantOnly;
+    // Equipe da Empresa Master: só as áreas da plataforma que o super admin liberou
+    if (item.area) return platformAreas.includes(item.area);
     if (item.roles?.length) {
       // Disparos: quem não é administrador entra se tiver permissão de campanhas
       const byCampaign = item.href === "/broadcast" && ["full", "creator"].includes(profile?.campaign_access ?? "");
@@ -339,10 +343,10 @@ export function useMenuSections() {
     // Telas ligadas a um módulo do plano (ou do perfil de acesso) somem quando não estão liberadas
     const featureKey = featureForPath(item.href);
     return !featureKey || hasFeature(featureKey);
-  }, [hasRole, isSuperAdmin, profile?.campaign_access, hasFeature]);
+  }, [hasRole, isSuperAdmin, profile?.campaign_access, hasFeature, platformAreas]);
 
   const groups = useMemo(() => {
-    const defs = [...(isSuperAdmin ? platformGroups : []), ...companyGroups];
+    const defs = [...(isSuperAdmin || platformAreas.length ? platformGroups : []), ...companyGroups];
     // Revenda: a empresa parceira ganha a tela "Meus clientes", junto da administração
     if (partner && isTenantAdmin && !isSuperAdmin) {
       const at = defs.findIndex((g) => g.label === "Administração") + 1;
@@ -354,7 +358,7 @@ export function useMenuSections() {
         items: g.items.filter(canSee).map((i) => (isSuperAdmin && i.superAdminTitleKey ? { ...i, titleKey: i.superAdminTitleKey } : i)),
       }))
       .filter((g) => g.items.length > 0);
-  }, [isSuperAdmin, isTenantAdmin, partner, canSee]);
+  }, [isSuperAdmin, isTenantAdmin, partner, canSee, platformAreas.length]);
 
   /** Todas as telas visíveis, uma vez cada (Painel primeiro). */
   const allItems = useMemo(() => [homeItem, ...groups.flatMap((g) => g.items)], [groups]);
