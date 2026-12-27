@@ -53,6 +53,8 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
   // Sob consulta: o site mostra "Sob consulta" e o botão de contato; o Criar conta não oferece o plano
   const [custom, setCustom] = useState(false);
   const [contactUrl, setContactUrl] = useState("");
+  // Plano de revendedor: a empresa colocada nele vira revendedora (Revenda)
+  const [partner, setPartner] = useState(false);
 
   useEffect(() => {
     if (plan) {
@@ -72,6 +74,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
       setActive(plan.is_active !== false);
       setCustom(!!plan.features?.custom);
       setContactUrl(plan.features?.contact_url || "");
+      setPartner(!!plan.features?.partner);
     } else {
       setFormData({
         name: "",
@@ -89,6 +92,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
       setActive(true);
       setCustom(false);
       setContactUrl("");
+      setPartner(false);
     }
   }, [plan]);
 
@@ -113,6 +117,7 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
         max_tickets: formData.max_tickets ? parseInt(formData.max_tickets) : null,
         features: {
           ...(custom ? { custom: true, contact_url: contactUrl.trim() || null } : {}),
+          ...(partner ? { partner: true } : {}),
           num_connections: formData.num_connections ? parseInt(formData.num_connections) : null,
           // Espaço para documentos de Segurança do Trabalho (laudos, fotos, atestados); vazio = sem limite
           sst_storage_mb: formData.sst_storage_mb ? parseInt(formData.sst_storage_mb) : null,
@@ -187,6 +192,13 @@ export function PlanDialog({ open, onOpenChange, plan, onSuccess }: PlanDialogPr
                 <p className="text-xs text-muted-foreground">O site mostra "Sob consulta" e um botão de contato no lugar do preço. Não aparece no cadastro: você coloca a empresa neste plano em Empresas e lança as faturas com o valor combinado.</p>
               </div>
               <Switch id="plan-custom" checked={custom} onCheckedChange={setCustom} />
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="plan-partner">Plano de revendedor parceiro</Label>
+                <p className="text-xs text-muted-foreground">A empresa colocada neste plano vira revendedora: aparece em Revenda e passa a cadastrar e cobrar os próprios clientes.</p>
+              </div>
+              <Switch id="plan-partner" checked={partner} onCheckedChange={setPartner} />
             </div>
             {custom && (
               <div className="space-y-2">

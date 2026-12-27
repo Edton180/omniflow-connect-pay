@@ -13,6 +13,7 @@ use App\Data\Viewer;
 use App\Models\User;
 use App\Services\Onboarding\WelcomeMessage;
 use App\Support\Accounts;
+use App\Support\DefaultPlans;
 use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -68,6 +69,8 @@ class CreateTenant extends ServerFunction
                 'plan_id' => $data['plan_id'] ?? null,
                 'subscription_status' => $data['subscription_status'] ?? 'active',
                 'is_active' => $data['is_active'] ?? true,
+                // Plano Revendedor parceiro: a empresa já nasce revendedora
+                'is_partner' => DefaultPlans::isPartnerPlan($data['plan_id'] ?? null) ?: null,
                 'whatsapp' => ! empty($data['whatsapp']) ? preg_replace('/\D/', '', $data['whatsapp']) : null,
                 'expiry_date' => ! empty($data['expiry_date'])
                     ? Carbon::parse($data['expiry_date'])->utc()->format('Y-m-d H:i:s.u')

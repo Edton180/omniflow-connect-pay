@@ -165,10 +165,12 @@ module.exports = [
         passos: [
             { legenda: 'Pagamentos: os gateways que recebem das empresas (Asaas, Mercado Pago, Stripe, Pix manual e outros).', foto: true,
                 acao: (h) => h.mostrar('main :text("Pagamento manual")') },
-            { legenda: 'Planos: o sistema já vem com planos reais, mensais e anuais (anual com 20% de desconto), e o Personalizado sob consulta.', foto: true,
+            { legenda: 'Planos: o sistema já vem com planos reais, mensais e anuais (anual com 20% de desconto), e os planos sob consulta: Personalizado e Revendedor parceiro.', foto: true,
                 acao: (h) => aba(h, 'Planos') },
             { legenda: 'Personalizado: sob consulta. No site mostra "Sob consulta" e o botão de contato; não entra no Criar conta.',
                 acao: (h) => h.mostrar('main :text("Sob consulta") >> nth=0') },
+            { legenda: 'Revendedor parceiro: também sob consulta. A empresa colocada nele vira revendedora e aparece em Revenda.',
+                acao: (h) => h.mostrar('main :text("Revendedor parceiro") >> nth=0') },
             { legenda: 'Editar muda preço, período, limites e módulos. "Plano ativo" tira o plano do site sem afetar quem já assina.', foto: true,
                 acao: (h) => h.clicar('main button:has-text("Editar")', 1500) },
             { legenda: 'A lixeira exclui o plano. Se alguma empresa usa o plano, o sistema avisa antes.',

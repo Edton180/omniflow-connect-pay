@@ -28,8 +28,8 @@ class DefaultPlansTest extends TestCase
     public function test_instalacao_traz_planos_mensais_e_anuais_sem_demonstracao(): void
     {
         $plans = DB::table('plans')->whereNull('tenant_id')->get();
-        $this->assertCount(9, $plans);
-        $this->assertSame(5, $plans->where('billing_period', 'monthly')->count());
+        $this->assertCount(10, $plans);
+        $this->assertSame(6, $plans->where('billing_period', 'monthly')->count());
         $this->assertSame(4, $plans->where('billing_period', 'yearly')->count());
         foreach ($plans as $p) {
             $this->assertArrayNotHasKey('demo', json_decode((string) $p->features, true));
@@ -42,8 +42,10 @@ class DefaultPlansTest extends TestCase
         // Só o plano completo tem Segurança do Trabalho
         $this->assertSame(DB::table('plans')->where('name', 'Completo + Segurança do Trabalho Mensal')->value('id'), DefaultPlans::fullest());
         // Aparecem no site e no Criar conta
-        $public = $this->postJson('/api/functions/public-plans')->assertOk()->assertJsonCount(9, 'plans')->json('plans');
-        $this->assertSame(['Personalizado', true], [end($public)['name'], end($public)['custom']]);
+        $public = $this->postJson('/api/functions/public-plans')->assertOk()->assertJsonCount(10, 'plans')->json('plans');
+        // Sob consulta (Personalizado e Revendedor parceiro) vão por último
+        $this->assertEqualsCanonicalizing(['Personalizado', 'Revendedor parceiro'], array_column(array_slice($public, -2), 'name'));
+        $this->assertTrue(end($public)['custom']);
         $this->assertFalse($public[0]['custom']);
     }
 
@@ -55,6 +57,21 @@ class DefaultPlansTest extends TestCase
         $this->postJson('/api/auth/signup', ['email' => 'nova@teste.dev', 'password' => 'senha12345', 'company_name' => 'Nova', 'plan_id' => $custom, 'accepted_terms' => true])->assertOk();
         $this->assertNull(DB::table('tenants')->where('name', 'Nova')->value('plan_id'));
         $this->assertSame(0, DefaultPlans::installCustom(), 'só entra uma vez');
+    }
+
+    public function test_empresa_no_plano_revendedor_vira_revendedora(): void
+    {
+        $root = SuperAdmin::create('root@teste.dev', 'segredo123', 'Root');
+        $partner = DB::table('plans')->where('name', 'Revendedor parceiro')->value('id');
+        $this->assertTrue(DefaultPlans::isPartnerPlan($partner));
+        $this->assertFalse(DefaultPlans::isPartnerPlan(DB::table('plans')->where('name', 'Personalizado')->value('id')));
+
+        $t = Schema::newId();
+        DB::table('tenants')->insert(['id' => $t, 'name' => 'Agência', 'slug' => 'agencia', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs(User::find($root))->postJson('/api/data', ['table' => 'tenants', 'op' => 'update', 'values' => ['plan_id' => $partner],
+            'filters' => [['column' => 'id', 'op' => 'eq', 'value' => $t]]])->assertOk();
+        $this->assertTrue((bool) DB::table('tenants')->where('id', $t)->value('is_partner'));
+        $this->assertSame(0, DefaultPlans::installPartner(), 'só entra uma vez');
     }
 
     public function test_plano_apagado_nao_volta_na_atualizacao(): void

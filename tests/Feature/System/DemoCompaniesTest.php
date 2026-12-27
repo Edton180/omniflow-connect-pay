@@ -71,7 +71,7 @@ class DemoCompaniesTest extends TestCase
         $this->assertSame(4, DB::table('tenants')->whereIn('id', $demo)->whereNotNull('parent_tenant_id')->count());
         // Sem planos de demonstração: as empresas demo usam os planos reais do sistema; as revendas têm os delas
         $this->assertSame(0, DB::table('plans')->where('features->demo', true)->count());
-        $this->assertSame(9, DB::table('plans')->whereNull('tenant_id')->count());
+        $this->assertSame(10, DB::table('plans')->whereNull('tenant_id')->count());
         $this->assertSame(4, DB::table('plans')->whereIn('tenant_id', $demo)->count());
         $this->assertSame(0, DB::table('tenants')->whereIn('id', $demo)->whereNull('plan_id')->count());
         foreach (DemoCompanies::LOGINS as $login) {
@@ -80,7 +80,7 @@ class DemoCompaniesTest extends TestCase
 
         // Desligada depois, uma atualização (db:seed de novo) não traz de volta
         DemoCompanies::remove();
-        $this->assertSame(9, DB::table('plans')->whereNull('tenant_id')->count(), 'os planos reais ficam');
+        $this->assertSame(10, DB::table('plans')->whereNull('tenant_id')->count(), 'os planos reais ficam');
         $this->assertFalse(DemoCompanies::installOnFirstRun());
         $this->assertFalse(DemoCompanies::enabled());
     }

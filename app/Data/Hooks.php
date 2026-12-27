@@ -330,6 +330,10 @@ class Hooks
                         'partner_suspended_at', 'partner_hold_status', 'partner_allowed_modules', 'partner_grace_days', 'partner_low_balance']));
                 }
                 $changes = ContactWallets::validateSettings($changes);
+                // Plano Revendedor parceiro: a empresa vira revendedora
+                if (isset($changes['plan_id']) && $changes['plan_id'] !== ($old['plan_id'] ?? null) && empty($old['is_partner']) && DefaultPlans::isPartnerPlan($changes['plan_id'])) {
+                    $changes['is_partner'] = true;
+                }
                 break;
             case 'payment_gateways':
                 if (array_key_exists('config', $changes)) {

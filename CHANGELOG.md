@@ -2,6 +2,14 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.177.0] - 2026-12-27
+
+### Adicionado
+- **Plano Revendedor parceiro, sob consulta:** o sistema já traz o plano para quem quer revender. No site aparece com
+  "Sob consulta" e o botão de contato, e não entra no Criar conta. A empresa colocada nele (em Empresas ou ao cadastrar)
+  vira revendedora sozinha e aparece em Revenda. Qualquer plano pode virar de revenda pela chave nova ao editar, e a
+  lista de planos mostra o selo "Revenda".
+
 ## [12.176.0] - 2026-12-27
 
 ### Adicionado

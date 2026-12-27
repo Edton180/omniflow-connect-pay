@@ -167,7 +167,7 @@ criptografadas, HTTPS automático e backup diário. Funciona no celular, tablet 
 | Segurança do Trabalho com IA | | | | ✓ |
 
 Os planos já vêm cadastrados em **Pagamentos › Planos**, onde o administrador edita, desativa ou exclui cada um.
-Plano Personalizado (mais usuários, conexões ou algo específico) e Revenda com marca branca sob consulta. O WhatsApp oficial segue a tabela da Meta e as chaves
+Sob consulta: plano Personalizado (mais usuários, conexões ou algo específico) e plano Revendedor parceiro (revenda com marca branca, seus clientes e seus preços). O WhatsApp oficial segue a tabela da Meta e as chaves
 de IA são da própria empresa. Implantação e treinamento à parte.
 
 ## Como começamos
