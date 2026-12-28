@@ -29,9 +29,11 @@ O sistema já vem com planos prontos (não são de demonstração), mensais e an
 | Empresarial | R$ 547 | R$ 5.250 | 20 | Ilimitados | 4 |
 | Completo + Segurança do Trabalho | R$ 897 | R$ 8.610 | 40 | Ilimitados | 6 |
 | Personalizado | Sob consulta | Sob consulta | Combinado | Combinado | Combinadas |
+| Revendedor parceiro | Sob consulta | Sob consulta | Combinado | Combinado | Combinadas |
 
 - O Start traz atendimento, filas, contatos, CRM, agenda, chat interno, avaliações e WebChat. O Profissional soma chatbot, disparos, funil de vendas, produtos, ordens de serviço e relatórios. O Empresarial soma as integrações (N8N/Webhooks) e atendimentos ilimitados. Só o Completo inclui Segurança do Trabalho.
 - **Personalizado (sob consulta)**: para quem precisa de mais de 40 usuários, várias conexões ou algo específico. No site aparece "Sob consulta" com o botão **Fale com a gente**, que abre o link de contato do plano (por exemplo, um link do WhatsApp) ou, se ele estiver vazio, o link de Contato do rodapé. Ele não aparece no Criar conta: depois de combinar com o cliente, coloque a empresa nesse plano em **Empresas**, ajuste os limites dela e lance as faturas com o valor combinado em **Faturas › Nova Fatura**. Qualquer plano pode virar sob consulta pela chave **Sob consulta** ao editar.
+- **Revendedor parceiro (sob consulta)**: para quem quer revender o sistema. Funciona como o Personalizado no site e no cadastro. Ao colocar uma empresa nesse plano em **Empresas**, ela vira revendedora sozinha e aparece em **Revenda**, onde você define limite de clientes, taxa e regras dela. Qualquer plano vira de revenda pela chave **Plano de revendedor parceiro** ao editar.
 - **Editar** muda nome, preço, período (mensal ou anual), limites e módulos. A chave **Plano ativo** tira o plano do site e do cadastro de novas empresas sem mexer em quem já assina.
 - **Excluir** (lixeira) apaga o plano. Se alguma empresa real estiver nele, o sistema avisa quantas são: troque o plano delas em **Empresas** antes, ou desative o plano. As empresas de demonstração passam sozinhas para outro plano.
 - Plano excluído não volta nas atualizações do sistema.

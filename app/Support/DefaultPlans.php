@@ -21,6 +21,11 @@ class DefaultPlans
 
     public const CUSTOM_INSTALLED = 'custom_plan_installed';
 
+    public const PARTNER_INSTALLED = 'partner_plan_installed';
+
+    private const MODULES = ['tickets', 'contacts', 'crm', 'service_orders', 'products', 'sales_funnel', 'calendar', 'broadcast', 'chatbot',
+        'internal_chat', 'analytics', 'queues', 'channels', 'evaluations', 'webchat', 'n8n', 'sst', 'sst_ai'];
+
     /** Anual = 12 meses com 20% de desconto. */
     public const YEARLY_DISCOUNT = 0.20;
 
@@ -39,15 +44,13 @@ class DefaultPlans
     /** Planos padrão (mensal e anual de cada faixa), prontos para gravar na tabela plans. */
     public static function rows(): array
     {
-        $all = ['tickets', 'contacts', 'crm', 'service_orders', 'products', 'sales_funnel', 'calendar', 'broadcast', 'chatbot',
-            'internal_chat', 'analytics', 'queues', 'channels', 'evaluations', 'webchat', 'n8n', 'sst', 'sst_ai'];
         $rows = [];
         foreach (self::TIERS as [$name, $desc, $price, $users, $tickets, $connections, $off, $sstMb]) {
             if (in_array('sst', $off, true)) {
                 $off[] = 'sst_ai';
             }
             $features = ['num_connections' => $connections, 'sst_storage_mb' => $sstMb,
-                'modules' => array_fill_keys(array_diff($all, $off), true) + array_fill_keys($off, false)];
+                'modules' => array_fill_keys(array_diff(self::MODULES, $off), true) + array_fill_keys($off, false)];
             $yearly = round($price * 12 * (1 - self::YEARLY_DISCOUNT) / 10) * 10;
             foreach ([[$name.' Mensal', $desc, $price, 'monthly'], [$name.' Anual', $desc.' Pagamento anual com 20% de desconto.', $yearly, 'yearly']] as [$n, $d, $p, $period]) {
                 $rows[] = ['name' => $n, 'description' => $d, 'price' => $p, 'billing_period' => $period, 'max_users' => $users,
@@ -61,7 +64,7 @@ class DefaultPlans
     /** Grava os planos padrão uma única vez. Devolve quantos entraram. */
     public static function install(): int
     {
-        return self::installTiers() + self::installCustom();
+        return self::installTiers() + self::installCustom() + self::installPartner();
     }
 
     /**
@@ -75,18 +78,45 @@ class DefaultPlans
         }
         $count = 0;
         if (! DB::table('plans')->whereNull('tenant_id')->where('name', 'Personalizado')->exists()) {
-            $all = ['tickets', 'contacts', 'crm', 'service_orders', 'products', 'sales_funnel', 'calendar', 'broadcast', 'chatbot',
-                'internal_chat', 'analytics', 'queues', 'channels', 'evaluations', 'webchat', 'n8n', 'sst', 'sst_ai'];
             DB::table('plans')->insert(['id' => Schema::newId(), 'tenant_id' => null, 'name' => 'Personalizado',
                 'description' => 'Mais de 40 usuários, várias conexões, revenda ou uma necessidade específica: montamos o plano com você.',
                 'price' => 0, 'currency' => 'BRL', 'billing_period' => 'monthly', 'max_users' => null, 'max_tickets' => null, 'is_active' => true,
-                'features' => json_encode(['custom' => true, 'num_connections' => null, 'sst_storage_mb' => null, 'modules' => array_fill_keys($all, true)]),
+                'features' => json_encode(['custom' => true, 'num_connections' => null, 'sst_storage_mb' => null, 'modules' => array_fill_keys(self::MODULES, true)]),
                 'created_at' => now(), 'updated_at' => now()]);
             $count = 1;
         }
         DB::table('system_settings')->insert(['id' => Schema::newId(), 'key' => self::CUSTOM_INSTALLED, 'value' => 'true', 'created_at' => now(), 'updated_at' => now()]);
 
         return $count;
+    }
+
+    /**
+     * Plano Revendedor parceiro, sob consulta (features.custom + features.partner): a empresa colocada nele vira
+     * revendedora (Revenda), com os planos e clientes dela. Entra uma única vez (marca partner_plan_installed).
+     */
+    public static function installPartner(): int
+    {
+        if (! Schema::has('plans') || ! Schema::has('system_settings') || DB::table('system_settings')->where('key', self::PARTNER_INSTALLED)->exists()) {
+            return 0;
+        }
+        $count = 0;
+        if (! DB::table('plans')->whereNull('tenant_id')->where('name', 'Revendedor parceiro')->exists()) {
+            DB::table('plans')->insert(['id' => Schema::newId(), 'tenant_id' => null, 'name' => 'Revendedor parceiro',
+                'description' => 'Revenda o sistema com a sua marca: cadastre e cobre os seus clientes, com os seus planos e preços. Condições combinadas com você.',
+                'price' => 0, 'currency' => 'BRL', 'billing_period' => 'monthly', 'max_users' => null, 'max_tickets' => null, 'is_active' => true,
+                'features' => json_encode(['custom' => true, 'partner' => true, 'num_connections' => null, 'sst_storage_mb' => null, 'modules' => array_fill_keys(self::MODULES, true)]),
+                'created_at' => now(), 'updated_at' => now()]);
+            $count = 1;
+        }
+        DB::table('system_settings')->insert(['id' => Schema::newId(), 'key' => self::PARTNER_INSTALLED, 'value' => 'true', 'created_at' => now(), 'updated_at' => now()]);
+
+        return $count;
+    }
+
+    /** Plano de revendedor (features.partner): a empresa que entra nele vira revendedora. */
+    public static function isPartnerPlan(?string $planId): bool
+    {
+        return $planId && ! empty(json_decode((string) DB::table('plans')->where('id', $planId)->whereNull('tenant_id')->value('features'), true)['partner']);
     }
 
     private static function installTiers(): int

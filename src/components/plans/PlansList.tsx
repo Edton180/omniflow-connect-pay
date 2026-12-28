@@ -143,6 +143,7 @@ export function PlansList() {
               <div className="flex items-start justify-between">
                 <div>
                   <CardTitle className="text-xl">{plan.name}</CardTitle>
+                  {plan.features?.partner && <span className="mt-1 mr-1 inline-block text-xs px-2 py-0.5 rounded bg-primary/10 text-primary">Revenda</span>}
                   {plan.is_active === false && <span className="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">Inativo (fora do site)</span>}
                   {plan.description && (
                     <CardDescription className="mt-2">{plan.description}</CardDescription>

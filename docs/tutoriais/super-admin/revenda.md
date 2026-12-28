@@ -8,6 +8,8 @@ perfil: super
 video: super-admin/revenda
 ---
 
+Para tornar uma empresa revendedora, coloque-a no plano **Revendedor parceiro** (sob consulta) em **Empresas**: ela vira revendedora sozinha. Veja [Cobrança da plataforma](#super-admin/cobranca-da-plataforma).
+
 Na **Revenda**, uma empresa parceira vende o sistema com a marca dela para os próprios clientes. A plataforma cobra uma taxa da parceira, paga pela carteira dela ou separada na hora pelo gateway.
 
 ![Revenda](midia/super-admin/revenda-1.jpg)

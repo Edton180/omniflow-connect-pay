@@ -1,41 +1,45 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:07.397
+00:00:00.000 --> 00:00:07.502
 Pagamentos: os gateways que recebem das empresas (Asaas, Mercado Pago, Stripe, Pix manual e outros).
 
 2
-00:00:07.397 --> 00:00:16.989
-Planos: o sistema já vem com planos reais, mensais e anuais (anual com 20% de desconto), e o Personalizado sob consulta.
+00:00:07.502 --> 00:00:18.923
+Planos: o sistema já vem com planos reais, mensais e anuais (anual com 20% de desconto), e os planos sob consulta: Personalizado e Revendedor parceiro.
 
 3
-00:00:16.989 --> 00:00:24.494
+00:00:18.923 --> 00:00:26.383
 Personalizado: sob consulta. No site mostra "Sob consulta" e o botão de contato; não entra no Criar conta.
 
 4
-00:00:24.494 --> 00:00:33.740
-Editar muda preço, período, limites e módulos. "Plano ativo" tira o plano do site sem afetar quem já assina.
+00:00:26.383 --> 00:00:33.716
+Revendedor parceiro: também sob consulta. A empresa colocada nele vira revendedora e aparece em Revenda.
 
 5
-00:00:33.740 --> 00:00:40.555
-A lixeira exclui o plano. Se alguma empresa usa o plano, o sistema avisa antes.
+00:00:33.716 --> 00:00:42.870
+Editar muda preço, período, limites e módulos. "Plano ativo" tira o plano do site sem afetar quem já assina.
 
 6
-00:00:40.555 --> 00:00:48.088
-Cobranças: o modelo da mensagem de cobrança no WhatsApp e o botão Cobrar de cada empresa.
+00:00:42.870 --> 00:00:49.633
+A lixeira exclui o plano. Se alguma empresa usa o plano, o sistema avisa antes.
 
 7
-00:00:48.088 --> 00:00:55.649
-Faturas: todas as faturas, com Nova Fatura, Gerar Checkout e Marcar como Paga.
+00:00:49.633 --> 00:00:57.116
+Cobranças: o modelo da mensagem de cobrança no WhatsApp e o botão Cobrar de cada empresa.
 
 8
-00:00:55.649 --> 00:01:05.703
-Comprovantes: os Pix enviados pelas empresas. Veja o comprovante e aprove ou recuse.
+00:00:57.116 --> 00:01:04.467
+Faturas: todas as faturas, com Nova Fatura, Gerar Checkout e Marcar como Paga.
 
 9
-00:01:05.703 --> 00:01:11.966
-Aprovar marca a fatura como paga e renova a assinatura.
+00:01:04.467 --> 00:01:14.558
+Comprovantes: os Pix enviados pelas empresas. Veja o comprovante e aprove ou recuse.
 
 10
-00:01:11.966 --> 00:01:22.887
+00:01:14.558 --> 00:01:20.793
+Aprovar marca a fatura como paga e renova a assinatura.
+
+11
+00:01:20.793 --> 00:01:31.587
 Receita e faturamento: receita total, do mês, faturas pendentes e vencidas, por mês e por gateway.
