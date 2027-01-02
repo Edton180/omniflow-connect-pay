@@ -2,6 +2,15 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.177.1] - 2027-01-02
+
+### Segurança
+- **Bibliotecas atualizadas:** PHP, JavaScript e o motor de WhatsApp (Go 1.27.5) nas versões mais novas compatíveis, sem
+  falhas de segurança conhecidas.
+
+### Corrigido
+- Testes da reforma tributária não dependem mais da data do computador.
+
 ## [12.177.0] - 2026-12-27
 
 ### Adicionado
