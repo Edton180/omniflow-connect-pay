@@ -9,11 +9,14 @@ namespace App\Functions;
 use App\Data\Viewer;
 use App\Services\System\UpdateService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Throwable;
 
 /**
- * Super admin › Atualização: system-update {action: status|check|apply}
+ * Super admin › Atualização: system-update {action: status|check|apply|token|evolution|whatsapp_bob}; tudo que não é status/check exige {password}
  * apply roda em segundo plano (o painel acompanha pelo status); os canais seguem funcionando.
  */
 class SystemUpdate extends ServerFunction
@@ -24,6 +27,9 @@ class SystemUpdate extends ServerFunction
     {
         $this->requireSuperAdmin($viewer);
         $action = (string) $request->input('action', 'status');
+        if (! in_array($action, ['status', 'check'], true)) {
+            $this->confirmPassword($request, $viewer);
+        }
         if ($action === 'token') {
             // Token de leitura do GitHub para repositório privado (vazio = apagar). Conferido antes de salvar.
             try {
@@ -102,5 +108,20 @@ class SystemUpdate extends ServerFunction
         } catch (Throwable $e) {
             $this->fail($e->getMessage());
         }
+    }
+
+    /** Trocar o código do servidor (ou o token) pede a senha de novo: uma sessão roubada não basta. */
+    private function confirmPassword(Request $request, Viewer $viewer): void
+    {
+        $key = 'system-update-senha:'.$viewer->id;
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->fail('Muitas senhas erradas. Tente de novo em '.ceil(RateLimiter::availableIn($key) / 60).' min.', 429);
+        }
+        $hash = DB::table('users')->where('id', $viewer->id)->value('password');
+        if (! $hash || ! Hash::check((string) $request->input('password'), $hash)) {
+            RateLimiter::hit($key, 600);
+            $this->fail('Senha incorreta.', 403);
+        }
+        RateLimiter::clear($key);
     }
 }

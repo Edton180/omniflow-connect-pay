@@ -204,6 +204,21 @@ class UpdateByCommitTest extends TestCase
         @unlink($r['file']);
     }
 
+    public function test_recusa_pacote_sem_sha256_publicado(): void
+    {
+        Http::fake([
+            'api.github.com/*' => Http::response(['message' => 'API rate limit exceeded'], 403, ['X-RateLimit-Remaining' => '0']),
+            'github.com/dono/repo/releases/download/codigo-atual/omniflow.zip' => Http::response(str_repeat('Z', 2048)),
+            'github.com/dono/repo.git/info/refs*' => Http::response("003f{$this->new} refs/heads/main\n0000"),
+            '*' => Http::response('', 404),
+        ]);
+        config(['omniflow.update_asset' => 'omniflow.zip', 'omniflow.update_package_tag' => 'codigo-atual']);
+        $this->updates->target = $this->root;
+
+        $this->expectExceptionMessage('não está publicado');
+        $this->updates->download();
+    }
+
     private function bobConfig(array $extra = []): void
     {
         config($extra + ['whatsapp-bob.enabled' => false, 'whatsapp-bob.repo' => 'dono/bob', 'whatsapp-bob.branch' => 'main', 'whatsapp-bob.update_token' => null]);

@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { BadgeCheck, CircleAlert, ExternalLink, Loader2, RefreshCw, Rocket, Server, ShieldCheck, Smartphone, Terminal } from "lucide-react";
 import { connectionLabel, evolutionGo, type EvolutionGoServerInfo } from "@/components/channels/evolution-go/evolutionGo";
 import { db } from "@/lib/db";
+import { ConfirmPasswordDialog, type PasswordAsk } from "@/components/ConfirmPasswordDialog";
 import type { AgentStatus } from "@/pages/SystemUpdate";
 
 const provisioningText: Record<string, string> = {
@@ -108,9 +109,13 @@ export default function SuperAdminEvolutionGo() {
     return () => clearInterval(t);
   }, [evoRunning, loadAgent, load]);
 
-  const updateEvolution = async (source: "omniflow" | "oficial") => {
+  const [ask, setAsk] = useState<PasswordAsk | null>(null);
+  const askEvolution = (source: "omniflow" | "oficial") => setAsk({
+    title: "Atualizar a Evolution Go?", description: "Os números continuam conectados. Se a versão nova não subir, a anterior volta sozinha.", action: "Atualizar", run: (pw) => updateEvolution(source, pw),
+  });
+  const updateEvolution = async (source: "omniflow" | "oficial", password: string) => {
     setBusy("update-" + source);
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "evolution", source } });
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "evolution", source, password } });
     setBusy(null);
     if (error || data?.success === false) {
       toast({ title: "Não foi possível pedir a atualização", description: error?.message || data?.error, variant: "destructive" });
@@ -267,11 +272,11 @@ export default function SuperAdminEvolutionGo() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => updateEvolution("omniflow")} disabled={!!busy || evoRunning}>
+              <Button onClick={() => askEvolution("omniflow")} disabled={!!busy || evoRunning}>
                 {busy === "update-omniflow" || evoRunning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 Atualizar pelo meu projeto
               </Button>
-              <Button variant="outline" onClick={() => updateEvolution("oficial")} disabled={!!busy || evoRunning}>
+              <Button variant="outline" onClick={() => askEvolution("oficial")} disabled={!!busy || evoRunning}>
                 Atualizar pelo projeto oficial (último código)
               </Button>
             </div>
@@ -320,6 +325,7 @@ export default function SuperAdminEvolutionGo() {
           </CardContent>
         </Card>
       </div>
+      <ConfirmPasswordDialog ask={ask} onClose={() => setAsk(null)} />
     </AppLayout>
   );
 }

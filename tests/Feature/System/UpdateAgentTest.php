@@ -10,21 +10,29 @@ use App\Data\Viewer;
 use App\Functions\FunctionException;
 use App\Functions\SystemUpdate;
 use App\Services\System\UpdateAgent;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 /** Botões "Atualizar" (sistema e Evolution Go) viram pedidos para o agente do servidor. */
 class UpdateAgentTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
         File::deleteDirectory(storage_path('app/private/update-agent'));
+        DB::table('users')->insert(['id' => 'sa-1', 'name' => 'Dona', 'email' => 'dona@exemplo.dev', 'password' => Hash::make('senha12345'), 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     protected function tearDown(): void
     {
+        RateLimiter::clear('system-update-senha:sa-1');
         File::deleteDirectory(storage_path('app/private/update-agent'));
         parent::tearDown();
     }
@@ -40,19 +48,19 @@ class UpdateAgentTest extends TestCase
 
     public function test_pedido_da_evolution_vai_para_o_agente(): void
     {
-        $res = app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution', 'source' => 'oficial']), $this->superAdmin());
+        $res = app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution', 'source' => 'oficial', 'password' => 'senha12345']), $this->superAdmin());
         $this->assertTrue($res['started']);
         $this->assertSame('pending', $res['agent']['job']['state']);
         $this->assertFalse($res['agent']['agent_online']);
 
         // agente fora do ar: um clique novo substitui o pedido parado (não fica 1 hora travado)
-        $res2 = app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution', 'source' => 'oficial']), $this->superAdmin());
+        $res2 = app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution', 'source' => 'oficial', 'password' => 'senha12345']), $this->superAdmin());
         $this->assertTrue($res2['started']);
 
         // agente no ar: segundo clique enquanto o primeiro não terminou é recusado
         app(UpdateAgent::class)->ping();
         try {
-            app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution']), $this->superAdmin());
+            app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution', 'password' => 'senha12345']), $this->superAdmin());
             $this->fail('Deveria recusar um segundo pedido');
         } catch (FunctionException $e) {
             $this->assertStringContainsString('andamento', $e->getMessage());
@@ -147,5 +155,23 @@ class UpdateAgentTest extends TestCase
         $v->id = 'x';
         $this->expectException(FunctionException::class);
         app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution']), $v);
+    }
+
+    public function test_atualizar_exige_a_senha_e_trava_depois_de_5_erros(): void
+    {
+        $pedir = function (string $senha): int {
+            try {
+                app(SystemUpdate::class)->handle(Request::create('/', 'POST', ['action' => 'evolution', 'password' => $senha]), $this->superAdmin());
+            } catch (FunctionException $e) {
+                return $e->status;
+            }
+
+            return 200;
+        };
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertSame(403, $pedir($i ? 'errada' : ''));
+        }
+        $this->assertSame(429, $pedir('senha12345'));
+        $this->assertNull(app(UpdateAgent::class)->status()['job']);
     }
 }
