@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { BadgeCheck, CircleAlert, Copy, Eye, EyeOff, ExternalLink, GitCommit, Info, KeyRound, LayoutDashboard, Loader2, RefreshCw, Rocket, Server, Terminal } from "lucide-react";
 import { connectionLabel, whatsappBob, type WhatsappBobServerInfo } from "@/components/channels/evolution-go/evolutionGo";
 import { db } from "@/lib/db";
+import { ConfirmPasswordDialog, type PasswordAsk } from "@/components/ConfirmPasswordDialog";
 import type { AgentStatus } from "@/pages/SystemUpdate";
 
 const provisioningText: Record<string, string> = {
@@ -109,9 +110,13 @@ export default function SuperAdminWhatsappBob() {
     }
   };
 
-  const update = async () => {
+  const [ask, setAsk] = useState<PasswordAsk | null>(null);
+  const askUpdate = () => setAsk({
+    title: "Atualizar a API WhatsApp BOB?", description: "Os números continuam conectados. Se a versão nova não subir, a anterior volta sozinha.", action: "Atualizar", run: update,
+  });
+  const update = async (password: string) => {
     setBusy("update");
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "whatsapp_bob" } });
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "whatsapp_bob", password } });
     setBusy(null);
     if (error || data?.success === false) {
       toast({ title: "Não foi possível pedir a atualização", description: error?.message || data?.error, variant: "destructive" });
@@ -255,7 +260,7 @@ export default function SuperAdminWhatsappBob() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={update} disabled={!!busy || running || !info?.enabled || !upd?.update}>
+              <Button onClick={askUpdate} disabled={!!busy || running || !info?.enabled || !upd?.update}>
                 {busy === "update" || running ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 {upd?.update ? "Atualizar agora" : "Já está atualizada"}
               </Button>
@@ -353,6 +358,7 @@ export default function SuperAdminWhatsappBob() {
           </CardContent>
         </Card>
       </div>
+      <ConfirmPasswordDialog ask={ask} onClose={() => setAsk(null)} />
     </AppLayout>
   );
 }

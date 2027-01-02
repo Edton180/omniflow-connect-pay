@@ -2,6 +2,13 @@
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [12.177.2] - 2027-01-02
+
+### Segurança
+- **Atualização do sistema pede a sua senha:** atualizar o sistema, a Evolution Go ou a API WhatsApp BOB e trocar o token do
+  GitHub agora exigem a senha de quem está logado. Cinco senhas erradas travam por 10 minutos.
+- **Pacote sem conferência é recusado:** se o SHA-256 do pacote não puder ser lido no GitHub, nada é instalado.
+
 ## [12.177.1] - 2027-01-02
 
 ### Segurança

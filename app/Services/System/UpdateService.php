@@ -893,17 +893,18 @@ class UpdateService
             @unlink($file);
             throw new RuntimeException('Não foi possível baixar o pacote (HTTP '.$res->status().').');
         }
-        if ($r['sha256_asset']) {
-            $sumRes = $private
-                ? $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->get($r['sha256_asset']['api_url'])
-                : Http::timeout(30)->get($r['sha256_asset']['download_url']);
-            $expected = strtolower(substr(trim((string) $sumRes->body()), 0, 64));
-            // Pelo link direto não dá para saber antes se a release tem o .sha256: só confere quando ele existe
-            $skip = ! empty($r['direct']) && $sumRes->status() === 404;
-            if (! $skip && ! hash_equals($expected, hash_file('sha256', $file))) {
-                @unlink($file);
-                throw new RuntimeException('O pacote baixado não confere com o SHA-256 publicado. Nada foi alterado.');
-            }
+        // Sem o SHA-256 publicado não dá para saber se o pacote é o original: recusa
+        $sumRes = match (true) {
+            ! $r['sha256_asset'] => null,
+            $private => $this->github()->withHeaders(['Accept' => 'application/octet-stream'])->get($r['sha256_asset']['api_url']),
+            default => Http::timeout(30)->get($r['sha256_asset']['download_url']),
+        };
+        $expected = $sumRes?->successful() ? strtolower(substr(trim((string) $sumRes->body()), 0, 64)) : '';
+        if (! hash_equals($expected, hash_file('sha256', $file))) {
+            @unlink($file);
+            throw new RuntimeException($expected === ''
+                ? 'O SHA-256 do pacote não está publicado ou não pôde ser lido, então não dá para conferir o arquivo. Nada foi alterado. Tente de novo em alguns minutos.'
+                : 'O pacote baixado não confere com o SHA-256 publicado. Nada foi alterado.');
         }
 
         return ['file' => $file, 'version' => $r['version']];

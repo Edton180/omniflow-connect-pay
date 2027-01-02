@@ -13,10 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmPasswordDialog, type PasswordAsk } from "@/components/ConfirmPasswordDialog";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
 import { CheckCircle2, CloudDownload, KeyRound, ExternalLink, GitCommit, History, Loader2, RefreshCw, ShieldCheck, Smartphone, Terminal, XCircle } from "lucide-react";
@@ -68,7 +65,7 @@ const EVO_EM_DIA = "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dar
 export default function SystemUpdate() {
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
-  const [ask, setAsk] = useState(false);
+  const [ask, setAsk] = useState<PasswordAsk | null>(null);
   const [token, setToken] = useState("");
   const [savingToken, setSavingToken] = useState(false);
 
@@ -93,44 +90,59 @@ export default function SystemUpdate() {
     return () => clearInterval(t);
   }, [running, load]);
 
-  const apply = async () => {
-    setAsk(false);
+  const apply = async (password: string) => {
     setBusy(true);
     // Sem código novo, só chega aqui para repetir uma atualização que falhou: reaplica o mesmo código
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "apply", force: !s?.available } });
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "apply", force: !s?.available, password } });
     setBusy(false);
     if (error || data?.success === false) return toast.error(error?.message || data?.error);
     toast.success("Atualização iniciada. Acompanhe o andamento aqui.");
     load();
   };
 
-  const updateEvolution = async (source: "omniflow" | "oficial") => {
+  const updateEvolution = async (source: "omniflow" | "oficial", password: string) => {
     setBusy(true);
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "evolution", source } });
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "evolution", source, password } });
     setBusy(false);
     if (error || data?.success === false) return toast.error(error?.message || data?.error);
     toast.success("Atualização da Evolution Go pedida. Os números continuam conectados.");
     load();
   };
 
-  const updateBob = async () => {
+  const updateBob = async (password: string) => {
     setBusy(true);
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "whatsapp_bob" } });
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "whatsapp_bob", password } });
     setBusy(false);
     if (error || data?.success === false) return toast.error(error?.message || data?.error);
     toast.success("Atualização da API WhatsApp BOB pedida. Os números continuam conectados.");
     load();
   };
 
-  const saveToken = async (value: string) => {
+  const saveToken = async (value: string, password: string) => {
     setSavingToken(true);
-    const { data, error } = await db.functions.invoke("system-update", { body: { action: "token", token: value } });
+    const { data, error } = await db.functions.invoke("system-update", { body: { action: "token", token: value, password } });
     setSavingToken(false);
     if (error || data?.success === false) return toast.error(error?.message || data?.error);
     setToken("");
     toast.success(value ? "Token conferido e salvo. As atualizações já usam ele." : "Token removido.");
     load("check");
   };
+
+  const askApply = () => setAsk({
+    title: s?.latest ? `Atualizar para o código ${s.latest.short}${s.latest.version ? ` (versão ${s.latest.version})` : ""}?` : "Atualizar o sistema?",
+    description: "Os canais seguem conectados e nenhuma conversa é perdida. Leva de 1 a 5 minutos. Um backup é feito antes e, se algo falhar, o código atual volta sozinho.",
+    action: "Atualizar",
+    run: apply,
+  });
+  const askEvolution = (source: "omniflow" | "oficial") => setAsk({
+    title: "Atualizar a Evolution Go?", description: "Os números continuam conectados. Se a versão nova não subir, a anterior volta sozinha.", action: "Atualizar", run: (pw) => updateEvolution(source, pw),
+  });
+  const askBob = () => setAsk({
+    title: "Atualizar a API WhatsApp BOB?", description: "Os números continuam conectados. Se a versão nova não subir, a anterior volta sozinha.", action: "Atualizar", run: updateBob,
+  });
+  const askToken = (value: string) => setAsk({
+    title: value ? "Salvar o token do GitHub?" : "Remover o token do GitHub?", description: "O token define de onde o sistema baixa as atualizações privadas.", action: value ? "Salvar" : "Remover", run: (pw) => saveToken(value, pw),
+  });
 
   const p = s?.progress;
   const failed = job?.state === "error" || p?.state === "error";
@@ -185,10 +197,10 @@ export default function SystemUpdate() {
                   </p>
                   <div className="flex gap-2 flex-wrap">
                     <Input type="password" autoComplete="off" placeholder="github_pat_… ou ghp_…" value={token} onChange={(e) => setToken(e.target.value)} className="max-w-sm" />
-                    <Button onClick={() => saveToken(token)} disabled={!token.trim() || savingToken}>
+                    <Button onClick={() => askToken(token)} disabled={!token.trim() || savingToken}>
                       {savingToken ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}Conferir e salvar
                     </Button>
-                    {s.github.token === "painel" && <Button variant="outline" onClick={() => saveToken("")} disabled={savingToken}>Remover token</Button>}
+                    {s.github.token === "painel" && <Button variant="outline" onClick={() => askToken("")} disabled={savingToken}>Remover token</Button>}
                   </div>
                 </CardContent>
               </Card>
@@ -241,7 +253,7 @@ export default function SystemUpdate() {
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => setAsk(true)} disabled={(s.latest ? !(s.available || failed) : !!s.can_apply) || busy || running}>
+                  <Button onClick={askApply} disabled={(s.latest ? !(s.available || failed) : !!s.can_apply) || busy || running}>
                     {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}{!s.available && failed ? "Atualizar de novo" : "Atualizar agora"}
                   </Button>
                   {!s.can_apply && (
@@ -272,7 +284,7 @@ export default function SystemUpdate() {
                       <p className="text-sm font-medium">Pelo seu projeto</p>
                       <p className="text-xs text-muted-foreground">Usa a Evolution Go definida no seu repositório ({s.repo}): {evo.repo_version || "—"}.</p>
                       <Badge variant="outline" className={evo.repo_update ? EVO_NOVA : EVO_EM_DIA}>{evo.repo_update ? `Nova: ${evo.repo_version}` : "Em dia com o seu projeto"}</Badge>
-                      <Button size="sm" variant="outline" onClick={() => updateEvolution("omniflow")} disabled={busy || running || (evo.source === "omniflow" && !evo.repo_update)}>
+                      <Button size="sm" variant="outline" onClick={() => askEvolution("omniflow")} disabled={busy || running || (evo.source === "omniflow" && !evo.repo_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar pelo meu projeto
                       </Button>
                     </div>
@@ -292,7 +304,7 @@ export default function SystemUpdate() {
                         </ul>
                       )}
                       <p className="text-xs text-muted-foreground">Só o que mudou é recompilado: as dependências e as partes sem mudança ficam guardadas no servidor.</p>
-                      <Button size="sm" variant="outline" onClick={() => updateEvolution("oficial")} disabled={busy || running || (evo.source === "oficial" && !evo.official_update)}>
+                      <Button size="sm" variant="outline" onClick={() => askEvolution("oficial")} disabled={busy || running || (evo.source === "oficial" && !evo.official_update)}>
                         {evoRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CloudDownload className="h-4 w-4 mr-2" />}Atualizar pelo oficial
                       </Button>
                     </div>
@@ -341,7 +353,7 @@ export default function SystemUpdate() {
                     </ul>
                   )}
                   <div>
-                    <Button size="sm" onClick={updateBob} disabled={busy || running || !bob.update}>
+                    <Button size="sm" onClick={askBob} disabled={busy || running || !bob.update}>
                       {bobRunning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}Atualizar a API WhatsApp BOB
                     </Button>
                   </div>
@@ -374,15 +386,7 @@ export default function SystemUpdate() {
         )}
       </div>
 
-      <AlertDialog open={ask} onOpenChange={setAsk}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{s?.latest ? `Atualizar para o código ${s.latest.short}${s.latest.version ? ` (versão ${s.latest.version})` : ""}?` : "Atualizar o sistema?"}</AlertDialogTitle>
-            <AlertDialogDescription>Os canais seguem conectados e nenhuma conversa é perdida. Leva de 1 a 5 minutos. Um backup é feito antes e, se algo falhar, o código atual volta sozinho.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={apply}>Atualizar</AlertDialogAction></AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPasswordDialog ask={ask} onClose={() => setAsk(null)} />
     </AppLayout>
   );
 }
