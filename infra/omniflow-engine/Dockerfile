@@ -1,6 +1,6 @@
 # OmniFlow - Propriedade de Edton Braz - Todos os direitos reservados.
 # omniflow-engine: binário estático em imagem mínima (~15 MB).
-FROM golang:1.23-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

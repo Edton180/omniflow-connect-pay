@@ -31,6 +31,7 @@ class ReformaTributariaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo('2026-12-27 12:00:00'); // em 2027 a calculadora passa a exigir as alíquotas nominais
         config(['services.rtc.url' => self::URL]);
         Cache::flush();
         $this->tenant = Schema::newId();

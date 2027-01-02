@@ -37,6 +37,7 @@ class PdvTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo('2026-12-27 12:00:00'); // em 2027 a calculadora passa a exigir as alíquotas nominais
         config(['queue.default' => 'sync']);
         $this->tenant = Schema::newId();
         DB::table('tenants')->insert(['id' => $this->tenant, 'name' => 'Loja', 'slug' => 'loja-'.substr($this->tenant, 0, 6), 'created_at' => now(), 'updated_at' => now()]);
